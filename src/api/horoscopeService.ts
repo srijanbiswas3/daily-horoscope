@@ -1,0 +1,86 @@
+import AsyncStorage from '@react-native-async-storage/async-storage';
+import { toLocalIsoDate } from '../utils/date';
+import { freeHoroscopeApiProvider } from './providers/freeHoroscopeApi';
+import { horoscopeAppApiProvider } from './providers/horoscopeAppApi';
+import { ohmandaApiProvider } from './providers/ohmandaApi';
+import { HoroscopeProvider, HoroscopeReading, HoroscopeRequest } from './types';
+
+export const CACHE_PREFIX = 'horoscope_cache_v1:';
+
+const DEFAULT_PROVIDERS: readonly HoroscopeProvider[] = [
+  freeHoroscopeApiProvider,
+  horoscopeAppApiProvider,
+  ohmandaApiProvider,
+];
+
+function buildCacheKey(request: HoroscopeRequest, localDate: string): string {
+  const dayKey = request.period === 'daily' ? request.day ?? 'today' : 'none';
+  return `${CACHE_PREFIX}${request.sign}:${request.period}:${dayKey}:${localDate}`;
+}
+
+export interface GetHoroscopeOptions {
+  forceRefresh?: boolean;
+  providers?: readonly HoroscopeProvider[];
+}
+
+/**
+ * Fetches a real horoscope reading using local daily cache first,
+ * then primary and fallback live API providers. Never fabricates data.
+ */
+export async function getHoroscopeReading(
+  request: HoroscopeRequest,
+  options: GetHoroscopeOptions = {}
+): Promise<HoroscopeReading> {
+  const localDate = toLocalIsoDate(new Date());
+  const cacheKey = buildCacheKey(request, localDate);
+
+  if (!options.forceRefresh) {
+    try {
+      const cached = await AsyncStorage.getItem(cacheKey);
+      if (cached) {
+        const parsed = JSON.parse(cached) as Omit<HoroscopeReading, 'fromCache'>;
+        if (parsed && typeof parsed.text === 'string' && parsed.text.trim()) {
+          return { ...parsed, fromCache: true };
+        }
+      }
+    } catch {
+      // Ignore corrupt cache and fetch fresh data
+    }
+  }
+
+  const providers = options.providers ?? DEFAULT_PROVIDERS;
+  const errors: string[] = [];
+
+  for (const provider of providers) {
+    if (!provider.supportedPeriods.includes(request.period)) {
+      continue;
+    }
+    if (
+      provider.id === 'ohmanda-api' &&
+      request.period === 'daily' &&
+      request.day &&
+      request.day !== 'today'
+    ) {
+      continue;
+    }
+
+    try {
+      const liveReading = await provider.fetchHoroscope(request);
+      try {
+        await AsyncStorage.setItem(cacheKey, JSON.stringify(liveReading));
+      } catch {
+        // Cache write failure should not block displaying live data
+      }
+      return { ...liveReading, fromCache: false };
+    } catch (err) {
+      const message = err instanceof Error ? err.message : 'Unknown error';
+      errors.push(`${provider.name}: ${message}`);
+    }
+  }
+
+  throw new Error(
+    errors.length > 0
+      ? `Unable to load live horoscope. ${errors[0]}`
+      : 'No compatible horoscope provider available for this timeframe.'
+  );
+}
