@@ -7,39 +7,62 @@ import {
   Text,
   View,
 } from 'react-native';
+import { AiHoroscopeInsight, fetchGenZHoroscope } from '../api/aiHoroscopeClient';
 import { getHoroscopeReading } from '../api/horoscopeService';
-import { HoroscopeDayOffset, HoroscopePeriod, HoroscopeReading } from '../api/types';
+import { HoroscopePeriod, HoroscopeReading } from '../api/types';
+import { AskStarsCard } from '../components/AskStarsCard';
 import { CosmicSnapshot } from '../components/CosmicSnapshot';
 import { HoroscopeCard } from '../components/HoroscopeCard';
+import { RetentionBar } from '../components/RetentionBar';
 import { SignBadge } from '../components/SignBadge';
+import {
+  AccuracyVote,
+  incrementAiQuestionCount,
+  loadTodayFeedback,
+  loadUserStats,
+  recordDailyReadingCheckIn,
+  saveReadingFeedback,
+  UserStats,
+} from '../services/retentionService';
 import { UserProfile } from '../storage/profileStorage';
 import { COLORS } from '../theme/colors';
 import { formatDisplayDate, getTimeGreeting } from '../utils/date';
+import { getDestinyNumber, getLifePathNumber } from '../utils/numerology';
 import { getZodiacSignFromDob } from '../utils/zodiac';
 
 interface TodayScreenProps {
   profile: UserProfile;
+  userId?: string | null;
 }
 
 interface TimeframeOption {
   key: string;
   label: string;
   period: HoroscopePeriod;
-  day?: HoroscopeDayOffset;
 }
 
 const TIMEFRAMES: readonly TimeframeOption[] = [
-  { key: 'today', label: 'Today', period: 'daily', day: 'today' },
+  { key: 'today', label: 'Today', period: 'daily' },
   { key: 'weekly', label: 'Weekly', period: 'weekly' },
   { key: 'monthly', label: 'Monthly', period: 'monthly' },
 ];
 
-export function TodayScreen({ profile }: TodayScreenProps) {
+export function TodayScreen({ profile, userId }: TodayScreenProps) {
   const [selectedKey, setSelectedKey] = useState<string>('today');
   const [reading, setReading] = useState<HoroscopeReading | null>(null);
+  const [aiInsight, setAiInsight] = useState<AiHoroscopeInsight | null>(null);
+  const [aiLoading, setAiLoading] = useState<boolean>(false);
   const [loading, setLoading] = useState<boolean>(true);
   const [refreshing, setRefreshing] = useState<boolean>(false);
   const [error, setError] = useState<string | null>(null);
+  const [stats, setStats] = useState<UserStats>({
+    totalReadingsCount: 0,
+    aiQuestionsCount: 0,
+    currentStreak: 0,
+    longestStreak: 0,
+    lastCheckInDate: null,
+  });
+  const [vote, setVote] = useState<AccuracyVote | null>(null);
 
   const sign = getZodiacSignFromDob(profile.dob);
   const activeTimeframe = TIMEFRAMES.find((t) => t.key === selectedKey) ?? TIMEFRAMES[0];
@@ -52,17 +75,47 @@ export function TodayScreen({ profile }: TodayScreenProps) {
         setLoading(true);
       }
       setError(null);
+      setAiInsight(null);
 
       try {
         const result = await getHoroscopeReading(
           {
             sign: sign.id,
             period: activeTimeframe.period,
-            day: activeTimeframe.day,
+            day: activeTimeframe.period === 'daily' ? 'today' : undefined,
           },
           { forceRefresh }
         );
         setReading(result);
+
+        const nextStats = await recordDailyReadingCheckIn(userId);
+        setStats(nextStats);
+
+        const existingVote = await loadTodayFeedback(sign.id, activeTimeframe.period);
+        setVote(existingVote);
+
+        setAiLoading(true);
+        try {
+          const lifePath = getLifePathNumber(profile.dob);
+          const destiny = getDestinyNumber(profile.name);
+          const aiData = await fetchGenZHoroscope({
+            sign: sign.name,
+            element: sign.element,
+            rulingPlanet: sign.rulingPlanet,
+            quality: sign.quality,
+            period: activeTimeframe.period,
+            name: profile.name,
+            dob: profile.dob,
+            lifePath: lifePath.number,
+            destinyNumber: destiny.number,
+            liveHoroscopeText: result.text,
+          });
+          setAiInsight(aiData);
+        } catch {
+          // Keep standard reading if AI proxy is unreachable
+        } finally {
+          setAiLoading(false);
+        }
       } catch (err) {
         setReading(null);
         setError(err instanceof Error ? err.message : 'Unable to load horoscope.');
@@ -71,12 +124,31 @@ export function TodayScreen({ profile }: TodayScreenProps) {
         setRefreshing(false);
       }
     },
-    [sign.id, activeTimeframe.period, activeTimeframe.day]
+    [sign.id, sign.name, sign.element, sign.rulingPlanet, sign.quality, activeTimeframe.period, profile.dob, profile.name, userId]
   );
+
+  useEffect(() => {
+    loadUserStats(userId).then(setStats);
+  }, [userId]);
 
   useEffect(() => {
     loadReading(false);
   }, [loadReading]);
+
+  const handleVote = async (nextVote: AccuracyVote) => {
+    setVote(nextVote);
+    await saveReadingFeedback({
+      userId,
+      sign: sign.id,
+      period: activeTimeframe.period,
+      accurate: nextVote,
+    });
+  };
+
+  const handleQuestionAsked = async () => {
+    const next = await incrementAiQuestionCount(userId);
+    setStats(next);
+  };
 
   return (
     <ScrollView
@@ -103,16 +175,15 @@ export function TodayScreen({ profile }: TodayScreenProps) {
         </View>
       </View>
 
-      <ScrollView
-        horizontal
-        showsHorizontalScrollIndicator={false}
-        contentContainerStyle={styles.timeframeRow}
-      >
+      <View style={styles.timeframeRow}>
         {TIMEFRAMES.map((item) => {
           const isActive = item.key === selectedKey;
           return (
             <Pressable
               key={item.key}
+              accessibilityRole="button"
+              accessibilityLabel={`Show ${item.label} horoscope`}
+              accessibilityState={{ selected: isActive }}
               style={[styles.tabPill, isActive && styles.tabPillActive]}
               onPress={() => setSelectedKey(item.key)}
             >
@@ -122,16 +193,37 @@ export function TodayScreen({ profile }: TodayScreenProps) {
             </Pressable>
           );
         })}
-      </ScrollView>
+      </View>
 
       <HoroscopeCard
         reading={reading}
+        aiInsight={aiInsight}
+        aiLoading={aiLoading}
         loading={loading}
         error={error}
         onRetry={() => loadReading(true)}
       />
 
+      {reading ? (
+        <RetentionBar stats={stats} vote={vote} onVote={handleVote} />
+      ) : null}
+
+      {reading ? (
+        <AskStarsCard
+          name={profile.name}
+          dob={profile.dob}
+          sign={sign}
+          period={activeTimeframe.period}
+          liveHoroscopeText={reading.text}
+          onQuestionAsked={handleQuestionAsked}
+        />
+      ) : null}
+
       <CosmicSnapshot name={profile.name} dob={profile.dob} sign={sign} />
+
+      <Text style={styles.disclaimer}>
+        For personal reflection and entertainment only — not medical, legal, or financial advice.
+      </Text>
     </ScrollView>
   );
 }
@@ -143,7 +235,7 @@ const styles = StyleSheet.create({
   },
   container: {
     padding: 20,
-    paddingBottom: 32,
+    paddingBottom: 36,
     gap: 18,
   },
   header: {
@@ -171,12 +263,14 @@ const styles = StyleSheet.create({
     fontWeight: '500',
   },
   timeframeRow: {
+    flexDirection: 'row',
     gap: 8,
-    paddingVertical: 2,
   },
   tabPill: {
-    paddingHorizontal: 14,
-    paddingVertical: 8,
+    paddingHorizontal: 16,
+    paddingVertical: 10,
+    minHeight: 44,
+    justifyContent: 'center',
     borderRadius: 999,
     backgroundColor: COLORS.surface,
     borderWidth: 1,
@@ -193,5 +287,12 @@ const styles = StyleSheet.create({
   },
   tabPillTextActive: {
     color: COLORS.bg,
+  },
+  disclaimer: {
+    fontSize: 12,
+    color: COLORS.textMuted,
+    textAlign: 'center',
+    lineHeight: 18,
+    marginTop: 4,
   },
 });

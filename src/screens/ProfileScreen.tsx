@@ -1,6 +1,7 @@
 import { Ionicons } from '@expo/vector-icons';
 import React, { useState } from 'react';
 import {
+  Linking,
   Pressable,
   ScrollView,
   StyleSheet,
@@ -10,23 +11,47 @@ import {
 } from 'react-native';
 import { DobField } from '../components/DobField';
 import { SignBadge } from '../components/SignBadge';
+import { getSupabaseClient, isSupabaseConfigured } from '../lib/supabase';
 import { clearHoroscopeCache, UserProfile } from '../storage/profileStorage';
 import { COLORS } from '../theme/colors';
 import { getZodiacSignFromDob } from '../utils/zodiac';
 
 interface ProfileScreenProps {
   profile: UserProfile;
-  onSaveProfile: (name: string, dob: string) => Promise<void>;
+  userEmail?: string | null;
+  onSaveProfile: (
+    name: string,
+    dob: string,
+    extra?: { birthTime?: string; birthPlace?: string }
+  ) => Promise<void>;
+  onAuthChanged: () => void;
 }
 
-export function ProfileScreen({ profile, onSaveProfile }: ProfileScreenProps) {
+export function ProfileScreen({
+  profile,
+  userEmail,
+  onSaveProfile,
+  onAuthChanged,
+}: ProfileScreenProps) {
   const [name, setName] = useState(profile.name);
   const [dob, setDob] = useState(profile.dob);
+  const [birthTime, setBirthTime] = useState(profile.birthTime ?? '');
+  const [birthPlace, setBirthPlace] = useState(profile.birthPlace ?? '');
   const [saving, setSaving] = useState(false);
+
+  const [authEmail, setAuthEmail] = useState('');
+  const [authPassword, setAuthPassword] = useState('');
+  const [authMode, setAuthMode] = useState<'signin' | 'signup'>('signin');
+  const [authBusy, setAuthBusy] = useState(false);
   const [statusMessage, setStatusMessage] = useState<string | null>(null);
 
+  const supabaseEnabled = isSupabaseConfigured();
   const previewSign = getZodiacSignFromDob(dob);
-  const hasChanges = name.trim() !== profile.name || dob !== profile.dob;
+  const hasChanges =
+    name.trim() !== profile.name ||
+    dob !== profile.dob ||
+    birthTime.trim() !== (profile.birthTime ?? '') ||
+    birthPlace.trim() !== (profile.birthPlace ?? '');
 
   const handleSave = async () => {
     const trimmed = name.trim();
@@ -38,7 +63,10 @@ export function ProfileScreen({ profile, onSaveProfile }: ProfileScreenProps) {
     setSaving(true);
     setStatusMessage(null);
     try {
-      await onSaveProfile(trimmed, dob);
+      await onSaveProfile(trimmed, dob, {
+        birthTime: birthTime.trim(),
+        birthPlace: birthPlace.trim(),
+      });
       setStatusMessage('Profile updated.');
     } catch (err) {
       setStatusMessage(err instanceof Error ? err.message : 'Failed to save.');
@@ -47,12 +75,66 @@ export function ProfileScreen({ profile, onSaveProfile }: ProfileScreenProps) {
     }
   };
 
+  const handleAuth = async () => {
+    const client = getSupabaseClient();
+    if (!client) return;
+
+    const email = authEmail.trim();
+    if (!email || authPassword.length < 6) {
+      setStatusMessage('Enter a valid email and password (6+ characters).');
+      return;
+    }
+
+    setAuthBusy(true);
+    setStatusMessage(null);
+    try {
+      if (authMode === 'signup') {
+        const { error } = await client.auth.signUp({ email, password: authPassword });
+        if (error) throw error;
+        setStatusMessage('Account created! Check your email if confirmation is enabled.');
+      } else {
+        const { error } = await client.auth.signInWithPassword({
+          email,
+          password: authPassword,
+        });
+        if (error) throw error;
+        setStatusMessage('Signed in and synced.');
+      }
+      onAuthChanged();
+    } catch (err) {
+      setStatusMessage(err instanceof Error ? err.message : 'Authentication failed.');
+    } finally {
+      setAuthBusy(false);
+    }
+  };
+
+  const handleSignOut = async () => {
+    const client = getSupabaseClient();
+    if (!client) return;
+    await client.auth.signOut();
+    setStatusMessage('Signed out.');
+    onAuthChanged();
+  };
+
+  const handleDeleteAccount = async () => {
+    const client = getSupabaseClient();
+    if (!client) return;
+    const { error } = await client.rpc('delete_own_account');
+    if (error) {
+      setStatusMessage(error.message);
+      return;
+    }
+    await client.auth.signOut();
+    setStatusMessage('Your cloud account has been deleted.');
+    onAuthChanged();
+  };
+
   const handleClearCache = async () => {
     const removedCount = await clearHoroscopeCache();
     setStatusMessage(
       removedCount > 0
-        ? `Cleared ${removedCount} cached reading(s).`
-        : 'Cache is already empty.'
+        ? `Cleared ${removedCount} saved reading(s).`
+        : 'Saved readings cache is already empty.'
     );
   };
 
@@ -63,17 +145,19 @@ export function ProfileScreen({ profile, onSaveProfile }: ProfileScreenProps) {
       keyboardShouldPersistTaps="handled"
     >
       <View style={styles.header}>
-        <Text style={styles.title}>Profile & Settings</Text>
+        <Text style={styles.title}>You & Settings</Text>
         <Text style={styles.subtitle}>
-          Update your name or birth date to recalculate your sign and numerology.
+          Manage your birth details, cloud sync, and preferences.
         </Text>
       </View>
 
       <View style={styles.card}>
+        <Text style={styles.sectionHeading}>Birth Profile</Text>
         <View style={styles.fieldGroup}>
           <Text style={styles.label}>Name</Text>
           <TextInput
             style={styles.input}
+            accessibilityLabel="Name"
             value={name}
             onChangeText={setName}
             placeholder="Your name"
@@ -84,12 +168,38 @@ export function ProfileScreen({ profile, onSaveProfile }: ProfileScreenProps) {
 
         <DobField valueIso={dob} onChangeIso={setDob} />
 
+        <View style={styles.fieldGroup}>
+          <Text style={styles.label}>Birth Time (optional)</Text>
+          <TextInput
+            style={styles.input}
+            accessibilityLabel="Birth Time"
+            value={birthTime}
+            onChangeText={setBirthTime}
+            placeholder="e.g. 08:30 AM"
+            placeholderTextColor={COLORS.textMuted}
+          />
+        </View>
+
+        <View style={styles.fieldGroup}>
+          <Text style={styles.label}>Birth Place (optional)</Text>
+          <TextInput
+            style={styles.input}
+            accessibilityLabel="Birth Place"
+            value={birthPlace}
+            onChangeText={setBirthPlace}
+            placeholder="e.g. Mumbai, India"
+            placeholderTextColor={COLORS.textMuted}
+          />
+        </View>
+
         <View style={styles.signRow}>
-          <Text style={styles.signLabel}>Calculated Sign</Text>
+          <Text style={styles.signLabel}>Sun Sign</Text>
           <SignBadge sign={previewSign} compact />
         </View>
 
         <Pressable
+          accessibilityRole="button"
+          accessibilityLabel="Save profile changes"
           style={[
             styles.saveBtn,
             (!hasChanges || saving) && styles.saveBtnDisabled,
@@ -104,19 +214,110 @@ export function ProfileScreen({ profile, onSaveProfile }: ProfileScreenProps) {
       </View>
 
       <View style={styles.card}>
-        <Text style={styles.sectionHeading}>Live Data & Cache</Text>
+        <Text style={styles.sectionHeading}>Account & Cloud Sync</Text>
+        {!supabaseEnabled ? (
+          <Text style={styles.infoText}>
+            Running in local-only mode. Add your Supabase URL and Anon Key in environment settings to enable encrypted cloud login, streak sync, and cross-device backup.
+          </Text>
+        ) : userEmail ? (
+          <View style={styles.authBlock}>
+            <Text style={styles.infoText}>Signed in as {userEmail}</Text>
+            <Pressable
+              accessibilityRole="button"
+              accessibilityLabel="Sign out"
+              style={styles.secondaryBtn}
+              onPress={handleSignOut}
+            >
+              <Text style={styles.secondaryBtnText}>Sign Out</Text>
+            </Pressable>
+            <Pressable
+              accessibilityRole="button"
+              accessibilityLabel="Delete account"
+              style={styles.dangerBtn}
+              onPress={handleDeleteAccount}
+            >
+              <Text style={styles.dangerBtnText}>Delete Account</Text>
+            </Pressable>
+          </View>
+        ) : (
+          <View style={styles.authBlock}>
+            <TextInput
+              style={styles.input}
+              accessibilityLabel="Email address"
+              placeholder="Email address"
+              placeholderTextColor={COLORS.textMuted}
+              autoCapitalize="none"
+              keyboardType="email-address"
+              value={authEmail}
+              onChangeText={setAuthEmail}
+            />
+            <TextInput
+              style={styles.input}
+              accessibilityLabel="Password"
+              placeholder="Password (6+ chars)"
+              placeholderTextColor={COLORS.textMuted}
+              secureTextEntry
+              value={authPassword}
+              onChangeText={setAuthPassword}
+            />
+            <Pressable
+              accessibilityRole="button"
+              accessibilityLabel={authMode === 'signin' ? 'Sign In' : 'Create Account'}
+              style={[styles.saveBtn, authBusy && styles.saveBtnDisabled]}
+              disabled={authBusy}
+              onPress={handleAuth}
+            >
+              <Text style={styles.saveBtnText}>
+                {authBusy
+                  ? 'Please wait...'
+                  : authMode === 'signin'
+                  ? 'Sign In & Sync'
+                  : 'Create Cloud Account'}
+              </Text>
+            </Pressable>
+            <Pressable
+              accessibilityRole="button"
+              accessibilityLabel="Switch sign in or sign up mode"
+              style={styles.linkBtn}
+              onPress={() =>
+                setAuthMode((m) => (m === 'signin' ? 'signup' : 'signin'))
+              }
+            >
+              <Text style={styles.linkText}>
+                {authMode === 'signin'
+                  ? 'New here? Create an account'
+                  : 'Already have an account? Sign in'}
+              </Text>
+            </Pressable>
+          </View>
+        )}
+      </View>
+
+      <View style={styles.card}>
+        <Text style={styles.sectionHeading}>About & Troubleshooting</Text>
         <Text style={styles.infoText}>
-          Primary API: FreeHoroscopeAPI (Keyless, CORS-enabled){'\n'}
-          Fallback API: Horoscope App API / Ohmanda
+          Horoscope data powered by{' '}
+          <Text
+            style={styles.inlineLink}
+            onPress={() => Linking.openURL('https://freehoroscopeapi.com')}
+          >
+            FreeHoroscopeAPI
+          </Text>
+          . Readings are for personal reflection and entertainment.
         </Text>
 
-        <Pressable style={styles.secondaryBtn} onPress={handleClearCache}>
+        <Pressable
+          accessibilityRole="button"
+          accessibilityLabel="Clear saved readings"
+          style={styles.secondaryBtn}
+          onPress={handleClearCache}
+        >
           <Ionicons name="trash-outline" size={16} color={COLORS.textPrimary} />
-          <Text style={styles.secondaryBtnText}>Clear Cached Readings</Text>
+          <Text style={styles.secondaryBtnText}>Clear Saved Readings</Text>
         </Pressable>
       </View>
 
-      {statusMessage && <Text style={styles.statusText}>{statusMessage}</Text>}
+      {statusMessage ? <Text style={styles.statusText}>{statusMessage}</Text> : null}
     </ScrollView>
   );
 }
@@ -128,7 +329,7 @@ const styles = StyleSheet.create({
   },
   container: {
     padding: 20,
-    paddingBottom: 32,
+    paddingBottom: 36,
     gap: 18,
   },
   header: {
@@ -151,7 +352,7 @@ const styles = StyleSheet.create({
     borderColor: COLORS.border,
     borderRadius: 16,
     padding: 16,
-    gap: 16,
+    gap: 14,
   },
   fieldGroup: {
     gap: 8,
@@ -162,13 +363,14 @@ const styles = StyleSheet.create({
     color: COLORS.textSecondary,
   },
   input: {
+    minHeight: 46,
     backgroundColor: COLORS.surfaceAlt,
     borderWidth: 1,
     borderColor: COLORS.border,
     borderRadius: 12,
     paddingHorizontal: 14,
-    paddingVertical: 13,
-    fontSize: 16,
+    paddingVertical: 11,
+    fontSize: 15,
     color: COLORS.textPrimary,
   },
   signRow: {
@@ -181,10 +383,12 @@ const styles = StyleSheet.create({
     color: COLORS.textSecondary,
   },
   saveBtn: {
+    minHeight: 48,
     backgroundColor: COLORS.accent,
     borderRadius: 12,
-    paddingVertical: 14,
+    paddingVertical: 12,
     alignItems: 'center',
+    justifyContent: 'center',
   },
   saveBtnDisabled: {
     opacity: 0.45,
@@ -204,11 +408,29 @@ const styles = StyleSheet.create({
     color: COLORS.textSecondary,
     lineHeight: 20,
   },
+  inlineLink: {
+    color: COLORS.accent,
+    textDecorationLine: 'underline',
+  },
+  authBlock: {
+    gap: 12,
+  },
+  linkBtn: {
+    minHeight: 44,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  linkText: {
+    fontSize: 13,
+    color: COLORS.accent,
+    fontWeight: '600',
+  },
   secondaryBtn: {
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'center',
     gap: 8,
+    minHeight: 46,
     backgroundColor: COLORS.surfaceAlt,
     borderWidth: 1,
     borderColor: COLORS.border,
@@ -217,6 +439,20 @@ const styles = StyleSheet.create({
   },
   secondaryBtnText: {
     color: COLORS.textPrimary,
+    fontWeight: '600',
+    fontSize: 14,
+  },
+  dangerBtn: {
+    minHeight: 44,
+    borderRadius: 12,
+    borderWidth: 1,
+    borderColor: 'rgba(248, 113, 113, 0.4)',
+    backgroundColor: COLORS.errorSoft,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  dangerBtnText: {
+    color: COLORS.error,
     fontWeight: '600',
     fontSize: 14,
   },

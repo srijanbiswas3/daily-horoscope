@@ -1,0 +1,92 @@
+import AsyncStorage from '@react-native-async-storage/async-storage';
+import { Platform } from 'react-native';
+import { toLocalIsoDate } from '../utils/date';
+import { HoroscopePeriod } from './types';
+
+export interface AiHoroscopeInsight {
+  aiConfigured: boolean;
+  provider?: 'groq' | 'gemini';
+  vibeCheck?: string;
+  pun?: string;
+  receipts?: string;
+  love?: string;
+  career?: string;
+  money?: string;
+  wellness?: string;
+  nextMove?: string;
+  answer?: string;
+}
+
+interface AiRequestParams {
+  sign: string;
+  element: string;
+  rulingPlanet: string;
+  quality: string;
+  period: HoroscopePeriod;
+  name: string;
+  dob: string;
+  lifePath: number;
+  destinyNumber: number;
+  liveHoroscopeText: string;
+  question?: string;
+}
+
+const AI_CACHE_PREFIX = 'ai_horoscope_cache_v1:';
+
+function getApiEndpoint(): string {
+  const configuredBase = process.env.EXPO_PUBLIC_API_BASE_URL?.trim();
+  if (Platform.OS === 'web') {
+    return '/api/ai-horoscope';
+  }
+  if (configuredBase) {
+    return `${configuredBase.replace(/\/$/, '')}/api/ai-horoscope`;
+  }
+  return 'https://daily-horoscope-sigma.vercel.app/api/ai-horoscope';
+}
+
+export async function fetchGenZHoroscope(
+  params: AiRequestParams
+): Promise<AiHoroscopeInsight> {
+  const isQuestion = Boolean(params.question && params.question.trim().length > 0);
+  const localDate = toLocalIsoDate(new Date());
+  const cacheKey = `${AI_CACHE_PREFIX}${params.sign}:${params.period}:${localDate}`;
+
+  if (!isQuestion) {
+    try {
+      const cached = await AsyncStorage.getItem(cacheKey);
+      if (cached) {
+        const parsed = JSON.parse(cached) as AiHoroscopeInsight;
+        if (parsed.aiConfigured && parsed.vibeCheck) {
+          return parsed;
+        }
+      }
+    } catch {
+      // Ignore corrupt cache
+    }
+  }
+
+  const response = await fetch(getApiEndpoint(), {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify(params),
+  });
+
+  if (!response.ok) {
+    throw new Error('Unable to reach the AI cosmic translator right now.');
+  }
+
+  const data = (await response.json()) as AiHoroscopeInsight & { error?: string };
+  if (data.error) {
+    throw new Error(data.error);
+  }
+
+  if (!isQuestion && data.aiConfigured && data.vibeCheck) {
+    try {
+      await AsyncStorage.setItem(cacheKey, JSON.stringify(data));
+    } catch {
+      // Ignore cache write error
+    }
+  }
+
+  return data;
+}

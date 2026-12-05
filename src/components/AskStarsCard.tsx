@@ -1,0 +1,247 @@
+import { Ionicons } from '@expo/vector-icons';
+import React, { useState } from 'react';
+import {
+  ActivityIndicator,
+  Pressable,
+  StyleSheet,
+  Text,
+  TextInput,
+  View,
+} from 'react-native';
+import { AiHoroscopeInsight, fetchGenZHoroscope } from '../api/aiHoroscopeClient';
+import { HoroscopePeriod } from '../api/types';
+import { COLORS } from '../theme/colors';
+import { getDestinyNumber, getLifePathNumber } from '../utils/numerology';
+import { ZodiacSignInfo } from '../utils/zodiac';
+
+interface AskStarsCardProps {
+  name: string;
+  dob: string;
+  sign: ZodiacSignInfo;
+  period: HoroscopePeriod;
+  liveHoroscopeText: string;
+  onQuestionAsked: () => void;
+}
+
+const QUICK_PROMPTS = [
+  'Should I send that text today?',
+  'What’s my career vibe?',
+  'Any money warning?',
+] as const;
+
+export function AskStarsCard({
+  name,
+  dob,
+  sign,
+  period,
+  liveHoroscopeText,
+  onQuestionAsked,
+}: AskStarsCardProps) {
+  const [question, setQuestion] = useState('');
+  const [loading, setLoading] = useState(false);
+  const [reply, setReply] = useState<AiHoroscopeInsight | null>(null);
+  const [error, setError] = useState<string | null>(null);
+
+  const lifePath = getLifePathNumber(dob);
+  const destiny = getDestinyNumber(name);
+
+  const submitQuestion = async (promptText: string) => {
+    const trimmed = promptText.trim();
+    if (!trimmed || loading) return;
+
+    setQuestion(trimmed);
+    setLoading(true);
+    setError(null);
+    try {
+      const res = await fetchGenZHoroscope({
+        sign: sign.name,
+        element: sign.element,
+        rulingPlanet: sign.rulingPlanet,
+        quality: sign.quality,
+        period,
+        name,
+        dob,
+        lifePath: lifePath.number,
+        destinyNumber: destiny.number,
+        liveHoroscopeText,
+        question: trimmed,
+      });
+      setReply(res);
+      if (res.aiConfigured) {
+        onQuestionAsked();
+      }
+    } catch {
+      setError('Couldn’t reach the cosmic Q&A right now. Try again in a moment.');
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  return (
+    <View style={styles.card}>
+      <View style={styles.headerRow}>
+        <Ionicons name="chatbubbles-outline" size={18} color={COLORS.accent} />
+        <Text style={styles.title}>Ask the Stars (Gen-Z Q&A)</Text>
+      </View>
+
+      <View style={styles.chipsRow}>
+        {QUICK_PROMPTS.map((chip) => (
+          <Pressable
+            key={chip}
+            accessibilityRole="button"
+            accessibilityLabel={`Ask: ${chip}`}
+            style={styles.chip}
+            onPress={() => submitQuestion(chip)}
+          >
+            <Text style={styles.chipText}>{chip}</Text>
+          </Pressable>
+        ))}
+      </View>
+
+      <View style={styles.inputRow}>
+        <TextInput
+          style={styles.input}
+          accessibilityLabel="Ask a question about your day"
+          placeholder="Ask anything (love, work, decisions)..."
+          placeholderTextColor={COLORS.textMuted}
+          value={question}
+          onChangeText={setQuestion}
+          returnKeyType="send"
+          onSubmitEditing={() => submitQuestion(question)}
+        />
+        <Pressable
+          accessibilityRole="button"
+          accessibilityLabel="Send question"
+          style={[styles.sendBtn, (!question.trim() || loading) && styles.sendDisabled]}
+          disabled={!question.trim() || loading}
+          onPress={() => submitQuestion(question)}
+        >
+          {loading ? (
+            <ActivityIndicator size="small" color={COLORS.bg} />
+          ) : (
+            <Ionicons name="send" size={16} color={COLORS.bg} />
+          )}
+        </Pressable>
+      </View>
+
+      {error ? <Text style={styles.errorText}>{error}</Text> : null}
+
+      {reply && !reply.aiConfigured ? (
+        <View style={styles.replyBox}>
+          <Text style={styles.replyMuted}>
+            AI Q&A activates automatically once `GROQ_API_KEY` or `GEMINI_API_KEY` is added in your Vercel environment settings.
+          </Text>
+        </View>
+      ) : null}
+
+      {reply && reply.aiConfigured && (reply.answer || reply.vibeCheck) ? (
+        <View style={styles.replyBox}>
+          <Text style={styles.replyText}>{reply.answer || reply.vibeCheck}</Text>
+          {reply.pun ? <Text style={styles.punText}>✨ {reply.pun}</Text> : null}
+          {reply.receipts ? (
+            <Text style={styles.receiptText}>Receipts: {reply.receipts}</Text>
+          ) : null}
+        </View>
+      ) : null}
+    </View>
+  );
+}
+
+const styles = StyleSheet.create({
+  card: {
+    backgroundColor: COLORS.surface,
+    borderWidth: 1,
+    borderColor: COLORS.border,
+    borderRadius: 18,
+    padding: 16,
+    gap: 12,
+  },
+  headerRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 8,
+  },
+  title: {
+    fontSize: 15,
+    fontWeight: '700',
+    color: COLORS.textPrimary,
+  },
+  chipsRow: {
+    flexDirection: 'row',
+    flexWrap: 'wrap',
+    gap: 8,
+  },
+  chip: {
+    backgroundColor: COLORS.surfaceAlt,
+    borderWidth: 1,
+    borderColor: COLORS.border,
+    borderRadius: 999,
+    paddingHorizontal: 12,
+    paddingVertical: 8,
+    minHeight: 36,
+    justifyContent: 'center',
+  },
+  chipText: {
+    fontSize: 12,
+    color: COLORS.textSecondary,
+    fontWeight: '500',
+  },
+  inputRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 8,
+  },
+  input: {
+    flex: 1,
+    minHeight: 44,
+    backgroundColor: COLORS.surfaceAlt,
+    borderWidth: 1,
+    borderColor: COLORS.border,
+    borderRadius: 12,
+    paddingHorizontal: 12,
+    paddingVertical: 10,
+    fontSize: 14,
+    color: COLORS.textPrimary,
+  },
+  sendBtn: {
+    width: 44,
+    height: 44,
+    borderRadius: 12,
+    backgroundColor: COLORS.accent,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  sendDisabled: {
+    opacity: 0.45,
+  },
+  errorText: {
+    fontSize: 13,
+    color: COLORS.error,
+  },
+  replyBox: {
+    backgroundColor: COLORS.surfaceAlt,
+    borderRadius: 12,
+    padding: 12,
+    gap: 6,
+  },
+  replyText: {
+    fontSize: 14,
+    lineHeight: 21,
+    color: COLORS.textPrimary,
+  },
+  punText: {
+    fontSize: 13,
+    color: COLORS.accent,
+    fontWeight: '600',
+  },
+  receiptText: {
+    fontSize: 12,
+    lineHeight: 18,
+    color: COLORS.textSecondary,
+  },
+  replyMuted: {
+    fontSize: 13,
+    lineHeight: 19,
+    color: COLORS.textSecondary,
+  },
+});

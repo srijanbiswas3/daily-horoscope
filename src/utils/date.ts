@@ -98,3 +98,34 @@ export function getTimeGreeting(date: Date = new Date()): string {
   if (hour < 17) return 'Good Afternoon';
   return 'Good Evening';
 }
+
+/**
+ * Formats raw API date labels into human-friendly strings (e.g. "Week of Nov 30 – Dec 6").
+ */
+export function formatHumanPeriodLabel(
+  rawDateLabel: string,
+  period: 'daily' | 'weekly' | 'monthly'
+): string {
+  if (/^\d{4}-\d{2}-\d{2}$/.test(rawDateLabel)) {
+    const start = parseLocalIsoDate(rawDateLabel);
+    if (period === 'weekly') {
+      const end = new Date(start.getFullYear(), start.getMonth(), start.getDate() + 6);
+      const startFmt = start.toLocaleDateString('en-US', { month: 'short', day: 'numeric' });
+      const endFmt = end.toLocaleDateString('en-US', { month: 'short', day: 'numeric' });
+      return `Week of ${startFmt} – ${endFmt}`;
+    }
+    return start.toLocaleDateString('en-US', {
+      weekday: 'short',
+      month: 'short',
+      day: 'numeric',
+    });
+  }
+
+  if (/^\d{4}-\d{2}$/.test(rawDateLabel) && period === 'monthly') {
+    const [y, m] = rawDateLabel.split('-').map(Number);
+    const monthDate = new Date(y, m - 1, 1);
+    return monthDate.toLocaleDateString('en-US', { month: 'long', year: 'numeric' });
+  }
+
+  return rawDateLabel;
+}

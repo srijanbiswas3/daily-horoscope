@@ -9,13 +9,20 @@ interface DobFieldProps {
   valueIso: string;
   onChangeIso: (nextIso: string) => void;
   label?: string;
+  placeholder?: string;
 }
 
-export function DobField({ valueIso, onChangeIso, label = 'Date of Birth' }: DobFieldProps) {
+export function DobField({
+  valueIso,
+  onChangeIso,
+  label = 'Date of Birth',
+  placeholder = 'Select your birth date',
+}: DobFieldProps) {
   const [showPicker, setShowPicker] = useState(false);
-  const currentDate = parseLocalIsoDate(valueIso);
   const maxDate = new Date();
   const minDate = new Date(1900, 0, 1);
+  const hasValue = /^\d{4}-\d{2}-\d{2}$/.test(valueIso);
+  const pickerDate = hasValue ? parseLocalIsoDate(valueIso) : new Date(1998, 5, 15);
 
   const handleChange = (event: DateTimePickerEvent, selectedDate?: Date) => {
     if (Platform.OS === 'android') {
@@ -35,22 +42,22 @@ export function DobField({ valueIso, onChangeIso, label = 'Date of Birth' }: Dob
           <Ionicons name="calendar-outline" size={18} color={COLORS.accent} />
           <input
             type="date"
+            aria-label={label}
             value={valueIso}
             min="1900-01-01"
             max={toLocalIsoDate(maxDate)}
             onChange={(e) => {
-              if (e.target.value) {
-                onChangeIso(e.target.value);
-              }
+              onChangeIso(e.target.value);
             }}
             style={{
               backgroundColor: 'transparent',
-              color: COLORS.textPrimary,
+              color: hasValue ? COLORS.textPrimary : COLORS.textMuted,
               border: 'none',
               outline: 'none',
               fontSize: 16,
               flex: 1,
               fontFamily: 'inherit',
+              minHeight: 24,
             }}
           />
         </View>
@@ -62,18 +69,22 @@ export function DobField({ valueIso, onChangeIso, label = 'Date of Birth' }: Dob
     <View style={styles.container}>
       <Text style={styles.label}>{label}</Text>
       <Pressable
+        accessibilityRole="button"
+        accessibilityLabel={`${label}: ${hasValue ? formatDisplayDate(pickerDate) : placeholder}`}
         style={({ pressed }) => [styles.button, pressed && styles.buttonPressed]}
         onPress={() => setShowPicker((prev) => !prev)}
       >
         <Ionicons name="calendar-outline" size={18} color={COLORS.accent} />
-        <Text style={styles.valueText}>{formatDisplayDate(currentDate)}</Text>
+        <Text style={[styles.valueText, !hasValue && styles.placeholderText]}>
+          {hasValue ? formatDisplayDate(pickerDate) : placeholder}
+        </Text>
         <Ionicons name="chevron-down" size={16} color={COLORS.textMuted} />
       </Pressable>
 
       {showPicker && (
         <View style={styles.pickerContainer}>
           <DateTimePicker
-            value={currentDate}
+            value={pickerDate}
             mode="date"
             display={Platform.OS === 'ios' ? 'spinner' : 'default'}
             maximumDate={maxDate}
@@ -82,7 +93,12 @@ export function DobField({ valueIso, onChangeIso, label = 'Date of Birth' }: Dob
             onChange={handleChange}
           />
           {Platform.OS === 'ios' && (
-            <Pressable style={styles.iosDoneBtn} onPress={() => setShowPicker(false)}>
+            <Pressable
+              accessibilityRole="button"
+              accessibilityLabel="Confirm birth date"
+              style={styles.iosDoneBtn}
+              onPress={() => setShowPicker(false)}
+            >
               <Text style={styles.iosDoneText}>Done</Text>
             </Pressable>
           )}
@@ -106,12 +122,13 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     gap: 10,
+    minHeight: 48,
     backgroundColor: COLORS.surfaceAlt,
     borderWidth: 1,
     borderColor: COLORS.border,
     borderRadius: 12,
     paddingHorizontal: 14,
-    paddingVertical: 14,
+    paddingVertical: 12,
   },
   buttonPressed: {
     opacity: 0.85,
@@ -122,16 +139,21 @@ const styles = StyleSheet.create({
     color: COLORS.textPrimary,
     fontWeight: '500',
   },
+  placeholderText: {
+    color: COLORS.textMuted,
+    fontWeight: '400',
+  },
   webInputWrapper: {
     flexDirection: 'row',
     alignItems: 'center',
     gap: 10,
+    minHeight: 48,
     backgroundColor: COLORS.surfaceAlt,
     borderWidth: 1,
     borderColor: COLORS.border,
     borderRadius: 12,
     paddingHorizontal: 14,
-    paddingVertical: 12,
+    paddingVertical: 10,
   },
   pickerContainer: {
     marginTop: 4,
@@ -145,6 +167,8 @@ const styles = StyleSheet.create({
     alignItems: 'flex-end',
     paddingHorizontal: 16,
     paddingBottom: 12,
+    minHeight: 44,
+    justifyContent: 'center',
   },
   iosDoneText: {
     color: COLORS.accent,

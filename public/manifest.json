@@ -1,0 +1,8 @@
+{
+  "name": "Daily Horoscope — Real Chart & Cosmic Vibes",
+  "short_name": "Horoscope",
+  "start_url": "/",
+  "display": "standalone",
+  "background_color": "#0B0E1E",
+  "theme_color": "#F5C451"
+}

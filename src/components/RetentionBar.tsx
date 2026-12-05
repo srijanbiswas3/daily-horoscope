@@ -1,0 +1,130 @@
+import React from 'react';
+import { Pressable, StyleSheet, Text, View } from 'react-native';
+import { AccuracyVote, UserStats } from '../services/retentionService';
+import { COLORS } from '../theme/colors';
+
+interface RetentionBarProps {
+  stats: UserStats;
+  vote: AccuracyVote | null;
+  onVote: (vote: AccuracyVote) => void;
+}
+
+const VOTE_OPTIONS: readonly { key: AccuracyVote; label: string }[] = [
+  { key: 'yes', label: 'Spot on' },
+  { key: 'kinda', label: 'Kinda' },
+  { key: 'nope', label: 'Off today' },
+];
+
+export function RetentionBar({ stats, vote, onVote }: RetentionBarProps) {
+  return (
+    <View style={styles.container}>
+      <View style={styles.statsRow}>
+        <View style={styles.statPill}>
+          <Text style={styles.statNumber}>🔥 {stats.currentStreak}d</Text>
+          <Text style={styles.statLabel}>Daily Streak</Text>
+        </View>
+        <View style={styles.statPill}>
+          <Text style={styles.statNumber}>{stats.totalReadingsCount}</Text>
+          <Text style={styles.statLabel}>Readings</Text>
+        </View>
+        <View style={styles.statPill}>
+          <Text style={styles.statNumber}>{stats.aiQuestionsCount}</Text>
+          <Text style={styles.statLabel}>AI Q&As</Text>
+        </View>
+      </View>
+
+      <View style={styles.feedbackCard}>
+        <Text style={styles.feedbackPrompt}>Did this reading hit today?</Text>
+        <View style={styles.voteRow}>
+          {VOTE_OPTIONS.map((opt) => {
+            const active = vote === opt.key;
+            return (
+              <Pressable
+                key={opt.key}
+                accessibilityRole="button"
+                accessibilityLabel={`Rate reading as ${opt.label}`}
+                style={[styles.voteBtn, active && styles.voteBtnActive]}
+                onPress={() => onVote(opt.key)}
+              >
+                <Text style={[styles.voteText, active && styles.voteTextActive]}>
+                  {opt.label}
+                </Text>
+              </Pressable>
+            );
+          })}
+        </View>
+      </View>
+    </View>
+  );
+}
+
+const styles = StyleSheet.create({
+  container: {
+    gap: 12,
+  },
+  statsRow: {
+    flexDirection: 'row',
+    gap: 10,
+  },
+  statPill: {
+    flex: 1,
+    backgroundColor: COLORS.surface,
+    borderWidth: 1,
+    borderColor: COLORS.border,
+    borderRadius: 14,
+    paddingVertical: 12,
+    paddingHorizontal: 10,
+    alignItems: 'center',
+    gap: 2,
+  },
+  statNumber: {
+    fontSize: 16,
+    fontWeight: '700',
+    color: COLORS.accent,
+  },
+  statLabel: {
+    fontSize: 12,
+    color: COLORS.textMuted,
+    fontWeight: '500',
+  },
+  feedbackCard: {
+    backgroundColor: COLORS.surface,
+    borderWidth: 1,
+    borderColor: COLORS.border,
+    borderRadius: 14,
+    padding: 14,
+    gap: 10,
+  },
+  feedbackPrompt: {
+    fontSize: 13,
+    fontWeight: '600',
+    color: COLORS.textSecondary,
+  },
+  voteRow: {
+    flexDirection: 'row',
+    gap: 8,
+  },
+  voteBtn: {
+    flex: 1,
+    minHeight: 44,
+    borderRadius: 10,
+    borderWidth: 1,
+    borderColor: COLORS.border,
+    backgroundColor: COLORS.surfaceAlt,
+    alignItems: 'center',
+    justifyContent: 'center',
+    paddingHorizontal: 8,
+  },
+  voteBtnActive: {
+    backgroundColor: COLORS.accentSoft,
+    borderColor: COLORS.accent,
+  },
+  voteText: {
+    fontSize: 13,
+    fontWeight: '600',
+    color: COLORS.textSecondary,
+  },
+  voteTextActive: {
+    color: COLORS.accent,
+  },
+});

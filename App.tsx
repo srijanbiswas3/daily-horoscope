@@ -1,8 +1,9 @@
 import { Ionicons } from '@expo/vector-icons';
 import { StatusBar } from 'expo-status-bar';
-import React, { useEffect, useState } from 'react';
+import React, { useCallback, useEffect, useState } from 'react';
 import { ActivityIndicator, Pressable, StyleSheet, Text, View } from 'react-native';
 import { SafeAreaProvider, SafeAreaView } from 'react-native-safe-area-context';
+import { getSupabaseClient } from './src/lib/supabase';
 import { ExploreScreen } from './src/screens/ExploreScreen';
 import { OnboardingScreen } from './src/screens/OnboardingScreen';
 import { ProfileScreen } from './src/screens/ProfileScreen';
@@ -14,25 +15,56 @@ type TabKey = 'today' | 'explore' | 'profile';
 
 export default function App() {
   const [profile, setProfile] = useState<UserProfile | null>(null);
+  const [userId, setUserId] = useState<string | null>(null);
+  const [userEmail, setUserEmail] = useState<string | null>(null);
   const [initializing, setInitializing] = useState(true);
   const [activeTab, setActiveTab] = useState<TabKey>('today');
 
-  useEffect(() => {
-    let mounted = true;
-    loadUserProfile()
-      .then((loaded) => {
-        if (mounted) setProfile(loaded);
-      })
-      .finally(() => {
-        if (mounted) setInitializing(false);
-      });
-    return () => {
-      mounted = false;
-    };
+  const syncSessionAndProfile = useCallback(async () => {
+    const supabase = getSupabaseClient();
+    let currentUserId: string | null = null;
+    let currentEmail: string | null = null;
+
+    if (supabase) {
+      const { data } = await supabase.auth.getSession();
+      currentUserId = data.session?.user?.id ?? null;
+      currentEmail = data.session?.user?.email ?? null;
+    }
+
+    setUserId(currentUserId);
+    setUserEmail(currentEmail);
+
+    const loaded = await loadUserProfile(currentUserId);
+    setProfile(loaded);
   }, []);
 
-  const handleSaveProfile = async (name: string, dob: string) => {
-    const saved = await saveUserProfile(name, dob);
+  useEffect(() => {
+    let mounted = true;
+    syncSessionAndProfile().finally(() => {
+      if (mounted) setInitializing(false);
+    });
+
+    const supabase = getSupabaseClient();
+    const subscription = supabase?.auth.onAuthStateChange(() => {
+      syncSessionAndProfile();
+    });
+
+    return () => {
+      mounted = false;
+      subscription?.data.subscription.unsubscribe();
+    };
+  }, [syncSessionAndProfile]);
+
+  const handleSaveProfile = async (
+    name: string,
+    dob: string,
+    extra?: { birthTime?: string; birthPlace?: string }
+  ) => {
+    const saved = await saveUserProfile(name, dob, {
+      userId,
+      birthTime: extra?.birthTime,
+      birthPlace: extra?.birthPlace,
+    });
     setProfile(saved);
   };
 
@@ -40,47 +72,56 @@ export default function App() {
     <SafeAreaProvider>
       <StatusBar style="light" />
       <SafeAreaView style={styles.safeArea} edges={['top', 'bottom']}>
-        {initializing ? (
-          <View style={styles.splash}>
-            <ActivityIndicator size="large" color={COLORS.accent} />
-          </View>
-        ) : !profile ? (
-          <OnboardingScreen onComplete={handleSaveProfile} />
-        ) : (
-          <View style={styles.appShell}>
-            <View style={styles.screenArea}>
-              {activeTab === 'today' && <TodayScreen profile={profile} />}
-              {activeTab === 'explore' && <ExploreScreen />}
-              {activeTab === 'profile' && (
-                <ProfileScreen profile={profile} onSaveProfile={handleSaveProfile} />
-              )}
+        <View style={styles.centeredShell}>
+          {initializing ? (
+            <View style={styles.splash}>
+              <ActivityIndicator size="large" color={COLORS.accent} />
             </View>
+          ) : !profile ? (
+            <OnboardingScreen onComplete={handleSaveProfile} />
+          ) : (
+            <View style={styles.appShell}>
+              <View style={styles.screenArea}>
+                {activeTab === 'today' && (
+                  <TodayScreen profile={profile} userId={userId} />
+                )}
+                {activeTab === 'explore' && <ExploreScreen />}
+                {activeTab === 'profile' && (
+                  <ProfileScreen
+                    profile={profile}
+                    userEmail={userEmail}
+                    onSaveProfile={handleSaveProfile}
+                    onAuthChanged={syncSessionAndProfile}
+                  />
+                )}
+              </View>
 
-            <View style={styles.tabBar}>
-              <TabButton
-                label="Today"
-                icon="sparkles-outline"
-                activeIcon="sparkles"
-                active={activeTab === 'today'}
-                onPress={() => setActiveTab('today')}
-              />
-              <TabButton
-                label="Explore"
-                icon="planet-outline"
-                activeIcon="planet"
-                active={activeTab === 'explore'}
-                onPress={() => setActiveTab('explore')}
-              />
-              <TabButton
-                label="Profile"
-                icon="person-outline"
-                activeIcon="person"
-                active={activeTab === 'profile'}
-                onPress={() => setActiveTab('profile')}
-              />
+              <View style={styles.tabBar} accessibilityRole="tablist">
+                <TabButton
+                  label="Today"
+                  icon="sparkles-outline"
+                  activeIcon="sparkles"
+                  active={activeTab === 'today'}
+                  onPress={() => setActiveTab('today')}
+                />
+                <TabButton
+                  label="Explore"
+                  icon="planet-outline"
+                  activeIcon="planet"
+                  active={activeTab === 'explore'}
+                  onPress={() => setActiveTab('explore')}
+                />
+                <TabButton
+                  label="You"
+                  icon="person-outline"
+                  activeIcon="person"
+                  active={activeTab === 'profile'}
+                  onPress={() => setActiveTab('profile')}
+                />
+              </View>
             </View>
-          </View>
-        )}
+          )}
+        </View>
       </SafeAreaView>
     </SafeAreaProvider>
   );
@@ -96,7 +137,13 @@ interface TabButtonProps {
 
 function TabButton({ label, icon, activeIcon, active, onPress }: TabButtonProps) {
   return (
-    <Pressable style={styles.tabBtn} onPress={onPress}>
+    <Pressable
+      accessibilityRole="tab"
+      accessibilityLabel={label}
+      accessibilityState={{ selected: active }}
+      style={styles.tabBtn}
+      onPress={onPress}
+    >
       <Ionicons
         name={active ? activeIcon : icon}
         size={21}
@@ -111,6 +158,12 @@ const styles = StyleSheet.create({
   safeArea: {
     flex: 1,
     backgroundColor: COLORS.bg,
+    alignItems: 'center',
+  },
+  centeredShell: {
+    flex: 1,
+    width: '100%',
+    maxWidth: 520,
   },
   splash: {
     flex: 1,
@@ -128,14 +181,16 @@ const styles = StyleSheet.create({
     backgroundColor: COLORS.surface,
     borderTopWidth: 1,
     borderTopColor: COLORS.border,
-    paddingTop: 8,
+    paddingTop: 6,
     paddingBottom: 6,
+    minHeight: 56,
   },
   tabBtn: {
     flex: 1,
     alignItems: 'center',
     justifyContent: 'center',
     gap: 3,
+    minHeight: 44,
   },
   tabLabel: {
     fontSize: 11,

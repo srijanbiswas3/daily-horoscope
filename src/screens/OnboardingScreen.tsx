@@ -20,21 +20,24 @@ interface OnboardingScreenProps {
   onComplete: (name: string, dob: string) => Promise<void>;
 }
 
-const DEFAULT_DOB = '1998-06-15';
-
 export function OnboardingScreen({ onComplete }: OnboardingScreenProps) {
   const [name, setName] = useState('');
-  const [dob, setDob] = useState(DEFAULT_DOB);
+  const [dob, setDob] = useState('');
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
-  const detectedSign = getZodiacSignFromDob(dob);
-  const lifePath = getLifePathNumber(dob);
+  const hasValidDob = /^\d{4}-\d{2}-\d{2}$/.test(dob);
+  const detectedSign = hasValidDob ? getZodiacSignFromDob(dob) : null;
+  const lifePath = hasValidDob ? getLifePathNumber(dob) : null;
 
   const handleSubmit = async () => {
     const trimmed = name.trim();
     if (!trimmed) {
       setError('Please enter your name to personalize your reading.');
+      return;
+    }
+    if (!hasValidDob) {
+      setError('Please select your date of birth.');
       return;
     }
 
@@ -63,7 +66,7 @@ export function OnboardingScreen({ onComplete }: OnboardingScreenProps) {
           </View>
           <Text style={styles.title}>Daily Horoscope</Text>
           <Text style={styles.subtitle}>
-            Enter your name and date of birth to unlock your live daily reading and cosmic profile.
+            Enter your name and birth date to unlock your daily cosmic briefing, pun-filled vibe check, and real astrological receipts.
           </Text>
         </View>
 
@@ -72,6 +75,7 @@ export function OnboardingScreen({ onComplete }: OnboardingScreenProps) {
             <Text style={styles.label}>Your Name</Text>
             <TextInput
               style={styles.input}
+              accessibilityLabel="Your Name"
               placeholder="e.g. Aarav Sharma"
               placeholderTextColor={COLORS.textMuted}
               value={name}
@@ -84,25 +88,35 @@ export function OnboardingScreen({ onComplete }: OnboardingScreenProps) {
             />
           </View>
 
-          <DobField valueIso={dob} onChangeIso={setDob} />
+          <DobField
+            valueIso={dob}
+            onChangeIso={(next) => {
+              setDob(next);
+              if (error) setError(null);
+            }}
+          />
 
-          <View style={styles.previewCard}>
-            <View style={styles.previewHeader}>
-              <Text style={styles.previewLabel}>Detected Sign</Text>
-              <SignBadge sign={detectedSign} compact />
+          {detectedSign && lifePath ? (
+            <View style={styles.previewCard}>
+              <View style={styles.previewHeader}>
+                <Text style={styles.previewLabel}>Detected Sign</Text>
+                <SignBadge sign={detectedSign} compact />
+              </View>
+              <Text style={styles.previewMeta}>
+                {detectedSign.dateRange} · {detectedSign.element} · Ruled by{' '}
+                {detectedSign.rulingPlanet}
+              </Text>
+              <Text style={styles.previewMeta}>
+                Life Path {lifePath.number} ({lifePath.title})
+              </Text>
             </View>
-            <Text style={styles.previewMeta}>
-              {detectedSign.dateRange} · {detectedSign.element} · Ruled by{' '}
-              {detectedSign.rulingPlanet}
-            </Text>
-            <Text style={styles.previewMeta}>
-              Life Path {lifePath.number} ({lifePath.title})
-            </Text>
-          </View>
+          ) : null}
 
-          {error && <Text style={styles.errorText}>{error}</Text>}
+          {error ? <Text style={styles.errorText}>{error}</Text> : null}
 
           <Pressable
+            accessibilityRole="button"
+            accessibilityLabel="Reveal My Horoscope"
             style={({ pressed }) => [
               styles.ctaButton,
               submitting && styles.ctaDisabled,
@@ -159,7 +173,7 @@ const styles = StyleSheet.create({
     color: COLORS.textSecondary,
     textAlign: 'center',
     lineHeight: 22,
-    maxWidth: 320,
+    maxWidth: 340,
   },
   form: {
     gap: 18,
@@ -174,12 +188,13 @@ const styles = StyleSheet.create({
     letterSpacing: 0.4,
   },
   input: {
+    minHeight: 48,
     backgroundColor: COLORS.surfaceAlt,
     borderWidth: 1,
     borderColor: COLORS.border,
     borderRadius: 12,
     paddingHorizontal: 14,
-    paddingVertical: 14,
+    paddingVertical: 12,
     fontSize: 16,
     color: COLORS.textPrimary,
   },
@@ -215,9 +230,10 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
     gap: 8,
+    minHeight: 52,
     backgroundColor: COLORS.accent,
     borderRadius: 14,
-    paddingVertical: 16,
+    paddingVertical: 14,
     marginTop: 4,
   },
   ctaDisabled: {
