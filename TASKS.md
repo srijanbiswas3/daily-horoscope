@@ -17,13 +17,14 @@ Generated from [horoscope-app-product-review-and-roadmap.md](./horoscope-app-pro
 
 ---
 
-## Milestone 2: Gen-Z AI Interpreter, Retention & Cloud Backend (Completed in Code)
+## Milestone 2: AI Interpreter, Retention & Cloud Backend (Completed in Code)
 
 - [x] **T9 (P0) — Create Vercel Serverless Proxy (`/api/ai-horoscope.ts`)**
-- [x] **T10 (P0) — Gen-Z Prompting with Puns & Real Evidence ("The Receipts")**
-- [x] **T11 (P1) — Interactive "Ask the Stars" Gen-Z Q&A**
+- [x] **T10 (P0) — Subtle Witty Prompting with Puns, Real Evidence ("The Receipts"), and `name` + `bday` + `time` Inputs** (no explicit `"Gen-Z"` labels in UI/copy)
+- [x] **T11 (P1) — Interactive "Ask the Stars" Q&A**
 - [x] **T12 (P1) — Guardrails, Daily Streak, Reading/AI Counts & Accuracy Feedback**
 - [x] **T13 (P0) — Supabase Auth, Encrypted Native Token Storage (`expo-secure-store`), Postgres RLS Schema & Account Deletion (`supabase/schema.sql`)**
+- [x] **T13b (P1) — Optional Birth Time Input in Onboarding & Profile**
 
 ---
 
