@@ -8,7 +8,7 @@ import {
   TextInput,
   View,
 } from 'react-native';
-import { AiHoroscopeInsight, fetchGenZHoroscope } from '../api/aiHoroscopeClient';
+import { AiHoroscopeInsight, fetchAiHoroscope } from '../api/aiHoroscopeClient';
 import { HoroscopePeriod } from '../api/types';
 import { COLORS } from '../theme/colors';
 import { getDestinyNumber, getLifePathNumber } from '../utils/numerology';
@@ -17,6 +17,8 @@ import { ZodiacSignInfo } from '../utils/zodiac';
 interface AskStarsCardProps {
   name: string;
   dob: string;
+  birthTime?: string;
+  birthPlace?: string;
   sign: ZodiacSignInfo;
   period: HoroscopePeriod;
   liveHoroscopeText: string;
@@ -32,6 +34,8 @@ const QUICK_PROMPTS = [
 export function AskStarsCard({
   name,
   dob,
+  birthTime,
+  birthPlace,
   sign,
   period,
   liveHoroscopeText,
@@ -53,14 +57,16 @@ export function AskStarsCard({
     setLoading(true);
     setError(null);
     try {
-      const res = await fetchGenZHoroscope({
+      const res = await fetchAiHoroscope({
         sign: sign.name,
         element: sign.element,
         rulingPlanet: sign.rulingPlanet,
         quality: sign.quality,
         period,
         name,
-        dob,
+        bday: dob,
+        time: birthTime,
+        birthPlace,
         lifePath: lifePath.number,
         destinyNumber: destiny.number,
         liveHoroscopeText,
@@ -81,7 +87,7 @@ export function AskStarsCard({
     <View style={styles.card}>
       <View style={styles.headerRow}>
         <Ionicons name="chatbubbles-outline" size={18} color={COLORS.accent} />
-        <Text style={styles.title}>Ask the Stars (Gen-Z Q&A)</Text>
+        <Text style={styles.title}>Ask the Stars</Text>
       </View>
 
       <View style={styles.chipsRow}>

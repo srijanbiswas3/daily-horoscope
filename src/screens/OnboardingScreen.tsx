@@ -17,12 +17,17 @@ import { getLifePathNumber } from '../utils/numerology';
 import { getZodiacSignFromDob } from '../utils/zodiac';
 
 interface OnboardingScreenProps {
-  onComplete: (name: string, dob: string) => Promise<void>;
+  onComplete: (
+    name: string,
+    dob: string,
+    extra?: { birthTime?: string; birthPlace?: string }
+  ) => Promise<void>;
 }
 
 export function OnboardingScreen({ onComplete }: OnboardingScreenProps) {
   const [name, setName] = useState('');
   const [dob, setDob] = useState('');
+  const [birthTime, setBirthTime] = useState('');
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
@@ -44,7 +49,9 @@ export function OnboardingScreen({ onComplete }: OnboardingScreenProps) {
     setError(null);
     setSubmitting(true);
     try {
-      await onComplete(trimmed, dob);
+      await onComplete(trimmed, dob, {
+        birthTime: birthTime.trim() || undefined,
+      });
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Unable to save profile.');
       setSubmitting(false);
@@ -95,6 +102,19 @@ export function OnboardingScreen({ onComplete }: OnboardingScreenProps) {
               if (error) setError(null);
             }}
           />
+
+          <View style={styles.fieldGroup}>
+            <Text style={styles.label}>Birth Time (optional)</Text>
+            <TextInput
+              style={styles.input}
+              accessibilityLabel="Birth Time"
+              placeholder="e.g. 08:30 AM"
+              placeholderTextColor={COLORS.textMuted}
+              value={birthTime}
+              onChangeText={setBirthTime}
+              returnKeyType="done"
+            />
+          </View>
 
           {detectedSign && lifePath ? (
             <View style={styles.previewCard}>

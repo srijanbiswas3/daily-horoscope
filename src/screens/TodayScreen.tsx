@@ -7,7 +7,7 @@ import {
   Text,
   View,
 } from 'react-native';
-import { AiHoroscopeInsight, fetchGenZHoroscope } from '../api/aiHoroscopeClient';
+import { AiHoroscopeInsight, fetchAiHoroscope } from '../api/aiHoroscopeClient';
 import { getHoroscopeReading } from '../api/horoscopeService';
 import { HoroscopePeriod, HoroscopeReading } from '../api/types';
 import { AskStarsCard } from '../components/AskStarsCard';
@@ -98,14 +98,16 @@ export function TodayScreen({ profile, userId }: TodayScreenProps) {
         try {
           const lifePath = getLifePathNumber(profile.dob);
           const destiny = getDestinyNumber(profile.name);
-          const aiData = await fetchGenZHoroscope({
+          const aiData = await fetchAiHoroscope({
             sign: sign.name,
             element: sign.element,
             rulingPlanet: sign.rulingPlanet,
             quality: sign.quality,
             period: activeTimeframe.period,
             name: profile.name,
-            dob: profile.dob,
+            bday: profile.dob,
+            time: profile.birthTime,
+            birthPlace: profile.birthPlace,
             lifePath: lifePath.number,
             destinyNumber: destiny.number,
             liveHoroscopeText: result.text,
@@ -212,6 +214,8 @@ export function TodayScreen({ profile, userId }: TodayScreenProps) {
         <AskStarsCard
           name={profile.name}
           dob={profile.dob}
+          birthTime={profile.birthTime}
+          birthPlace={profile.birthPlace}
           sign={sign}
           period={activeTimeframe.period}
           liveHoroscopeText={reading.text}

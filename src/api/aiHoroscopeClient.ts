@@ -17,14 +17,16 @@ export interface AiHoroscopeInsight {
   answer?: string;
 }
 
-interface AiRequestParams {
+export interface AiRequestParams {
   sign: string;
   element: string;
   rulingPlanet: string;
   quality: string;
   period: HoroscopePeriod;
   name: string;
-  dob: string;
+  bday: string;
+  time?: string;
+  birthPlace?: string;
   lifePath: number;
   destinyNumber: number;
   liveHoroscopeText: string;
@@ -44,12 +46,13 @@ function getApiEndpoint(): string {
   return 'https://daily-horoscope-sigma.vercel.app/api/ai-horoscope';
 }
 
-export async function fetchGenZHoroscope(
+export async function fetchAiHoroscope(
   params: AiRequestParams
 ): Promise<AiHoroscopeInsight> {
   const isQuestion = Boolean(params.question && params.question.trim().length > 0);
   const localDate = toLocalIsoDate(new Date());
-  const cacheKey = `${AI_CACHE_PREFIX}${params.sign}:${params.period}:${localDate}`;
+  const timeKey = params.time?.trim() || 'notime';
+  const cacheKey = `${AI_CACHE_PREFIX}${params.sign}:${params.period}:${timeKey}:${localDate}`;
 
   if (!isQuestion) {
     try {
@@ -72,7 +75,7 @@ export async function fetchGenZHoroscope(
   });
 
   if (!response.ok) {
-    throw new Error('Unable to reach the AI cosmic translator right now.');
+    throw new Error('Unable to reach the cosmic translator right now.');
   }
 
   const data = (await response.json()) as AiHoroscopeInsight & { error?: string };

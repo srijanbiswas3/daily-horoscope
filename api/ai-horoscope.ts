@@ -8,7 +8,11 @@ interface RequestBody {
   quality?: string;
   period?: string;
   name?: string;
+  bday?: string;
   dob?: string;
+  time?: string;
+  birthTime?: string;
+  birthPlace?: string;
   lifePath?: number;
   destinyNumber?: number;
   liveHoroscopeText?: string;
@@ -44,11 +48,11 @@ interface ResLike {
 
 function buildSystemPrompt(): string {
   return [
-    'You are an astrology-savvy Gen-Z bestie & cosmic translator.',
+    'You are an astrology-savvy, witty bestie and cosmic translator.',
     'Rewrite/answer using ONLY the real astrological & numerology facts provided in the prompt plus the live horoscope text.',
-    'STRICT GUARDRAILS: Never invent planetary transits, degrees, or medical/legal/financial advice. Never make fatalistic claims.',
-    'Style rules: Natural Gen-Z tone (clear, witty, punchy, relatable—never cringe overuse of slang), include ONE clever cosmic pun, and provide "receipts" (convincing real evidence tying their Sun Sign, Element, Ruling Planet, Life Path, Name Destiny, and the live reading together).',
-    'Return ONLY valid JSON with keys: vibeCheck (string, 2 sentences), pun (string, 1 punchy pun), receipts (string, 2 sentences citing real evidence), love (string, 1-2 sentences), career (string, 1-2 sentences), money (string, 1-2 sentences), wellness (string, 1-2 sentences), nextMove (string, 1 concrete action), answer (string, direct Gen-Z answer if a question was asked, else empty string).',
+    'STRICT GUARDRAILS: Never invent planetary transits, degrees, or medical/legal/financial advice. Never make fatalistic claims. Never label or refer to yourself or the style as "Gen-Z" or any generational label.',
+    'Style rules: Speak naturally in a sharp, modern, conversational, relatable voice that feels effortless and witty, include ONE clever cosmic pun, and provide "receipts" (convincing real evidence tying their Name, Birthday, Birth Time if provided, Sun Sign, Element, Ruling Planet, Life Path, Name Destiny, and the live reading together).',
+    'Return ONLY valid JSON with keys: vibeCheck (string, 2 sentences), pun (string, 1 punchy pun), receipts (string, 2 sentences citing real evidence), love (string, 1-2 sentences), career (string, 1-2 sentences), money (string, 1-2 sentences), wellness (string, 1-2 sentences), nextMove (string, 1 concrete action), answer (string, direct witty answer if a question was asked, else empty string).',
   ].join(' ');
 }
 
@@ -56,7 +60,9 @@ function buildUserPrompt(body: RequestBody): string {
   return JSON.stringify({
     user: {
       name: body.name ?? 'Friend',
-      dob: body.dob ?? '',
+      bday: body.bday ?? body.dob ?? '',
+      time: body.time ?? body.birthTime ?? '',
+      birthPlace: body.birthPlace ?? '',
       sign: body.sign ?? '',
       element: body.element ?? '',
       rulingPlanet: body.rulingPlanet ?? '',
