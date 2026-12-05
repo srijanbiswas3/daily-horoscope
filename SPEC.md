@@ -142,3 +142,22 @@ src/
 - **Android:** `npm run android` (or `npm start` and scan QR code with Expo Go)
 - **iOS (requires macOS / Expo Go):** `npm run ios`
 - **TypeScript Check:** `npm run typecheck`
+
+---
+
+## 6. V2 Roadmap: Product Review Fixes & Gen-Z AI Engine
+
+Based on [horoscope-app-product-review-and-roadmap.md](./horoscope-app-product-review-and-roadmap.md) and tracked in [TASKS.md](./TASKS.md):
+
+### 6.1 P0 UX, Trust & Accessibility Upgrades
+- **Trust & Attribution:** Remove internal API names and raw exceptions from user-facing cards; show human freshness labels (`"Updated today"` / `"Last saved reading"`) and place `"Powered by FreeHoroscopeAPI"` in **About**.
+- **Web & Mobile Polish:** Center web content (`maxWidth: 520px`), fix Explore modal scroll/back behavior, start onboarding with an empty DOB field, improve muted text contrast to `>= 4.5:1` (WCAG AA), and add semantic `accessibilityRole`/`accessibilityLabel` attributes.
+
+### 6.2 Gen-Z AI Interpreter & Q&A (`/api/ai-horoscope`)
+- **Architecture:** Vercel Serverless Function (`/api/ai-horoscope.ts`) keeps LLM API keys off the client.
+- **Grounded Prompting:** Takes real live horoscope data + Sun Sign metadata (Element, Ruling Planet, Quality) + DOB Life Path + Name Destiny and outputs:
+  - **Vibe Check (Gen-Z summary)** + **Cosmic Pun**
+  - **The Receipts (Real Evidence):** Explains *why* the reading applies using actual sign, element, ruling planet, and numerology data (never inventing fake planetary transits).
+  - **Life Areas:** Love, Hustle/Career, Money, Wellness, and one concrete action.
+- **Interactive Q&A ("Ask the Stars"):** Users can ask a personal question and receive a Gen-Z answer grounded in their real profile and today's reading.
+- **AI Cost:** **$0** to start on **Groq Free Tier** or **Google Gemini AI Studio Free Tier**; paid Gemini Flash-Lite scales at ~\$0.25–\$0.30 per 1M input tokens.
