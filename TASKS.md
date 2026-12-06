@@ -33,6 +33,7 @@ Generated from [horoscope-app-product-review-and-roadmap.md](./horoscope-app-pro
 - [x] **T15 — Real Natal Placements (Sun, Moon, Mercury, Venus, Mars) & Active Sky Transits from `dob` + `birthTime`** (via FreeHoroscopeAPI JPL DE421 `/api/v1/planetary-positions`)
 - [x] **T16a — Vedic Chandra Kundli Chart (Sidereal/Lahiri), Dosha Checks (Mangal, Kaal Sarp, Sade Sati), and Health / Wealth / Obstacles**
 - [x] **T16b — Mandatory Google & Email Registration Gate (`AuthScreen.tsx`) via Supabase Auth**
+- [x] **T17 — Commercial Astrology API Proxy (`/api/commercial-horoscope.ts` for Navamsha / Prokerala) & Clean UI**
 - [ ] **T14 — Geocoded Birth Place Search & Timezone Lookup (for Rising Sign & Houses)**
 
 ---
