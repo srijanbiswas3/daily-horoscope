@@ -119,9 +119,8 @@ export function TodayScreen({ profile, userId }: TodayScreenProps) {
           const lifePath = getLifePathNumber(profile.dob);
           const destiny = getDestinyNumber(profile.name);
           const natalSummary = chart
-            ? `Sun ${chart.natal.sun.sign}, Moon ${chart.natal.moon.sign}, Mercury ${chart.natal.mercury.sign}, Venus ${chart.natal.venus.sign}, Mars ${chart.natal.mars.sign}${
-                rising ? `, Rising ${rising.sign}` : ''
-              }`
+            ? `Sun ${chart.natal.sun.sign}, Moon ${chart.natal.moon.sign}, Mercury ${chart.natal.mercury.sign}, Venus ${chart.natal.venus.sign}, Mars ${chart.natal.mars.sign}${rising ? `, Rising ${rising.sign}` : ''
+            }`
             : undefined;
           const activeTransits = chart
             ? chart.activeTransits.map((t) => t.summary)
@@ -220,7 +219,7 @@ export function TodayScreen({ profile, userId }: TodayScreenProps) {
       }
     }
 
-    await Share.share({ message: shareMessage }).catch(() => {});
+    await Share.share({ message: shareMessage }).catch(() => { });
   };
 
   return (
