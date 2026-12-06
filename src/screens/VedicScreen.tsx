@@ -88,10 +88,6 @@ export function VedicScreen({ profile }: VedicScreenProps) {
       ) : insights ? (
         <VedicKundliCard insights={insights} />
       ) : null}
-
-      <Text style={styles.disclaimer}>
-        For cultural reflection and personal insight only — not medical or financial advice.
-      </Text>
     </ScrollView>
   );
 }

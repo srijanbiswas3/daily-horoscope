@@ -1,7 +1,6 @@
 import { Ionicons } from '@expo/vector-icons';
 import React, { useState } from 'react';
 import {
-  Linking,
   Pressable,
   ScrollView,
   StyleSheet,
@@ -294,18 +293,7 @@ export function ProfileScreen({
       </View>
 
       <View style={styles.card}>
-        <Text style={styles.sectionHeading}>About & Troubleshooting</Text>
-        <Text style={styles.infoText}>
-          Horoscope data powered by{' '}
-          <Text
-            style={styles.inlineLink}
-            onPress={() => Linking.openURL('https://freehoroscopeapi.com')}
-          >
-            FreeHoroscopeAPI
-          </Text>
-          . Readings are for personal reflection and entertainment.
-        </Text>
-
+        <Text style={styles.sectionHeading}>Troubleshooting</Text>
         <Pressable
           accessibilityRole="button"
           accessibilityLabel="Clear saved readings"

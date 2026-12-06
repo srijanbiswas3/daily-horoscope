@@ -244,10 +244,6 @@ export function TodayScreen({ profile, userId }: TodayScreenProps) {
         sign={sign}
         chartData={chartData}
       />
-
-      <Text style={styles.disclaimer}>
-        For personal reflection and entertainment only — not medical, legal, or financial advice.
-      </Text>
     </ScrollView>
   );
 }
