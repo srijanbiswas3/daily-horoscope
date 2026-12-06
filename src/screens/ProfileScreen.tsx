@@ -198,6 +198,8 @@ export function ProfileScreen({
 
         <BirthPlaceField
           value={birthPlace}
+          latitude={birthLat}
+          longitude={birthLng}
           onSelectPlace={(p) => {
             setBirthPlace(p.label);
             setBirthLat(p.latitude);

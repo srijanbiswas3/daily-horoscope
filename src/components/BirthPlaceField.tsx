@@ -1,5 +1,5 @@
 import { Ionicons } from '@expo/vector-icons';
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import {
   ActivityIndicator,
   Pressable,
@@ -13,6 +13,8 @@ import { COLORS } from '../theme/colors';
 
 interface BirthPlaceFieldProps {
   value: string;
+  latitude?: number;
+  longitude?: number;
   onSelectPlace: (place: {
     label: string;
     latitude?: number;
@@ -21,14 +23,49 @@ interface BirthPlaceFieldProps {
   }) => void;
 }
 
-export function BirthPlaceField({ value, onSelectPlace }: BirthPlaceFieldProps) {
+function parseCoord(raw: string, min: number, max: number): number | undefined {
+  const trimmed = raw.trim();
+  if (!trimmed) return undefined;
+  const num = Number(trimmed);
+  if (!Number.isFinite(num) || num < min || num > max) return undefined;
+  return num;
+}
+
+export function BirthPlaceField({
+  value,
+  latitude,
+  longitude,
+  onSelectPlace,
+}: BirthPlaceFieldProps) {
   const [query, setQuery] = useState(value);
+  const [latText, setLatText] = useState(
+    typeof latitude === 'number' ? String(latitude) : ''
+  );
+  const [lngText, setLngText] = useState(
+    typeof longitude === 'number' ? String(longitude) : ''
+  );
   const [results, setResults] = useState<GeocodedPlace[]>([]);
   const [searching, setSearching] = useState(false);
 
+  useEffect(() => {
+    setQuery(value);
+  }, [value]);
+
+  useEffect(() => {
+    setLatText(typeof latitude === 'number' ? String(latitude) : '');
+  }, [latitude]);
+
+  useEffect(() => {
+    setLngText(typeof longitude === 'number' ? String(longitude) : '');
+  }, [longitude]);
+
   const handleSearch = async (text: string) => {
     setQuery(text);
-    onSelectPlace({ label: text });
+    onSelectPlace({
+      label: text,
+      latitude: parseCoord(latText, -90, 90),
+      longitude: parseCoord(lngText, -180, 180),
+    });
     if (text.trim().length < 2) {
       setResults([]);
       return;
@@ -46,13 +83,35 @@ export function BirthPlaceField({ value, onSelectPlace }: BirthPlaceFieldProps) 
   };
 
   const pickPlace = (item: GeocodedPlace) => {
+    const latRounded = Number(item.latitude.toFixed(4));
+    const lngRounded = Number(item.longitude.toFixed(4));
     setQuery(item.label);
+    setLatText(String(latRounded));
+    setLngText(String(lngRounded));
     setResults([]);
     onSelectPlace({
       label: item.label,
-      latitude: item.latitude,
-      longitude: item.longitude,
+      latitude: latRounded,
+      longitude: lngRounded,
       timezone: item.timezone,
+    });
+  };
+
+  const handleLatChange = (nextLat: string) => {
+    setLatText(nextLat);
+    onSelectPlace({
+      label: query,
+      latitude: parseCoord(nextLat, -90, 90),
+      longitude: parseCoord(lngText, -180, 180),
+    });
+  };
+
+  const handleLngChange = (nextLng: string) => {
+    setLngText(nextLng);
+    onSelectPlace({
+      label: query,
+      latitude: parseCoord(latText, -90, 90),
+      longitude: parseCoord(nextLng, -180, 180),
     });
   };
 
@@ -87,6 +146,34 @@ export function BirthPlaceField({ value, onSelectPlace }: BirthPlaceFieldProps) 
           ))}
         </View>
       ) : null}
+
+      <View style={styles.coordsRow}>
+        <View style={styles.coordField}>
+          <Text style={styles.coordLabel}>Latitude (optional)</Text>
+          <TextInput
+            style={styles.coordInput}
+            accessibilityLabel="Birth Latitude"
+            placeholder="e.g. 19.0760"
+            placeholderTextColor={COLORS.textMuted}
+            keyboardType="numbers-and-punctuation"
+            value={latText}
+            onChangeText={handleLatChange}
+          />
+        </View>
+
+        <View style={styles.coordField}>
+          <Text style={styles.coordLabel}>Longitude (optional)</Text>
+          <TextInput
+            style={styles.coordInput}
+            accessibilityLabel="Birth Longitude"
+            placeholder="e.g. 72.8777"
+            placeholderTextColor={COLORS.textMuted}
+            keyboardType="numbers-and-punctuation"
+            value={lngText}
+            onChangeText={handleLngChange}
+          />
+        </View>
+      </View>
     </View>
   );
 }
@@ -133,6 +220,30 @@ const styles = StyleSheet.create({
     borderBottomColor: COLORS.border,
   },
   optionText: {
+    fontSize: 14,
+    color: COLORS.textPrimary,
+  },
+  coordsRow: {
+    flexDirection: 'row',
+    gap: 10,
+  },
+  coordField: {
+    flex: 1,
+    gap: 4,
+  },
+  coordLabel: {
+    fontSize: 12,
+    fontWeight: '500',
+    color: COLORS.textMuted,
+  },
+  coordInput: {
+    minHeight: 44,
+    backgroundColor: COLORS.surfaceAlt,
+    borderWidth: 1,
+    borderColor: COLORS.border,
+    borderRadius: 10,
+    paddingHorizontal: 12,
+    paddingVertical: 9,
     fontSize: 14,
     color: COLORS.textPrimary,
   },
