@@ -135,7 +135,7 @@ export function AskStarsCard({
       {reply && !reply.aiConfigured ? (
         <View style={styles.replyBox}>
           <Text style={styles.replyMuted}>
-            AI Q&A activates automatically once `GROQ_API_KEY` or `GEMINI_API_KEY` is added in your Vercel environment settings.
+            Cosmic Q&A is currently unavailable. Check back shortly.
           </Text>
         </View>
       ) : null}

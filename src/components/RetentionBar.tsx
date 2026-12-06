@@ -29,7 +29,7 @@ export function RetentionBar({ stats, vote, onVote }: RetentionBarProps) {
         </View>
         <View style={styles.statPill}>
           <Text style={styles.statNumber}>{stats.aiQuestionsCount}</Text>
-          <Text style={styles.statLabel}>AI Q&As</Text>
+          <Text style={styles.statLabel}>Questions</Text>
         </View>
       </View>
 

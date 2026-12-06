@@ -182,7 +182,6 @@ export default async function handler(req: ReqLike, res: ResLike) {
     const parsed = JSON.parse(rawJson) as Omit<AiHoroscopeResponse, 'aiConfigured' | 'provider'>;
     res.status(200).json({
       aiConfigured: true,
-      provider: groqKey ? 'groq' : 'gemini',
       ...parsed,
     });
   } catch (err) {
