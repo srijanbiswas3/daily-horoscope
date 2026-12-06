@@ -39,8 +39,11 @@ const AI_CACHE_PREFIX = 'ai_horoscope_cache_v1:';
 
 function getApiEndpoint(): string {
   const configuredBase = process.env.EXPO_PUBLIC_API_BASE_URL?.trim();
-  if (Platform.OS === 'web') {
-    return '/api/ai-horoscope';
+  if (Platform.OS === 'web' && typeof window !== 'undefined') {
+    const host = window.location.hostname;
+    if (host !== 'localhost' && host !== '127.0.0.1') {
+      return '/api/ai-horoscope';
+    }
   }
   if (configuredBase) {
     return `${configuredBase.replace(/\/$/, '')}/api/ai-horoscope`;
