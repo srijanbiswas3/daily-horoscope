@@ -31,6 +31,8 @@ Generated from [horoscope-app-product-review-and-roadmap.md](./horoscope-app-pro
 ## Milestone 3: Deep Personalization (In Progress)
 
 - [x] **T15 — Real Natal Placements (Sun, Moon, Mercury, Venus, Mars) & Active Sky Transits from `dob` + `birthTime`** (via FreeHoroscopeAPI JPL DE421 `/api/v1/planetary-positions`)
+- [x] **T16a — Vedic Chandra Kundli Chart (Sidereal/Lahiri), Dosha Checks (Mangal, Kaal Sarp, Sade Sati), and Health / Wealth / Obstacles**
+- [x] **T16b — Mandatory Google & Email Registration Gate (`AuthScreen.tsx`) via Supabase Auth**
 - [ ] **T14 — Geocoded Birth Place Search & Timezone Lookup (for Rising Sign & Houses)**
 
 ---

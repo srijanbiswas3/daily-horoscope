@@ -3,22 +3,27 @@ import { StatusBar } from 'expo-status-bar';
 import React, { useCallback, useEffect, useState } from 'react';
 import { ActivityIndicator, Pressable, StyleSheet, Text, View } from 'react-native';
 import { SafeAreaProvider, SafeAreaView } from 'react-native-safe-area-context';
-import { getSupabaseClient } from './src/lib/supabase';
+import { getSupabaseClient, isSupabaseConfigured } from './src/lib/supabase';
+import { AuthScreen } from './src/screens/AuthScreen';
 import { ExploreScreen } from './src/screens/ExploreScreen';
 import { OnboardingScreen } from './src/screens/OnboardingScreen';
 import { ProfileScreen } from './src/screens/ProfileScreen';
 import { TodayScreen } from './src/screens/TodayScreen';
+import { VedicScreen } from './src/screens/VedicScreen';
 import { loadUserProfile, saveUserProfile, UserProfile } from './src/storage/profileStorage';
 import { COLORS } from './src/theme/colors';
 
-type TabKey = 'today' | 'explore' | 'profile';
+type TabKey = 'today' | 'vedic' | 'explore' | 'profile';
 
 export default function App() {
   const [profile, setProfile] = useState<UserProfile | null>(null);
   const [userId, setUserId] = useState<string | null>(null);
   const [userEmail, setUserEmail] = useState<string | null>(null);
+  const [localPreviewBypass, setLocalPreviewBypass] = useState(false);
   const [initializing, setInitializing] = useState(true);
   const [activeTab, setActiveTab] = useState<TabKey>('today');
+
+  const supabaseEnabled = isSupabaseConfigured();
 
   const syncSessionAndProfile = useCallback(async () => {
     const supabase = getSupabaseClient();
@@ -68,6 +73,8 @@ export default function App() {
     setProfile(saved);
   };
 
+  const requiresAuth = supabaseEnabled && !userId && !localPreviewBypass;
+
   return (
     <SafeAreaProvider>
       <StatusBar style="light" />
@@ -77,6 +84,11 @@ export default function App() {
             <View style={styles.splash}>
               <ActivityIndicator size="large" color={COLORS.accent} />
             </View>
+          ) : requiresAuth ? (
+            <AuthScreen
+              onAuthenticated={syncSessionAndProfile}
+              onContinueLocal={!supabaseEnabled ? () => setLocalPreviewBypass(true) : undefined}
+            />
           ) : !profile ? (
             <OnboardingScreen onComplete={handleSaveProfile} />
           ) : (
@@ -85,6 +97,7 @@ export default function App() {
                 {activeTab === 'today' && (
                   <TodayScreen profile={profile} userId={userId} />
                 )}
+                {activeTab === 'vedic' && <VedicScreen profile={profile} />}
                 {activeTab === 'explore' && <ExploreScreen />}
                 {activeTab === 'profile' && (
                   <ProfileScreen
@@ -103,6 +116,13 @@ export default function App() {
                   activeIcon="sparkles"
                   active={activeTab === 'today'}
                   onPress={() => setActiveTab('today')}
+                />
+                <TabButton
+                  label="Vedic"
+                  icon="sunny-outline"
+                  activeIcon="sunny"
+                  active={activeTab === 'vedic'}
+                  onPress={() => setActiveTab('vedic')}
                 />
                 <TabButton
                   label="Explore"
