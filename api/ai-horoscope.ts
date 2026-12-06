@@ -16,6 +16,8 @@ interface RequestBody {
   lifePath?: number;
   destinyNumber?: number;
   liveHoroscopeText?: string;
+  natalSummary?: string;
+  activeTransits?: string[];
   question?: string;
 }
 
@@ -71,6 +73,8 @@ function buildUserPrompt(body: RequestBody): string {
       nameDestinyNumber: body.destinyNumber ?? null,
     },
     period: body.period ?? 'daily',
+    natalPlacements: body.natalSummary ?? '',
+    activeTransitsToday: body.activeTransits ?? [],
     liveHoroscopeText: body.liveHoroscopeText ?? '',
     userQuestion: body.question ?? '',
   });

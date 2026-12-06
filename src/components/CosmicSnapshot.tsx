@@ -1,5 +1,6 @@
 import React from 'react';
 import { StyleSheet, Text, View } from 'react-native';
+import { PersonalizedChartData } from '../api/natalChartService';
 import { COLORS } from '../theme/colors';
 import { getBirthdayStats } from '../utils/date';
 import { getDestinyNumber, getLifePathNumber } from '../utils/numerology';
@@ -9,16 +10,54 @@ interface CosmicSnapshotProps {
   name: string;
   dob: string;
   sign: ZodiacSignInfo;
+  chartData?: PersonalizedChartData | null;
 }
 
-export function CosmicSnapshot({ name, dob, sign }: CosmicSnapshotProps) {
+export function CosmicSnapshot({ name, dob, sign, chartData }: CosmicSnapshotProps) {
   const lifePath = getLifePathNumber(dob);
   const destiny = getDestinyNumber(name);
   const { age, daysUntilBirthday, isBirthdayToday } = getBirthdayStats(dob);
 
   return (
     <View style={styles.container}>
-      <Text style={styles.sectionTitle}>Your Cosmic Profile</Text>
+      <Text style={styles.sectionTitle}>Your Chart & Cosmic Profile</Text>
+
+      {chartData ? (
+        <View style={styles.chartCard}>
+          <View style={styles.chartHeader}>
+            <Text style={styles.chartTitle}>Natal Placements</Text>
+            <Text style={styles.chartTag}>
+              {chartData.timeKnown ? 'Exact birth time' : 'Noon estimate'}
+            </Text>
+          </View>
+
+          <View style={styles.planetsRow}>
+            <PlanetChip label="Sun" sign={chartData.natal.sun.sign} deg={chartData.natal.sun.degrees_in_sign} />
+            <PlanetChip label="Moon" sign={chartData.natal.moon.sign} deg={chartData.natal.moon.degrees_in_sign} />
+            <PlanetChip label="Mercury" sign={chartData.natal.mercury.sign} deg={chartData.natal.mercury.degrees_in_sign} />
+            <PlanetChip label="Venus" sign={chartData.natal.venus.sign} deg={chartData.natal.venus.degrees_in_sign} />
+            <PlanetChip label="Mars" sign={chartData.natal.mars.sign} deg={chartData.natal.mars.degrees_in_sign} />
+          </View>
+
+          {chartData.activeTransits.length > 0 ? (
+            <View style={styles.transitsBlock}>
+              <Text style={styles.transitsHeading}>Today’s Active Transits</Text>
+              {chartData.activeTransits.map((t, idx) => (
+                <Text key={`${t.transitPlanet}-${t.natalPlanet}-${idx}`} style={styles.transitItem}>
+                  • {t.summary} ({t.orb}° orb)
+                </Text>
+              ))}
+            </View>
+          ) : null}
+
+          {chartData.todaySky.retrogrades.length > 0 ? (
+            <Text style={styles.retroText}>
+              Sky Today: Moon in {chartData.todaySky.moon.sign} · Retrograde:{' '}
+              {chartData.todaySky.retrogrades.join(', ')}
+            </Text>
+          ) : null}
+        </View>
+      ) : null}
 
       <View style={styles.grid}>
         <View style={styles.tile}>
@@ -68,6 +107,17 @@ export function CosmicSnapshot({ name, dob, sign }: CosmicSnapshotProps) {
   );
 }
 
+function PlanetChip({ label, sign, deg }: { label: string; sign: string; deg: number }) {
+  return (
+    <View style={styles.planetChip}>
+      <Text style={styles.planetLabel}>{label}</Text>
+      <Text style={styles.planetValue}>
+        {sign} {deg.toFixed(0)}°
+      </Text>
+    </View>
+  );
+}
+
 const styles = StyleSheet.create({
   container: {
     gap: 12,
@@ -77,6 +127,78 @@ const styles = StyleSheet.create({
     fontWeight: '700',
     color: COLORS.textSecondary,
     letterSpacing: 0.3,
+  },
+  chartCard: {
+    backgroundColor: COLORS.surface,
+    borderWidth: 1,
+    borderColor: COLORS.border,
+    borderRadius: 16,
+    padding: 16,
+    gap: 12,
+  },
+  chartHeader: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+  },
+  chartTitle: {
+    fontSize: 14,
+    fontWeight: '700',
+    color: COLORS.textPrimary,
+  },
+  chartTag: {
+    fontSize: 11,
+    fontWeight: '600',
+    color: COLORS.accent,
+    backgroundColor: COLORS.accentSoft,
+    paddingHorizontal: 8,
+    paddingVertical: 3,
+    borderRadius: 999,
+  },
+  planetsRow: {
+    flexDirection: 'row',
+    flexWrap: 'wrap',
+    gap: 8,
+  },
+  planetChip: {
+    backgroundColor: COLORS.surfaceAlt,
+    borderWidth: 1,
+    borderColor: COLORS.border,
+    borderRadius: 10,
+    paddingHorizontal: 10,
+    paddingVertical: 7,
+    gap: 2,
+  },
+  planetLabel: {
+    fontSize: 11,
+    color: COLORS.textMuted,
+    fontWeight: '600',
+  },
+  planetValue: {
+    fontSize: 13,
+    color: COLORS.textPrimary,
+    fontWeight: '600',
+  },
+  transitsBlock: {
+    borderTopWidth: 1,
+    borderTopColor: COLORS.border,
+    paddingTop: 10,
+    gap: 5,
+  },
+  transitsHeading: {
+    fontSize: 12,
+    fontWeight: '700',
+    color: COLORS.accent,
+  },
+  transitItem: {
+    fontSize: 13,
+    lineHeight: 19,
+    color: COLORS.textSecondary,
+  },
+  retroText: {
+    fontSize: 12,
+    color: COLORS.textMuted,
+    lineHeight: 18,
   },
   grid: {
     flexDirection: 'row',

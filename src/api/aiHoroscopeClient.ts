@@ -30,6 +30,8 @@ export interface AiRequestParams {
   lifePath: number;
   destinyNumber: number;
   liveHoroscopeText: string;
+  natalSummary?: string;
+  activeTransits?: string[];
   question?: string;
 }
 

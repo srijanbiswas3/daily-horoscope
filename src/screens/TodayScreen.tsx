@@ -9,6 +9,7 @@ import {
 } from 'react-native';
 import { AiHoroscopeInsight, fetchAiHoroscope } from '../api/aiHoroscopeClient';
 import { getHoroscopeReading } from '../api/horoscopeService';
+import { getPersonalizedChartData, PersonalizedChartData } from '../api/natalChartService';
 import { HoroscopePeriod, HoroscopeReading } from '../api/types';
 import { AskStarsCard } from '../components/AskStarsCard';
 import { CosmicSnapshot } from '../components/CosmicSnapshot';
@@ -50,6 +51,7 @@ const TIMEFRAMES: readonly TimeframeOption[] = [
 export function TodayScreen({ profile, userId }: TodayScreenProps) {
   const [selectedKey, setSelectedKey] = useState<string>('today');
   const [reading, setReading] = useState<HoroscopeReading | null>(null);
+  const [chartData, setChartData] = useState<PersonalizedChartData | null>(null);
   const [aiInsight, setAiInsight] = useState<AiHoroscopeInsight | null>(null);
   const [aiLoading, setAiLoading] = useState<boolean>(false);
   const [loading, setLoading] = useState<boolean>(true);
@@ -78,15 +80,19 @@ export function TodayScreen({ profile, userId }: TodayScreenProps) {
       setAiInsight(null);
 
       try {
-        const result = await getHoroscopeReading(
-          {
-            sign: sign.id,
-            period: activeTimeframe.period,
-            day: activeTimeframe.period === 'daily' ? 'today' : undefined,
-          },
-          { forceRefresh }
-        );
+        const [result, chart] = await Promise.all([
+          getHoroscopeReading(
+            {
+              sign: sign.id,
+              period: activeTimeframe.period,
+              day: activeTimeframe.period === 'daily' ? 'today' : undefined,
+            },
+            { forceRefresh }
+          ),
+          getPersonalizedChartData(profile.dob, profile.birthTime).catch(() => null),
+        ]);
         setReading(result);
+        setChartData(chart);
 
         const nextStats = await recordDailyReadingCheckIn(userId);
         setStats(nextStats);
@@ -98,6 +104,13 @@ export function TodayScreen({ profile, userId }: TodayScreenProps) {
         try {
           const lifePath = getLifePathNumber(profile.dob);
           const destiny = getDestinyNumber(profile.name);
+          const natalSummary = chart
+            ? `Sun ${chart.natal.sun.sign}, Moon ${chart.natal.moon.sign}, Mercury ${chart.natal.mercury.sign}, Venus ${chart.natal.venus.sign}, Mars ${chart.natal.mars.sign}`
+            : undefined;
+          const activeTransits = chart
+            ? chart.activeTransits.map((t) => t.summary)
+            : undefined;
+
           const aiData = await fetchAiHoroscope({
             sign: sign.name,
             element: sign.element,
@@ -111,6 +124,8 @@ export function TodayScreen({ profile, userId }: TodayScreenProps) {
             lifePath: lifePath.number,
             destinyNumber: destiny.number,
             liveHoroscopeText: result.text,
+            natalSummary,
+            activeTransits,
           });
           setAiInsight(aiData);
         } catch {
@@ -223,7 +238,12 @@ export function TodayScreen({ profile, userId }: TodayScreenProps) {
         />
       ) : null}
 
-      <CosmicSnapshot name={profile.name} dob={profile.dob} sign={sign} />
+      <CosmicSnapshot
+        name={profile.name}
+        dob={profile.dob}
+        sign={sign}
+        chartData={chartData}
+      />
 
       <Text style={styles.disclaimer}>
         For personal reflection and entertainment only — not medical, legal, or financial advice.

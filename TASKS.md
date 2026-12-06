@@ -28,10 +28,10 @@ Generated from [horoscope-app-product-review-and-roadmap.md](./horoscope-app-pro
 
 ---
 
-## Milestone 3: Deep Personalization (Next)
+## Milestone 3: Deep Personalization (In Progress)
 
-- [ ] **T14 — Geocoded Birth Place Search & Timezone Lookup**
-- [ ] **T15 — Full Natal Chart (Sun, Moon, Rising) & Transit Explanations**
+- [x] **T15 — Real Natal Placements (Sun, Moon, Mercury, Venus, Mars) & Active Sky Transits from `dob` + `birthTime`** (via FreeHoroscopeAPI JPL DE421 `/api/v1/planetary-positions`)
+- [ ] **T14 — Geocoded Birth Place Search & Timezone Lookup (for Rising Sign & Houses)**
 
 ---
 
