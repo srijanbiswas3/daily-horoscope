@@ -10,7 +10,13 @@ import { OnboardingScreen } from './src/screens/OnboardingScreen';
 import { ProfileScreen } from './src/screens/ProfileScreen';
 import { TodayScreen } from './src/screens/TodayScreen';
 import { VedicScreen } from './src/screens/VedicScreen';
-import { loadUserProfile, saveUserProfile, UserProfile } from './src/storage/profileStorage';
+import { trackEvent } from './src/services/analyticsService';
+import {
+  loadUserProfile,
+  ProfileExtraFields,
+  saveUserProfile,
+  UserProfile,
+} from './src/storage/profileStorage';
 import { COLORS } from './src/theme/colors';
 
 type TabKey = 'today' | 'vedic' | 'explore' | 'profile';
@@ -44,6 +50,7 @@ export default function App() {
   }, []);
 
   useEffect(() => {
+    trackEvent('app_open');
     let mounted = true;
     syncSessionAndProfile().finally(() => {
       if (mounted) setInitializing(false);
@@ -63,13 +70,18 @@ export default function App() {
   const handleSaveProfile = async (
     name: string,
     dob: string,
-    extra?: { birthTime?: string; birthPlace?: string }
+    extra?: ProfileExtraFields
   ) => {
     const saved = await saveUserProfile(name, dob, {
       userId,
-      birthTime: extra?.birthTime,
-      birthPlace: extra?.birthPlace,
+      ...extra,
     });
+    if (!profile) {
+      trackEvent('onboarding_complete', {
+        birth_time_provided: Boolean(extra?.birthTime),
+        place_selected: Boolean(extra?.birthLat),
+      });
+    }
     setProfile(saved);
   };
 

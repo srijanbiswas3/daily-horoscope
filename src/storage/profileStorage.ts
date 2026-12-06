@@ -9,7 +9,18 @@ export interface UserProfile {
   dob: string; // YYYY-MM-DD
   birthTime?: string;
   birthPlace?: string;
+  birthLat?: number;
+  birthLng?: number;
+  birthTimezone?: string;
   updatedAt: string;
+}
+
+export interface ProfileExtraFields {
+  birthTime?: string;
+  birthPlace?: string;
+  birthLat?: number;
+  birthLng?: number;
+  birthTimezone?: string;
 }
 
 export async function loadUserProfile(userId?: string | null): Promise<UserProfile | null> {
@@ -18,7 +29,9 @@ export async function loadUserProfile(userId?: string | null): Promise<UserProfi
     if (supabase) {
       const { data } = await supabase
         .from('profiles')
-        .select('name, dob, birth_time, birth_place, updated_at')
+        .select(
+          'name, dob, birth_time, birth_place, birth_lat, birth_lng, birth_timezone, updated_at'
+        )
         .eq('id', userId)
         .maybeSingle();
 
@@ -28,6 +41,9 @@ export async function loadUserProfile(userId?: string | null): Promise<UserProfi
           dob: data.dob,
           birthTime: data.birth_time ?? undefined,
           birthPlace: data.birth_place ?? undefined,
+          birthLat: typeof data.birth_lat === 'number' ? data.birth_lat : undefined,
+          birthLng: typeof data.birth_lng === 'number' ? data.birth_lng : undefined,
+          birthTimezone: data.birth_timezone ?? undefined,
           updatedAt: data.updated_at ?? new Date().toISOString(),
         };
         await AsyncStorage.setItem(PROFILE_STORAGE_KEY, JSON.stringify(cloudProfile));
@@ -52,6 +68,9 @@ export async function loadUserProfile(userId?: string | null): Promise<UserProfi
         dob: parsed.dob,
         birthTime: parsed.birthTime,
         birthPlace: parsed.birthPlace,
+        birthLat: parsed.birthLat,
+        birthLng: parsed.birthLng,
+        birthTimezone: parsed.birthTimezone,
         updatedAt: parsed.updatedAt ?? new Date().toISOString(),
       };
     }
@@ -64,13 +83,16 @@ export async function loadUserProfile(userId?: string | null): Promise<UserProfi
 export async function saveUserProfile(
   name: string,
   dob: string,
-  options?: { userId?: string | null; birthTime?: string; birthPlace?: string }
+  options?: { userId?: string | null } & ProfileExtraFields
 ): Promise<UserProfile> {
   const profile: UserProfile = {
     name: name.trim(),
     dob,
     birthTime: options?.birthTime?.trim() || undefined,
     birthPlace: options?.birthPlace?.trim() || undefined,
+    birthLat: options?.birthLat,
+    birthLng: options?.birthLng,
+    birthTimezone: options?.birthTimezone,
     updatedAt: new Date().toISOString(),
   };
   await AsyncStorage.setItem(PROFILE_STORAGE_KEY, JSON.stringify(profile));
@@ -85,6 +107,9 @@ export async function saveUserProfile(
           dob: profile.dob,
           birth_time: profile.birthTime ?? null,
           birth_place: profile.birthPlace ?? null,
+          birth_lat: profile.birthLat ?? null,
+          birth_lng: profile.birthLng ?? null,
+          birth_timezone: profile.birthTimezone ?? null,
           updated_at: profile.updatedAt,
         },
         { onConflict: 'id' }
@@ -98,7 +123,11 @@ export async function saveUserProfile(
 export async function clearHoroscopeCache(): Promise<number> {
   const allKeys = await AsyncStorage.getAllKeys();
   const cacheKeys = allKeys.filter(
-    (k) => k.startsWith(CACHE_PREFIX) || k.startsWith('ai_horoscope_cache_v1:')
+    (k) =>
+      k.startsWith(CACHE_PREFIX) ||
+      k.startsWith('ai_horoscope_cache_v1:') ||
+      k.startsWith('natal_positions_v1:') ||
+      k.startsWith('vedic_sidereal_natal_v1:')
   );
   if (cacheKeys.length > 0) {
     await AsyncStorage.multiRemove(cacheKeys);

@@ -12,17 +12,26 @@ import { getHoroscopeReading } from '../api/horoscopeService';
 import { HoroscopeReading } from '../api/types';
 import { HoroscopeCard } from '../components/HoroscopeCard';
 import { SignBadge } from '../components/SignBadge';
+import { trackEvent } from '../services/analyticsService';
 import { COLORS } from '../theme/colors';
-import { ORDERED_ZODIAC_SIGNS, ZodiacSignInfo } from '../utils/zodiac';
+import { getMoonPhase } from '../utils/astronomy';
+import { getSignCompatibility } from '../utils/compatibility';
+import { ORDERED_ZODIAC_SIGNS, ZodiacSignId, ZodiacSignInfo } from '../utils/zodiac';
 
 export function ExploreScreen() {
   const [selectedSign, setSelectedSign] = useState<ZodiacSignInfo | null>(null);
   const [reading, setReading] = useState<HoroscopeReading | null>(null);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [signA, setSignA] = useState<ZodiacSignId>('aries');
+  const [signB, setSignB] = useState<ZodiacSignId>('leo');
   const modalScrollRef = useRef<React.ComponentRef<typeof ScrollView>>(null);
 
+  const moonPhase = getMoonPhase();
+  const compatibility = getSignCompatibility(signA, signB);
+
   const openSign = useCallback(async (sign: ZodiacSignInfo, forceRefresh = false) => {
+    trackEvent('sign_explored', { sign: sign.id });
     setSelectedSign(sign);
     setReading(null);
     setError(null);
@@ -42,16 +51,74 @@ export function ExploreScreen() {
     }
   }, []);
 
+  const cycleSign = (current: ZodiacSignId, setter: (id: ZodiacSignId) => void) => {
+    const idx = ORDERED_ZODIAC_SIGNS.findIndex((s) => s.id === current);
+    const next = ORDERED_ZODIAC_SIGNS[(idx + 1) % ORDERED_ZODIAC_SIGNS.length];
+    setter(next.id);
+  };
+
   return (
     <View style={styles.container}>
       <ScrollView contentContainerStyle={styles.scrollContent}>
         <View style={styles.header}>
-          <Text style={styles.title}>All Zodiac Signs</Text>
+          <Text style={styles.title}>Explore</Text>
           <Text style={styles.subtitle}>
-            Tap any sign to read today’s horoscope.
+            Moon phase, sign compatibility, and today’s readings for all 12 signs.
           </Text>
         </View>
 
+        <View style={styles.moonBanner}>
+          <Text style={styles.moonEmoji}>{moonPhase.emoji}</Text>
+          <View style={styles.moonTextBlock}>
+            <Text style={styles.moonTitle}>Lunar Phase: {moonPhase.name}</Text>
+            <Text style={styles.moonSubtitle}>
+              {moonPhase.illuminationPct}% illuminated tonight
+            </Text>
+          </View>
+        </View>
+
+        <View style={styles.compatCard}>
+          <View style={styles.compatHeader}>
+            <Text style={styles.compatTitle}>Sign Compatibility</Text>
+            <Text style={styles.compatScore}>{compatibility.score}% Match</Text>
+          </View>
+
+          <View style={styles.compatPickers}>
+            <Pressable
+              accessibilityRole="button"
+              accessibilityLabel="Change first sign for compatibility"
+              style={styles.signPickerBtn}
+              onPress={() => cycleSign(signA, setSignA)}
+            >
+              <Text style={styles.signPickerText}>
+                {ORDERED_ZODIAC_SIGNS.find((s) => s.id === signA)?.symbol}{' '}
+                {ORDERED_ZODIAC_SIGNS.find((s) => s.id === signA)?.name}
+              </Text>
+              <Ionicons name="swap-vertical" size={14} color={COLORS.textMuted} />
+            </Pressable>
+
+            <Text style={styles.plusSign}>×</Text>
+
+            <Pressable
+              accessibilityRole="button"
+              accessibilityLabel="Change second sign for compatibility"
+              style={styles.signPickerBtn}
+              onPress={() => cycleSign(signB, setSignB)}
+            >
+              <Text style={styles.signPickerText}>
+                {ORDERED_ZODIAC_SIGNS.find((s) => s.id === signB)?.symbol}{' '}
+                {ORDERED_ZODIAC_SIGNS.find((s) => s.id === signB)?.name}
+              </Text>
+              <Ionicons name="swap-vertical" size={14} color={COLORS.textMuted} />
+            </Pressable>
+          </View>
+
+          <Text style={styles.compatHeadline}>{compatibility.headline}</Text>
+          <Text style={styles.compatBody}>{compatibility.strengths}</Text>
+          <Text style={styles.compatWatch}>Watch out: {compatibility.watchOut}</Text>
+        </View>
+
+        <Text style={styles.sectionHeading}>All 12 Zodiac Signs</Text>
         <View style={styles.grid}>
           {ORDERED_ZODIAC_SIGNS.map((sign) => (
             <Pressable
@@ -126,7 +193,7 @@ const styles = StyleSheet.create({
   scrollContent: {
     padding: 20,
     paddingBottom: 32,
-    gap: 18,
+    gap: 16,
   },
   header: {
     gap: 4,
@@ -140,6 +207,107 @@ const styles = StyleSheet.create({
   subtitle: {
     fontSize: 14,
     color: COLORS.textSecondary,
+  },
+  moonBanner: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 12,
+    backgroundColor: COLORS.surface,
+    borderWidth: 1,
+    borderColor: COLORS.border,
+    borderRadius: 16,
+    padding: 14,
+  },
+  moonEmoji: {
+    fontSize: 28,
+  },
+  moonTextBlock: {
+    flex: 1,
+    gap: 2,
+  },
+  moonTitle: {
+    fontSize: 15,
+    fontWeight: '700',
+    color: COLORS.textPrimary,
+  },
+  moonSubtitle: {
+    fontSize: 13,
+    color: COLORS.textSecondary,
+  },
+  compatCard: {
+    backgroundColor: COLORS.surface,
+    borderWidth: 1,
+    borderColor: COLORS.border,
+    borderRadius: 16,
+    padding: 16,
+    gap: 10,
+  },
+  compatHeader: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+  },
+  compatTitle: {
+    fontSize: 15,
+    fontWeight: '700',
+    color: COLORS.textPrimary,
+  },
+  compatScore: {
+    fontSize: 13,
+    fontWeight: '700',
+    color: COLORS.accent,
+    backgroundColor: COLORS.accentSoft,
+    paddingHorizontal: 10,
+    paddingVertical: 4,
+    borderRadius: 999,
+  },
+  compatPickers: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 8,
+  },
+  signPickerBtn: {
+    flex: 1,
+    minHeight: 44,
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    backgroundColor: COLORS.surfaceAlt,
+    borderWidth: 1,
+    borderColor: COLORS.border,
+    borderRadius: 10,
+    paddingHorizontal: 12,
+  },
+  signPickerText: {
+    fontSize: 14,
+    fontWeight: '600',
+    color: COLORS.textPrimary,
+  },
+  plusSign: {
+    fontSize: 16,
+    color: COLORS.textMuted,
+    fontWeight: '700',
+  },
+  compatHeadline: {
+    fontSize: 14,
+    fontWeight: '700',
+    color: COLORS.accent,
+  },
+  compatBody: {
+    fontSize: 13,
+    lineHeight: 19,
+    color: COLORS.textSecondary,
+  },
+  compatWatch: {
+    fontSize: 12,
+    lineHeight: 18,
+    color: COLORS.textMuted,
+  },
+  sectionHeading: {
+    fontSize: 15,
+    fontWeight: '700',
+    color: COLORS.textSecondary,
+    marginTop: 4,
   },
   grid: {
     flexDirection: 'row',

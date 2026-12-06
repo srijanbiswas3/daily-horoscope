@@ -10,24 +10,26 @@ import {
   TextInput,
   View,
 } from 'react-native';
+import { BirthPlaceField } from '../components/BirthPlaceField';
 import { DobField } from '../components/DobField';
 import { SignBadge } from '../components/SignBadge';
+import { ProfileExtraFields } from '../storage/profileStorage';
 import { COLORS } from '../theme/colors';
 import { getLifePathNumber } from '../utils/numerology';
 import { getZodiacSignFromDob } from '../utils/zodiac';
 
 interface OnboardingScreenProps {
-  onComplete: (
-    name: string,
-    dob: string,
-    extra?: { birthTime?: string; birthPlace?: string }
-  ) => Promise<void>;
+  onComplete: (name: string, dob: string, extra?: ProfileExtraFields) => Promise<void>;
 }
 
 export function OnboardingScreen({ onComplete }: OnboardingScreenProps) {
   const [name, setName] = useState('');
   const [dob, setDob] = useState('');
   const [birthTime, setBirthTime] = useState('');
+  const [birthPlace, setBirthPlace] = useState('');
+  const [birthLat, setBirthLat] = useState<number | undefined>();
+  const [birthLng, setBirthLng] = useState<number | undefined>();
+  const [birthTimezone, setBirthTimezone] = useState<string | undefined>();
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
@@ -51,6 +53,10 @@ export function OnboardingScreen({ onComplete }: OnboardingScreenProps) {
     try {
       await onComplete(trimmed, dob, {
         birthTime: birthTime.trim() || undefined,
+        birthPlace: birthPlace.trim() || undefined,
+        birthLat,
+        birthLng,
+        birthTimezone,
       });
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Unable to save profile.');
@@ -115,6 +121,16 @@ export function OnboardingScreen({ onComplete }: OnboardingScreenProps) {
               returnKeyType="done"
             />
           </View>
+
+          <BirthPlaceField
+            value={birthPlace}
+            onSelectPlace={(p) => {
+              setBirthPlace(p.label);
+              setBirthLat(p.latitude);
+              setBirthLng(p.longitude);
+              setBirthTimezone(p.timezone);
+            }}
+          />
 
           {detectedSign && lifePath ? (
             <View style={styles.previewCard}>

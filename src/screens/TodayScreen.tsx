@@ -1,8 +1,11 @@
+import { Ionicons } from '@expo/vector-icons';
 import React, { useCallback, useEffect, useState } from 'react';
 import {
+  Platform,
   Pressable,
   RefreshControl,
   ScrollView,
+  Share,
   StyleSheet,
   Text,
   View,
@@ -16,6 +19,7 @@ import { CosmicSnapshot } from '../components/CosmicSnapshot';
 import { HoroscopeCard } from '../components/HoroscopeCard';
 import { RetentionBar } from '../components/RetentionBar';
 import { SignBadge } from '../components/SignBadge';
+import { trackEvent } from '../services/analyticsService';
 import {
   AccuracyVote,
   incrementAiQuestionCount,
@@ -27,6 +31,7 @@ import {
 } from '../services/retentionService';
 import { UserProfile } from '../storage/profileStorage';
 import { COLORS } from '../theme/colors';
+import { calculateRisingSign, getMoonPhase } from '../utils/astronomy';
 import { formatDisplayDate, getTimeGreeting } from '../utils/date';
 import { getDestinyNumber, getLifePathNumber } from '../utils/numerology';
 import { getZodiacSignFromDob } from '../utils/zodiac';
@@ -57,6 +62,7 @@ export function TodayScreen({ profile, userId }: TodayScreenProps) {
   const [loading, setLoading] = useState<boolean>(true);
   const [refreshing, setRefreshing] = useState<boolean>(false);
   const [error, setError] = useState<string | null>(null);
+  const [copiedNotice, setCopiedNotice] = useState(false);
   const [stats, setStats] = useState<UserStats>({
     totalReadingsCount: 0,
     aiQuestionsCount: 0,
@@ -67,6 +73,13 @@ export function TodayScreen({ profile, userId }: TodayScreenProps) {
   const [vote, setVote] = useState<AccuracyVote | null>(null);
 
   const sign = getZodiacSignFromDob(profile.dob);
+  const rising = calculateRisingSign({
+    dobIso: profile.dob,
+    birthTime: profile.birthTime,
+    lat: profile.birthLat,
+    lng: profile.birthLng,
+  });
+  const moonPhase = getMoonPhase();
   const activeTimeframe = TIMEFRAMES.find((t) => t.key === selectedKey) ?? TIMEFRAMES[0];
 
   const loadReading = useCallback(
@@ -93,6 +106,7 @@ export function TodayScreen({ profile, userId }: TodayScreenProps) {
         ]);
         setReading(result);
         setChartData(chart);
+        trackEvent('reading_viewed', { period: activeTimeframe.period, sign: sign.id });
 
         const nextStats = await recordDailyReadingCheckIn(userId);
         setStats(nextStats);
@@ -105,7 +119,9 @@ export function TodayScreen({ profile, userId }: TodayScreenProps) {
           const lifePath = getLifePathNumber(profile.dob);
           const destiny = getDestinyNumber(profile.name);
           const natalSummary = chart
-            ? `Sun ${chart.natal.sun.sign}, Moon ${chart.natal.moon.sign}, Mercury ${chart.natal.mercury.sign}, Venus ${chart.natal.venus.sign}, Mars ${chart.natal.mars.sign}`
+            ? `Sun ${chart.natal.sun.sign}, Moon ${chart.natal.moon.sign}, Mercury ${chart.natal.mercury.sign}, Venus ${chart.natal.venus.sign}, Mars ${chart.natal.mars.sign}${
+                rising ? `, Rising ${rising.sign}` : ''
+              }`
             : undefined;
           const activeTransits = chart
             ? chart.activeTransits.map((t) => t.summary)
@@ -141,7 +157,20 @@ export function TodayScreen({ profile, userId }: TodayScreenProps) {
         setRefreshing(false);
       }
     },
-    [sign.id, sign.name, sign.element, sign.rulingPlanet, sign.quality, activeTimeframe.period, profile.dob, profile.name, userId]
+    [
+      sign.id,
+      sign.name,
+      sign.element,
+      sign.rulingPlanet,
+      sign.quality,
+      activeTimeframe.period,
+      profile.dob,
+      profile.birthTime,
+      profile.birthPlace,
+      profile.name,
+      rising?.sign,
+      userId,
+    ]
   );
 
   useEffect(() => {
@@ -154,6 +183,7 @@ export function TodayScreen({ profile, userId }: TodayScreenProps) {
 
   const handleVote = async (nextVote: AccuracyVote) => {
     setVote(nextVote);
+    trackEvent('reading_feedback', { accurate: nextVote, sign: sign.id });
     await saveReadingFeedback({
       userId,
       sign: sign.id,
@@ -163,8 +193,34 @@ export function TodayScreen({ profile, userId }: TodayScreenProps) {
   };
 
   const handleQuestionAsked = async () => {
+    trackEvent('ai_question_asked', { sign: sign.id });
     const next = await incrementAiQuestionCount(userId);
     setStats(next);
+  };
+
+  const handleShare = async () => {
+    if (!reading) return;
+    trackEvent('share_tapped', { sign: sign.id, period: activeTimeframe.period });
+
+    const bodyText =
+      aiInsight?.aiConfigured && aiInsight.vibeCheck
+        ? `${aiInsight.vibeCheck}${aiInsight.pun ? `\n\n✨ ${aiInsight.pun}` : ''}`
+        : reading.text;
+
+    const shareMessage = `${sign.symbol} ${sign.name} (${activeTimeframe.label})\n\n${bodyText}\n\n— Daily Horoscope`;
+
+    if (Platform.OS === 'web' && typeof navigator !== 'undefined' && navigator.clipboard) {
+      try {
+        await navigator.clipboard.writeText(shareMessage);
+        setCopiedNotice(true);
+        setTimeout(() => setCopiedNotice(false), 2500);
+        return;
+      } catch {
+        // fallback to Share API
+      }
+    }
+
+    await Share.share({ message: shareMessage }).catch(() => {});
   };
 
   return (
@@ -190,6 +246,27 @@ export function TodayScreen({ profile, userId }: TodayScreenProps) {
           </View>
           <SignBadge sign={sign} />
         </View>
+
+        <View style={styles.triadRow}>
+          <View style={styles.triadChip}>
+            <Text style={styles.triadText}>☉ {sign.name}</Text>
+          </View>
+          {chartData ? (
+            <View style={styles.triadChip}>
+              <Text style={styles.triadText}>☾ {chartData.natal.moon.sign}</Text>
+            </View>
+          ) : null}
+          {rising ? (
+            <View style={styles.triadChip}>
+              <Text style={styles.triadText}>↑ {rising.sign} Rising</Text>
+            </View>
+          ) : null}
+          <View style={styles.triadChip}>
+            <Text style={styles.triadText}>
+              {moonPhase.emoji} {moonPhase.name} ({moonPhase.illuminationPct}%)
+            </Text>
+          </View>
+        </View>
       </View>
 
       <View style={styles.timeframeRow}>
@@ -210,6 +287,18 @@ export function TodayScreen({ profile, userId }: TodayScreenProps) {
             </Pressable>
           );
         })}
+
+        {reading ? (
+          <Pressable
+            accessibilityRole="button"
+            accessibilityLabel="Share reading"
+            style={styles.shareBtn}
+            onPress={handleShare}
+          >
+            <Ionicons name="share-outline" size={16} color={COLORS.accent} />
+            <Text style={styles.shareText}>{copiedNotice ? 'Copied!' : 'Share'}</Text>
+          </Pressable>
+        ) : null}
       </View>
 
       <HoroscopeCard
@@ -259,7 +348,7 @@ const styles = StyleSheet.create({
     gap: 18,
   },
   header: {
-    gap: 6,
+    gap: 10,
   },
   headerTop: {
     flexDirection: 'row',
@@ -282,8 +371,28 @@ const styles = StyleSheet.create({
     color: COLORS.textMuted,
     fontWeight: '500',
   },
+  triadRow: {
+    flexDirection: 'row',
+    flexWrap: 'wrap',
+    gap: 8,
+  },
+  triadChip: {
+    backgroundColor: COLORS.surface,
+    borderWidth: 1,
+    borderColor: COLORS.border,
+    borderRadius: 999,
+    paddingHorizontal: 10,
+    paddingVertical: 5,
+  },
+  triadText: {
+    fontSize: 12,
+    fontWeight: '600',
+    color: COLORS.textSecondary,
+  },
   timeframeRow: {
     flexDirection: 'row',
+    alignItems: 'center',
+    flexWrap: 'wrap',
     gap: 8,
   },
   tabPill: {
@@ -308,11 +417,21 @@ const styles = StyleSheet.create({
   tabPillTextActive: {
     color: COLORS.bg,
   },
-  disclaimer: {
-    fontSize: 12,
-    color: COLORS.textMuted,
-    textAlign: 'center',
-    lineHeight: 18,
-    marginTop: 4,
+  shareBtn: {
+    marginLeft: 'auto',
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 6,
+    minHeight: 44,
+    paddingHorizontal: 14,
+    borderRadius: 999,
+    backgroundColor: COLORS.accentSoft,
+    borderWidth: 1,
+    borderColor: 'rgba(245, 196, 81, 0.35)',
+  },
+  shareText: {
+    fontSize: 13,
+    fontWeight: '600',
+    color: COLORS.accent,
   },
 });

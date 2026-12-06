@@ -8,21 +8,23 @@ import {
   TextInput,
   View,
 } from 'react-native';
+import { BirthPlaceField } from '../components/BirthPlaceField';
 import { DobField } from '../components/DobField';
 import { SignBadge } from '../components/SignBadge';
 import { getSupabaseClient, isSupabaseConfigured } from '../lib/supabase';
-import { clearHoroscopeCache, UserProfile } from '../storage/profileStorage';
+import {
+  clearHoroscopeCache,
+  ProfileExtraFields,
+  UserProfile,
+} from '../storage/profileStorage';
 import { COLORS } from '../theme/colors';
+import { calculateRisingSign } from '../utils/astronomy';
 import { getZodiacSignFromDob } from '../utils/zodiac';
 
 interface ProfileScreenProps {
   profile: UserProfile;
   userEmail?: string | null;
-  onSaveProfile: (
-    name: string,
-    dob: string,
-    extra?: { birthTime?: string; birthPlace?: string }
-  ) => Promise<void>;
+  onSaveProfile: (name: string, dob: string, extra?: ProfileExtraFields) => Promise<void>;
   onAuthChanged: () => void;
 }
 
@@ -36,6 +38,11 @@ export function ProfileScreen({
   const [dob, setDob] = useState(profile.dob);
   const [birthTime, setBirthTime] = useState(profile.birthTime ?? '');
   const [birthPlace, setBirthPlace] = useState(profile.birthPlace ?? '');
+  const [birthLat, setBirthLat] = useState<number | undefined>(profile.birthLat);
+  const [birthLng, setBirthLng] = useState<number | undefined>(profile.birthLng);
+  const [birthTimezone, setBirthTimezone] = useState<string | undefined>(
+    profile.birthTimezone
+  );
   const [saving, setSaving] = useState(false);
 
   const [authEmail, setAuthEmail] = useState('');
@@ -46,11 +53,18 @@ export function ProfileScreen({
 
   const supabaseEnabled = isSupabaseConfigured();
   const previewSign = getZodiacSignFromDob(dob);
+  const previewRising = calculateRisingSign({
+    dobIso: dob,
+    birthTime,
+    lat: birthLat,
+    lng: birthLng,
+  });
   const hasChanges =
     name.trim() !== profile.name ||
     dob !== profile.dob ||
     birthTime.trim() !== (profile.birthTime ?? '') ||
-    birthPlace.trim() !== (profile.birthPlace ?? '');
+    birthPlace.trim() !== (profile.birthPlace ?? '') ||
+    birthLat !== profile.birthLat;
 
   const handleSave = async () => {
     const trimmed = name.trim();
@@ -65,6 +79,9 @@ export function ProfileScreen({
       await onSaveProfile(trimmed, dob, {
         birthTime: birthTime.trim(),
         birthPlace: birthPlace.trim(),
+        birthLat,
+        birthLng,
+        birthTimezone,
       });
       setStatusMessage('Profile updated.');
     } catch (err) {
@@ -179,22 +196,29 @@ export function ProfileScreen({
           />
         </View>
 
-        <View style={styles.fieldGroup}>
-          <Text style={styles.label}>Birth Place (optional)</Text>
-          <TextInput
-            style={styles.input}
-            accessibilityLabel="Birth Place"
-            value={birthPlace}
-            onChangeText={setBirthPlace}
-            placeholder="e.g. Mumbai, India"
-            placeholderTextColor={COLORS.textMuted}
-          />
-        </View>
+        <BirthPlaceField
+          value={birthPlace}
+          onSelectPlace={(p) => {
+            setBirthPlace(p.label);
+            setBirthLat(p.latitude);
+            setBirthLng(p.longitude);
+            setBirthTimezone(p.timezone);
+          }}
+        />
 
         <View style={styles.signRow}>
           <Text style={styles.signLabel}>Sun Sign</Text>
           <SignBadge sign={previewSign} compact />
         </View>
+
+        {previewRising ? (
+          <View style={styles.signRow}>
+            <Text style={styles.signLabel}>Rising Sign (Ascendant)</Text>
+            <Text style={styles.risingValue}>
+              {previewRising.sign} ({previewRising.degree}°)
+            </Text>
+          </View>
+        ) : null}
 
         <Pressable
           accessibilityRole="button"
@@ -369,6 +393,11 @@ const styles = StyleSheet.create({
   signLabel: {
     fontSize: 14,
     color: COLORS.textSecondary,
+  },
+  risingValue: {
+    fontSize: 14,
+    fontWeight: '700',
+    color: COLORS.accent,
   },
   saveBtn: {
     minHeight: 48,
