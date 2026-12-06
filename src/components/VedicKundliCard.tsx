@@ -19,9 +19,7 @@ export function VedicKundliCard({ insights }: VedicKundliCardProps) {
               Rashi: {insights.rashi} · {insights.nakshatra} (Pada {insights.pada})
             </Text>
           </View>
-          <Text style={styles.badge}>
-            {insights.timeKnown ? 'Birth Time' : 'Noon Est.'}
-          </Text>
+          <Text style={styles.badge}>{insights.displayTime}</Text>
         </View>
 
         <View style={styles.kundliGrid}>

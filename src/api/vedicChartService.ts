@@ -51,6 +51,7 @@ export interface DoshaCheck {
 
 export interface VedicInsights {
   timeKnown: boolean;
+  displayTime: string;
   rashi: string; // Natal Moon Sign (Sidereal)
   nakshatra: string;
   pada: number;
@@ -168,7 +169,7 @@ export async function getVedicChartInsights(
   dobIso: string,
   rawBirthTime?: string
 ): Promise<VedicInsights> {
-  const { isoUtc, timeKnown } = toBirthUtcIso(dobIso, rawBirthTime);
+  const { isoUtc, timeKnown, displayTime } = toBirthUtcIso(dobIso, rawBirthTime);
   const [natal, sky] = await Promise.all([
     getCachedNatalSidereal(isoUtc),
     getCachedSkySidereal(),
@@ -253,6 +254,7 @@ export async function getVedicChartInsights(
 
   return {
     timeKnown,
+    displayTime,
     rashi: moonSign,
     nakshatra: moon.nakshatra ?? 'Sidereal',
     pada: moon.pada ?? 1,

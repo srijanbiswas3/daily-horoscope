@@ -30,6 +30,7 @@ export interface TransitAspect {
 
 export interface PersonalizedChartData {
   timeKnown: boolean;
+  displayTime: string;
   natal: {
     sun: PlanetBody;
     moon: PlanetBody;
@@ -175,7 +176,7 @@ export async function getPersonalizedChartData(
   dobIso: string,
   rawBirthTime?: string
 ): Promise<PersonalizedChartData> {
-  const { isoUtc, timeKnown } = toBirthUtcIso(dobIso, rawBirthTime);
+  const { isoUtc, timeKnown, displayTime } = toBirthUtcIso(dobIso, rawBirthTime);
   const [natalRes, skyRes] = await Promise.all([
     getCachedOrFetchNatal(isoUtc),
     getCachedOrFetchTodaySky(),
@@ -187,6 +188,7 @@ export async function getPersonalizedChartData(
 
   return {
     timeKnown,
+    displayTime,
     natal: {
       sun: natalRes.bodies.sun,
       moon: natalRes.bodies.moon,

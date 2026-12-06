@@ -26,9 +26,7 @@ export function CosmicSnapshot({ name, dob, sign, chartData }: CosmicSnapshotPro
         <View style={styles.chartCard}>
           <View style={styles.chartHeader}>
             <Text style={styles.chartTitle}>Natal Placements</Text>
-            <Text style={styles.chartTag}>
-              {chartData.timeKnown ? 'Exact birth time' : 'Noon estimate'}
-            </Text>
+            <Text style={styles.chartTag}>{chartData.displayTime}</Text>
           </View>
 
           <View style={styles.planetsRow}>
