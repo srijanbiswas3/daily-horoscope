@@ -12,6 +12,8 @@ import {
 import { startPaymentGatewayCheckout } from '../services/paymentService';
 import { getConfiguredCouponCode, isDevMode, PlanTier } from '../services/subscriptionService';
 import { COLORS } from '../theme/colors';
+import { FONTS } from '../theme/fonts';
+import { useCosmicTheme } from '../theme/ThemeContext';
 import { CosmicBackdrop } from './CosmicBackdrop';
 
 interface PaywallModalProps {
@@ -80,6 +82,7 @@ export function PaywallModal({
   onClose,
   onRedeemSuccess,
 }: PaywallModalProps) {
+  const { theme } = useCosmicTheme();
   const [selectedCombo, setSelectedCombo] = useState<string>('combo_annual');
   const [selectedPack, setSelectedPack] = useState<string>('pack_30');
   const [checkout, setCheckout] = useState<PendingCheckout | null>(null);
@@ -221,10 +224,12 @@ export function PaywallModal({
                       <Pressable
                         accessibilityRole="button"
                         accessibilityLabel="Apply coupon code"
-                        style={styles.primaryBtn}
+                        style={[styles.primaryBtn, { backgroundColor: theme.accent }]}
                         onPress={handleApplyCoupon}
                       >
-                        <Text style={styles.primaryBtnText}>Apply Coupon</Text>
+                        <Text style={[styles.primaryBtnText, { color: theme.bg }]}>
+                          Apply Coupon
+                        </Text>
                       </Pressable>
                     </View>
                   ) : null}
@@ -239,18 +244,20 @@ export function PaywallModal({
                       <Pressable
                         accessibilityRole="button"
                         accessibilityLabel="Sign in to checkout"
-                        style={styles.primaryBtn}
+                        style={[styles.primaryBtn, { backgroundColor: theme.accent }]}
                         onPress={onRequestAuth}
                       >
-                        <Ionicons name="log-in-outline" size={18} color={COLORS.bg} />
-                        <Text style={styles.primaryBtnText}>Sign In to Checkout</Text>
+                        <Ionicons name="log-in-outline" size={18} color={theme.bg} />
+                        <Text style={[styles.primaryBtnText, { color: theme.bg }]}>
+                          Sign In to Checkout
+                        </Text>
                       </Pressable>
                     </>
                   ) : (
                     <Pressable
                       accessibilityRole="button"
                       accessibilityLabel="Proceed to payment gateway"
-                      style={styles.primaryBtn}
+                      style={[styles.primaryBtn, { backgroundColor: theme.accent }]}
                       onPress={async () => {
                         setGatewayNotice('Connecting to payment gateway...');
                         try {
@@ -272,8 +279,10 @@ export function PaywallModal({
                         }
                       }}
                     >
-                      <Ionicons name="card-outline" size={18} color={COLORS.bg} />
-                      <Text style={styles.primaryBtnText}>Continue to Payment Gateway</Text>
+                      <Ionicons name="card-outline" size={18} color={theme.bg} />
+                      <Text style={[styles.primaryBtnText, { color: theme.bg }]}>
+                        Continue to Payment Gateway
+                      </Text>
                     </Pressable>
                   )}
 

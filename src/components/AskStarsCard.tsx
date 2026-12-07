@@ -12,6 +12,8 @@ import { AiHoroscopeInsight, fetchAiHoroscope } from '../api/aiHoroscopeClient';
 import { HoroscopePeriod } from '../api/types';
 import { TOKEN_COST_PER_QUESTION } from '../services/subscriptionService';
 import { COLORS } from '../theme/colors';
+import { FONTS } from '../theme/fonts';
+import { useCosmicTheme } from '../theme/ThemeContext';
 import { getDestinyNumber, getLifePathNumber } from '../utils/numerology';
 import { ZodiacSignInfo } from '../utils/zodiac';
 
@@ -48,6 +50,7 @@ export function AskStarsCard({
   onOpenBuyTokens,
   onQuestionAsked,
 }: AskStarsCardProps) {
+  const { theme } = useCosmicTheme();
   const [question, setQuestion] = useState('');
   const [loading, setLoading] = useState(false);
   const [reply, setReply] = useState<AiHoroscopeInsight | null>(null);
@@ -106,10 +109,15 @@ export function AskStarsCard({
         <Pressable
           accessibilityRole="button"
           accessibilityLabel={`Cosmic tokens balance: ${tokensBalance}. Tap to buy more tokens`}
-          style={styles.tokenPill}
+          style={[
+            styles.tokenPill,
+            { backgroundColor: theme.accentSoft, borderColor: theme.accentBorder },
+          ]}
           onPress={onOpenBuyTokens}
         >
-          <Text style={styles.tokenText}>🪙 {tokensBalance} tokens</Text>
+          <Text style={[styles.tokenText, { color: theme.accent }]}>
+            🪙 {tokensBalance} tokens
+          </Text>
         </Pressable>
       </View>
 
@@ -145,14 +153,18 @@ export function AskStarsCard({
         <Pressable
           accessibilityRole="button"
           accessibilityLabel="Send question"
-          style={[styles.sendBtn, (!question.trim() || loading) && styles.sendDisabled]}
+          style={[
+            styles.sendBtn,
+            { backgroundColor: theme.accent },
+            (!question.trim() || loading) && styles.sendDisabled,
+          ]}
           disabled={!question.trim() || loading}
           onPress={() => submitQuestion(question)}
         >
           {loading ? (
-            <ActivityIndicator size="small" color={COLORS.bg} />
+            <ActivityIndicator size="small" color={theme.bg} />
           ) : (
-            <Ionicons name="send" size={16} color={COLORS.bg} />
+            <Ionicons name="send" size={16} color={theme.bg} />
           )}
         </Pressable>
       </View>
@@ -218,6 +230,7 @@ const styles = StyleSheet.create({
     color: COLORS.textMuted,
   },
   title: {
+    fontFamily: FONTS.bodyBold,
     fontSize: 15,
     fontWeight: '700',
     color: COLORS.textPrimary,

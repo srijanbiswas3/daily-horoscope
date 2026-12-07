@@ -1,14 +1,27 @@
-import React from 'react';
-import { StyleSheet, Text, View } from 'react-native';
-import Svg, { Line, Polygon, Rect, Text as SvgText } from 'react-native-svg';
+import React, { useState } from 'react';
+import { Pressable, StyleSheet, Text, View } from 'react-native';
+import Svg, {
+  Circle,
+  Ellipse,
+  G,
+  Line,
+  Path,
+  Polygon,
+  Rect,
+  Text as SvgText,
+} from 'react-native-svg';
 import { VedicHouse, VedicInsights } from '../api/vedicChartService';
 import { COLORS } from '../theme/colors';
+import { useCosmicTheme } from '../theme/ThemeContext';
 import { EnragingSunFlare, PlanetIcon, PlanetIconId } from './CosmicIcons';
 import { PremiumGateCard } from './PremiumGateCard';
 
 interface VedicKundliCardProps {
   insights: VedicInsights;
   isPremium?: boolean;
+  doshaPeekUnlocked?: boolean;
+  tokensBalance?: number;
+  onPeekDoshaWithTokens?: () => void;
   onUnlockPress?: () => void;
 }
 
@@ -28,7 +41,139 @@ const HOUSE_COORDS: Record<number, { x: number; y: number }> = {
   12: { x: 225, y: 34 },
 };
 
-function NorthIndianKundliSvg({ houses }: { houses: VedicHouse[] }) {
+const GRAHA_LEGEND = [
+  { code: 'Su', label: 'Sun' },
+  { code: 'Mo', label: 'Moon' },
+  { code: 'Ma', label: 'Mars' },
+  { code: 'Me', label: 'Mercury' },
+  { code: 'Ju', label: 'Jupiter' },
+  { code: 'Ve', label: 'Venus' },
+  { code: 'Sa', label: 'Saturn' },
+  { code: 'Ra', label: 'Rahu' },
+  { code: 'Ke', label: 'Ketu' },
+] as const;
+
+function GrahaGlyph({
+  rawCode,
+  x,
+  y,
+}: {
+  rawCode: string;
+  x: number;
+  y: number;
+}) {
+  const isRetro = rawCode.endsWith('(R)');
+  const code = rawCode.replace('(R)', '');
+
+  return (
+    <G transform={`translate(${x}, ${y})`}>
+      {code === 'Su' && (
+        <>
+          <Circle cx={0} cy={0} r={3.1} fill="#FCD34D" />
+          <Line x1={0} y1={-5.8} x2={0} y2={-4.1} stroke="#FCD34D" strokeWidth={1.2} strokeLinecap="round" />
+          <Line x1={0} y1={4.1} x2={0} y2={5.8} stroke="#FCD34D" strokeWidth={1.2} strokeLinecap="round" />
+          <Line x1={-5.8} y1={0} x2={-4.1} y2={0} stroke="#FCD34D" strokeWidth={1.2} strokeLinecap="round" />
+          <Line x1={4.1} y1={0} x2={5.8} y2={0} stroke="#FCD34D" strokeWidth={1.2} strokeLinecap="round" />
+          <Line x1={-4.1} y1={-4.1} x2={-2.9} y2={-2.9} stroke="#FCD34D" strokeWidth={1.1} strokeLinecap="round" />
+          <Line x1={2.9} y1={2.9} x2={4.1} y2={4.1} stroke="#FCD34D" strokeWidth={1.1} strokeLinecap="round" />
+          <Line x1={4.1} y1={-4.1} x2={2.9} y2={-2.9} stroke="#FCD34D" strokeWidth={1.1} strokeLinecap="round" />
+          <Line x1={-2.9} y1={2.9} x2={-4.1} y2={4.1} stroke="#FCD34D" strokeWidth={1.1} strokeLinecap="round" />
+        </>
+      )}
+
+      {code === 'Mo' && (
+        <Path
+          d="M2.5 -4.4 A4.6 4.6 0 1 0 2.5 4.4 A3.5 3.5 0 1 1 2.5 -4.4 Z"
+          fill="#BAE6FD"
+        />
+      )}
+
+      {code === 'Ma' && (
+        <>
+          <Circle cx={-1.1} cy={1.2} r={3.1} stroke="#FB7185" strokeWidth={1.4} fill="none" />
+          <Line x1={1.1} y1={-1.0} x2={4.6} y2={-4.5} stroke="#FB7185" strokeWidth={1.4} strokeLinecap="round" />
+          <Path d="M2.0 -4.5 H4.6 V-1.9" stroke="#FB7185" strokeWidth={1.4} strokeLinecap="round" strokeLinejoin="round" fill="none" />
+        </>
+      )}
+
+      {code === 'Me' && (
+        <>
+          <Circle cx={0} cy={0.3} r={2.7} stroke="#6EE7B7" strokeWidth={1.35} fill="none" />
+          <Path d="M-2.2 -3.7 C-1.4 -2.2 1.4 -2.2 2.2 -3.7" stroke="#6EE7B7" strokeWidth={1.3} strokeLinecap="round" fill="none" />
+          <Line x1={0} y1={3.0} x2={0} y2={5.6} stroke="#6EE7B7" strokeWidth={1.3} strokeLinecap="round" />
+          <Line x1={-1.7} y1={4.4} x2={1.7} y2={4.4} stroke="#6EE7B7" strokeWidth={1.3} strokeLinecap="round" />
+        </>
+      )}
+
+      {code === 'Ju' && (
+        <Path
+          d="M-3.5 -3.6 C-1.8 -5.0 0.6 -4.0 0.4 -2.0 C0.2 -0.2 -2.2 0.8 -3.5 1.8 H4.2 M2.4 -4.5 V4.8"
+          stroke="#F59E0B"
+          strokeWidth={1.4}
+          strokeLinecap="round"
+          strokeLinejoin="round"
+          fill="none"
+        />
+      )}
+
+      {code === 'Ve' && (
+        <>
+          <Circle cx={0} cy={-1.2} r={3.0} stroke="#F472B6" strokeWidth={1.4} fill="none" />
+          <Line x1={0} y1={1.8} x2={0} y2={5.2} stroke="#F472B6" strokeWidth={1.4} strokeLinecap="round" />
+          <Line x1={-2.0} y1={3.6} x2={2.0} y2={3.6} stroke="#F472B6" strokeWidth={1.4} strokeLinecap="round" />
+        </>
+      )}
+
+      {code === 'Sa' && (
+        <>
+          <Circle cx={0} cy={0} r={2.8} fill="#C4B5FD" />
+          <Ellipse
+            cx={0}
+            cy={0}
+            rx={6.0}
+            ry={1.9}
+            transform="rotate(-24)"
+            stroke="#EDE9FE"
+            strokeWidth={1.15}
+            fill="none"
+          />
+        </>
+      )}
+
+      {code === 'Ra' && (
+        <>
+          <Path d="M-2.8 2.4 C-3.6 -3.8 3.6 -3.8 2.8 2.4" stroke="#A78BFA" strokeWidth={1.4} strokeLinecap="round" fill="none" />
+          <Circle cx={-2.8} cy={3.4} r={1.2} fill="#A78BFA" />
+          <Circle cx={2.8} cy={3.4} r={1.2} fill="#A78BFA" />
+        </>
+      )}
+
+      {code === 'Ke' && (
+        <>
+          <Path d="M-2.8 -2.4 C-3.6 3.8 3.6 3.8 2.8 -2.4" stroke="#38BDF8" strokeWidth={1.4} strokeLinecap="round" fill="none" />
+          <Circle cx={-2.8} cy={-3.4} r={1.2} fill="#38BDF8" />
+          <Circle cx={2.8} cy={-3.4} r={1.2} fill="#38BDF8" />
+        </>
+      )}
+
+      {isRetro ? (
+        <SvgText x={5.4} y={-2.8} fill="#FCA5A5" fontSize={6.5} fontWeight="800">
+          R
+        </SvgText>
+      ) : null}
+    </G>
+  );
+}
+
+function NorthIndianKundliSvg({
+  houses,
+  showSymbols,
+  accentColor,
+}: {
+  houses: VedicHouse[];
+  showSymbols: boolean;
+  accentColor: string;
+}) {
   return (
     <View style={styles.svgWrap}>
       <Svg width={276} height={276} viewBox="0 0 300 300">
@@ -39,13 +184,15 @@ function NorthIndianKundliSvg({ houses }: { houses: VedicHouse[] }) {
           height={292}
           rx={12}
           fill="#101633"
-          stroke="rgba(245, 196, 81, 0.5)"
+          stroke={accentColor}
+          strokeOpacity={0.55}
           strokeWidth={2}
         />
         <Polygon
           points="150,4 296,150 150,296 4,150"
           fill="rgba(245, 196, 81, 0.04)"
-          stroke="rgba(245, 196, 81, 0.45)"
+          stroke={accentColor}
+          strokeOpacity={0.48}
           strokeWidth={1.6}
         />
         <Line x1={4} y1={4} x2={296} y2={296} stroke="rgba(160, 169, 209, 0.35)" strokeWidth={1.2} />
@@ -58,7 +205,7 @@ function NorthIndianKundliSvg({ houses }: { houses: VedicHouse[] }) {
             <React.Fragment key={house.houseNumber}>
               <SvgText
                 x={pos.x}
-                y={pos.y - 8}
+                y={pos.y - 10}
                 fill="#A0A9D1"
                 fontSize={10}
                 fontWeight="600"
@@ -66,16 +213,38 @@ function NorthIndianKundliSvg({ houses }: { houses: VedicHouse[] }) {
               >
                 {`H${house.houseNumber} ${house.sign.slice(0, 3)}`}
               </SvgText>
-              <SvgText
-                x={pos.x}
-                y={pos.y + 8}
-                fill={house.planets.length > 0 ? '#F5C451' : '#5E6892'}
-                fontSize={11}
-                fontWeight="700"
-                textAnchor="middle"
-              >
-                {planetLine}
-              </SvgText>
+              {showSymbols && house.planets.length > 0 ? (
+                house.planets.map((rawCode, idx) => {
+                  const perRow = Math.min(3, house.planets.length);
+                  const row = Math.floor(idx / 3);
+                  const col = idx % 3;
+                  const rowCount =
+                    row === Math.floor((house.planets.length - 1) / 3)
+                      ? house.planets.length - row * 3
+                      : perRow;
+                  const gx = pos.x + (col - (rowCount - 1) / 2) * 16;
+                  const gy = pos.y + 6 + row * 15;
+                  return (
+                    <GrahaGlyph
+                      key={`${house.houseNumber}-${rawCode}-${idx}`}
+                      rawCode={rawCode}
+                      x={gx}
+                      y={gy}
+                    />
+                  );
+                })
+              ) : (
+                <SvgText
+                  x={pos.x}
+                  y={pos.y + 8}
+                  fill={house.planets.length > 0 ? accentColor : '#5E6892'}
+                  fontSize={11}
+                  fontWeight="700"
+                  textAnchor="middle"
+                >
+                  {planetLine}
+                </SvgText>
+              )}
             </React.Fragment>
           );
         })}
@@ -84,92 +253,367 @@ function NorthIndianKundliSvg({ houses }: { houses: VedicHouse[] }) {
   );
 }
 
+function WesternNatalWheelSvg({
+  houses,
+  sunSign,
+  moonSign,
+  showSymbols,
+  accentColor,
+}: {
+  houses: VedicHouse[];
+  sunSign: string;
+  moonSign: string;
+  showSymbols: boolean;
+  accentColor: string;
+}) {
+  const cx = 150;
+  const cy = 150;
+  const outerR = 142;
+  const signRingR = 108;
+  const hubR = 42;
+
+  return (
+    <View style={styles.svgWrap}>
+      <Svg width={276} height={276} viewBox="0 0 300 300">
+        <Circle
+          cx={cx}
+          cy={cy}
+          r={outerR}
+          fill="#101633"
+          stroke={accentColor}
+          strokeOpacity={0.55}
+          strokeWidth={2}
+        />
+        <Circle
+          cx={cx}
+          cy={cy}
+          r={signRingR}
+          fill="rgba(245, 196, 81, 0.03)"
+          stroke={accentColor}
+          strokeOpacity={0.35}
+          strokeWidth={1.3}
+        />
+        <Circle
+          cx={cx}
+          cy={cy}
+          r={hubR}
+          fill="#0B1028"
+          stroke={accentColor}
+          strokeOpacity={0.5}
+          strokeWidth={1.5}
+        />
+
+        {houses.map((house, idx) => {
+          const startDeg = idx * 30 - 90;
+          const midDeg = startDeg + 15;
+          const startRad = (startDeg * Math.PI) / 180;
+          const midRad = (midDeg * Math.PI) / 180;
+
+          const x1 = cx + hubR * Math.cos(startRad);
+          const y1 = cy + hubR * Math.sin(startRad);
+          const x2 = cx + outerR * Math.cos(startRad);
+          const y2 = cy + outerR * Math.sin(startRad);
+
+          const labelR = 125;
+          const lx = cx + labelR * Math.cos(midRad);
+          const ly = cy + labelR * Math.sin(midRad);
+
+          return (
+            <React.Fragment key={`west-${house.sign}`}>
+              <Line
+                x1={x1}
+                y1={y1}
+                x2={x2}
+                y2={y2}
+                stroke="rgba(160, 169, 209, 0.32)"
+                strokeWidth={1.1}
+              />
+              <SvgText
+                x={lx}
+                y={ly + 3.5}
+                fill="#C8D0EC"
+                fontSize={9.5}
+                fontWeight="700"
+                textAnchor="middle"
+              >
+                {house.sign.slice(0, 3).toUpperCase()}
+              </SvgText>
+
+              {house.planets.map((rawCode, pIdx) => {
+                const count = house.planets.length;
+                const spreadDeg = count > 1 ? (pIdx - (count - 1) / 2) * 10 : 0;
+                const planetR = count > 2 && pIdx % 2 === 1 ? 62 : 82;
+                const pRad = ((midDeg + spreadDeg) * Math.PI) / 180;
+                const px = cx + planetR * Math.cos(pRad);
+                const py = cy + planetR * Math.sin(pRad);
+
+                return showSymbols ? (
+                  <GrahaGlyph
+                    key={`w-${house.sign}-${rawCode}-${pIdx}`}
+                    rawCode={rawCode}
+                    x={px}
+                    y={py}
+                  />
+                ) : (
+                  <SvgText
+                    key={`wt-${house.sign}-${rawCode}-${pIdx}`}
+                    x={px}
+                    y={py + 3}
+                    fill={accentColor}
+                    fontSize={9.5}
+                    fontWeight="700"
+                    textAnchor="middle"
+                  >
+                    {rawCode}
+                  </SvgText>
+                );
+              })}
+            </React.Fragment>
+          );
+        })}
+
+        <SvgText
+          x={cx}
+          y={cy - 8}
+          fill={accentColor}
+          fontSize={8.5}
+          fontWeight="800"
+          textAnchor="middle"
+        >
+          {`SUN ${sunSign.slice(0, 3).toUpperCase()}`}
+        </SvgText>
+        <SvgText
+          x={cx}
+          y={cy + 8}
+          fill="#C8D0EC"
+          fontSize={8.5}
+          fontWeight="700"
+          textAnchor="middle"
+        >
+          {`MOON ${moonSign.slice(0, 3).toUpperCase()}`}
+        </SvgText>
+      </Svg>
+    </View>
+  );
+}
+
 export function VedicKundliCard({
   insights,
   isPremium = false,
+  doshaPeekUnlocked = false,
+  tokensBalance = 0,
+  onPeekDoshaWithTokens,
   onUnlockPress,
 }: VedicKundliCardProps) {
+  const { theme } = useCosmicTheme();
+  const [showSymbols, setShowSymbols] = useState(true);
+  const [chartStyle, setChartStyle] = useState<'vedic' | 'english'>('vedic');
+
   return (
     <View style={styles.container}>
       <View style={styles.card}>
         <View style={styles.headerRow}>
-          <View>
-            <Text style={styles.title}>Chandra Kundli (Sidereal / Lahiri)</Text>
+          <View style={styles.headerTextWrap}>
+            <Text style={styles.title}>
+              {chartStyle === 'vedic'
+                ? 'Chandra Kundli (Sidereal / Lahiri)'
+                : 'Western Natal Wheel (Tropical)'}
+            </Text>
             <Text style={styles.subtitle}>
-              Rashi: {insights.rashi} · {insights.nakshatra} (Pada {insights.pada})
+              {chartStyle === 'vedic'
+                ? `Rashi: ${insights.rashi} · ${insights.nakshatra} (Pada ${insights.pada})`
+                : `Sun: ${insights.westernSunSign} · Moon: ${insights.westernMoonSign}`}
             </Text>
           </View>
-          <Text style={styles.badge}>{insights.displayTime}</Text>
+          <Text style={[styles.badge, { color: theme.accent, backgroundColor: theme.accentSoft }]}>
+            {insights.displayTime}
+          </Text>
         </View>
 
-        <NorthIndianKundliSvg houses={insights.houses} />
+        <View style={styles.modeSwitchRow}>
+          <Text style={styles.modeSwitchLabel}>Chart</Text>
+          <View style={styles.modePillGroup}>
+            <Pressable
+              accessibilityRole="button"
+              accessibilityLabel="Show Vedic Kundli chart"
+              style={[
+                styles.modePill,
+                chartStyle === 'vedic' && { backgroundColor: theme.accent },
+              ]}
+              onPress={() => setChartStyle('vedic')}
+            >
+              <Text
+                style={[
+                  styles.modePillText,
+                  chartStyle === 'vedic' && { color: theme.bg, fontWeight: '800' },
+                ]}
+              >
+                Vedic
+              </Text>
+            </Pressable>
+            <Pressable
+              accessibilityRole="button"
+              accessibilityLabel="Show Western natal wheel chart"
+              style={[
+                styles.modePill,
+                chartStyle === 'english' && { backgroundColor: theme.accent },
+              ]}
+              onPress={() => setChartStyle('english')}
+            >
+              <Text
+                style={[
+                  styles.modePillText,
+                  chartStyle === 'english' && { color: theme.bg, fontWeight: '800' },
+                ]}
+              >
+                Western
+              </Text>
+            </Pressable>
+          </View>
+        </View>
 
-        <Text style={styles.legend}>
-          Su: Sun · Mo: Moon · Ma: Mars · Me: Mercury · Ju: Jupiter · Ve: Venus · Sa: Saturn · Ra/Ke: Nodes
-        </Text>
+        <View style={styles.modeSwitchRow}>
+          <Text style={styles.modeSwitchLabel}>Planet View</Text>
+          <View style={styles.modePillGroup}>
+            <Pressable
+              accessibilityRole="button"
+              accessibilityLabel="Show pictorial planet symbols"
+              style={[
+                styles.modePill,
+                showSymbols && { backgroundColor: theme.accent },
+              ]}
+              onPress={() => setShowSymbols(true)}
+            >
+              <Text
+                style={[
+                  styles.modePillText,
+                  showSymbols && { color: theme.bg, fontWeight: '800' },
+                ]}
+              >
+                Symbols
+              </Text>
+            </Pressable>
+            <Pressable
+              accessibilityRole="button"
+              accessibilityLabel="Show short planet codes"
+              style={[
+                styles.modePill,
+                !showSymbols && { backgroundColor: theme.accent },
+              ]}
+              onPress={() => setShowSymbols(false)}
+            >
+              <Text
+                style={[
+                  styles.modePillText,
+                  !showSymbols && { color: theme.bg, fontWeight: '800' },
+                ]}
+              >
+                Codes
+              </Text>
+            </Pressable>
+          </View>
+        </View>
+
+        {chartStyle === 'vedic' ? (
+          <NorthIndianKundliSvg
+            houses={insights.houses}
+            showSymbols={showSymbols}
+            accentColor={theme.accent}
+          />
+        ) : (
+          <WesternNatalWheelSvg
+            houses={insights.westernHouses}
+            sunSign={insights.westernSunSign}
+            moonSign={insights.westernMoonSign}
+            showSymbols={showSymbols}
+            accentColor={theme.accent}
+          />
+        )}
+
+        {showSymbols ? (
+          <View style={styles.symbolLegend}>
+            {GRAHA_LEGEND.map((item) => (
+              <View key={item.code} style={styles.legendChip}>
+                <Svg width={14} height={14} viewBox="-7 -7 14 14">
+                  <GrahaGlyph rawCode={item.code} x={0} y={0} />
+                </Svg>
+                <Text style={styles.legendChipText}>{item.label}</Text>
+              </View>
+            ))}
+          </View>
+        ) : (
+          <Text style={styles.legend}>
+            Su: Sun · Mo: Moon · Ma: Mars · Me: Mercury · Ju: Jupiter · Ve: Venus · Sa: Saturn · Ra/Ke: Nodes
+          </Text>
+        )}
       </View>
 
-      {isPremium ? (
-        <>
-          <View style={styles.card}>
-            <Text style={styles.sectionTitle}>Dosha & Transit Check</Text>
-            <View style={styles.doshaList}>
-              {insights.doshas.map((d) => (
-                <View key={d.name} style={styles.doshaRow}>
-                  <View style={styles.doshaHeader}>
-                    <View style={styles.doshaTitleLeft}>
-                      {d.present ? <EnragingSunFlare size={20} /> : null}
-                      <Text style={styles.doshaName}>{d.name}</Text>
-                    </View>
-                    <View
+      {isPremium || doshaPeekUnlocked ? (
+        <View style={styles.card}>
+          <Text style={styles.sectionTitle}>Dosha & Transit Check</Text>
+          <View style={styles.doshaList}>
+            {insights.doshas.map((d) => (
+              <View key={d.name} style={styles.doshaRow}>
+                <View style={styles.doshaHeader}>
+                  <View style={styles.doshaTitleLeft}>
+                    {d.present ? <EnragingSunFlare size={20} /> : null}
+                    <Text style={styles.doshaName}>{d.name}</Text>
+                  </View>
+                  <View
+                    style={[
+                      styles.statusPill,
+                      d.present ? styles.statusPresent : styles.statusClear,
+                    ]}
+                  >
+                    <Text
                       style={[
-                        styles.statusPill,
-                        d.present ? styles.statusPresent : styles.statusClear,
+                        styles.statusText,
+                        { color: d.present ? COLORS.accent : COLORS.success },
                       ]}
                     >
-                      <Text
-                        style={[
-                          styles.statusText,
-                          { color: d.present ? COLORS.accent : COLORS.success },
-                        ]}
-                      >
-                        {d.present ? 'Present' : 'Clear'}
-                      </Text>
-                    </View>
+                      {d.present ? 'Present' : 'Clear'}
+                    </Text>
                   </View>
-                  <Text style={styles.doshaSummary}>{d.summary}</Text>
                 </View>
-              ))}
-            </View>
+                <Text style={styles.doshaSummary}>{d.summary}</Text>
+              </View>
+            ))}
           </View>
-
-          <View style={styles.card}>
-            <Text style={styles.sectionTitle}>Life Areas & Vibe Check</Text>
-            <InsightBlock planet="venus" title="Love & Connections" text={insights.love} />
-            <InsightBlock planet="mercury" title="Career & Focus" text={insights.career} />
-            <InsightBlock planet="mars" title="Health & Social Battery" text={insights.health} />
-            <InsightBlock planet="jupiter" title="Wealth & Opportunities" text={insights.wealth} />
-            <InsightBlock planet="saturn" title="Obstacles & Plot Twists" text={insights.obstacles} />
-          </View>
-        </>
+        </View>
       ) : (
-        <>
-          <PremiumGateCard
-            title="Dosha & Sade Sati Analysis"
-            fomoQuote={
-              insights.activeDoshaCount > 0
-                ? `${insights.activeDoshaCount}/3 Doshas active in your chart right now — tap to reveal which ones & when they clear!`
-                : '0/3 major Doshas active right now — rare green-flag window! Unlock to see your exact timing shifts.'
-            }
-            description="Check Mangal Dosha, Kaal Sarp Dosha, and active Shani Sade Sati phases from your Sidereal Moon."
-            onUnlockPress={onUnlockPress}
-          />
-          <PremiumGateCard
-            title="Love, Career, Health, Wealth & Plot Twists"
-            description="Unlock all 5 life-area readings, exact house placements, and when your current blockers shift into a better cycle."
-            onUnlockPress={onUnlockPress}
-          />
-        </>
+        <PremiumGateCard
+          title="Dosha & Sade Sati Analysis"
+          fomoQuote={
+            insights.activeDoshaCount > 0
+              ? `${insights.activeDoshaCount}/3 Doshas active in your chart right now — tap to reveal which ones & when they clear!`
+              : '0/3 major Doshas active right now — rare green-flag window! Unlock to see your exact timing shifts.'
+          }
+          description="Check Mangal Dosha, Kaal Sarp Dosha, and active Shani Sade Sati phases from your Sidereal Moon."
+          onUnlockPress={onUnlockPress}
+          tokenCtaLabel={
+            tokensBalance >= 5
+              ? 'Reveal Doshas Now (5 Tokens)'
+              : 'Need 5 Tokens to Peek — Get Tokens'
+          }
+          onTokenUnlockPress={onPeekDoshaWithTokens}
+        />
+      )}
+
+      {isPremium ? (
+        <View style={styles.card}>
+          <Text style={styles.sectionTitle}>Life Areas & Vibe Check</Text>
+          <InsightBlock planet="venus" title="Love & Connections" text={insights.love} />
+          <InsightBlock planet="mercury" title="Career & Focus" text={insights.career} />
+          <InsightBlock planet="mars" title="Health & Social Battery" text={insights.health} />
+          <InsightBlock planet="jupiter" title="Wealth & Opportunities" text={insights.wealth} />
+          <InsightBlock planet="saturn" title="Obstacles & Plot Twists" text={insights.obstacles} />
+        </View>
+      ) : (
+        <PremiumGateCard
+          title="Love, Career, Health, Wealth & Plot Twists"
+          description="Unlock all 5 life-area readings, exact house placements, and when your current blockers shift into a better cycle."
+          onUnlockPress={onUnlockPress}
+        />
       )}
     </View>
   );
@@ -231,6 +675,60 @@ const styles = StyleSheet.create({
     paddingHorizontal: 8,
     paddingVertical: 4,
     borderRadius: 999,
+  },
+  headerTextWrap: {
+    flex: 1,
+  },
+  modeSwitchRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    gap: 10,
+  },
+  modeSwitchLabel: {
+    fontSize: 12,
+    fontWeight: '600',
+    color: COLORS.textSecondary,
+  },
+  modePillGroup: {
+    flexDirection: 'row',
+    backgroundColor: COLORS.surfaceAlt,
+    borderWidth: 1,
+    borderColor: COLORS.border,
+    borderRadius: 999,
+    padding: 3,
+    gap: 4,
+  },
+  modePill: {
+    paddingHorizontal: 12,
+    paddingVertical: 5,
+    borderRadius: 999,
+  },
+  modePillText: {
+    fontSize: 12,
+    fontWeight: '600',
+    color: COLORS.textSecondary,
+  },
+  symbolLegend: {
+    flexDirection: 'row',
+    flexWrap: 'wrap',
+    gap: 8,
+  },
+  legendChip: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 5,
+    backgroundColor: COLORS.surfaceAlt,
+    borderWidth: 1,
+    borderColor: COLORS.border,
+    borderRadius: 999,
+    paddingHorizontal: 8,
+    paddingVertical: 4,
+  },
+  legendChipText: {
+    fontSize: 11,
+    color: COLORS.textSecondary,
+    fontWeight: '500',
   },
   svgWrap: {
     alignItems: 'center',

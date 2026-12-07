@@ -33,6 +33,7 @@ import {
   UserProfile,
 } from '../storage/profileStorage';
 import { COLORS } from '../theme/colors';
+import { FONTS } from '../theme/fonts';
 import { useCosmicTheme } from '../theme/ThemeContext';
 import { calculateRisingSign } from '../utils/astronomy';
 import { getZodiacSignFromDob } from '../utils/zodiac';
@@ -43,6 +44,7 @@ interface ProfileScreenProps {
   userEmail?: string | null;
   planTier: PlanTier;
   tokensBalance: number;
+  onSpendToken?: (cost?: number) => Promise<boolean>;
   onTokensUpdated: () => void;
   onOpenStore: () => void;
   onJumpToToday: () => void;
@@ -57,6 +59,7 @@ export function ProfileScreen({
   userEmail,
   planTier,
   tokensBalance,
+  onSpendToken,
   onTokensUpdated,
   onOpenStore,
   onJumpToToday,
@@ -64,7 +67,8 @@ export function ProfileScreen({
   onAuthChanged,
   onOpenAuthModal,
 }: ProfileScreenProps) {
-  const { theme, themeId, setThemeId, themes } = useCosmicTheme();
+  const { theme, themeId, setThemeId, unlockedThemes, unlockTheme, themes } = useCosmicTheme();
+  const [pendingThemeId, setPendingThemeId] = useState<string | null>(null);
   const [name, setName] = useState(profile?.name ?? '');
   const [dob, setDob] = useState(profile?.dob ?? '');
   const [birthTime, setBirthTime] = useState(profile?.birthTime ?? '');
@@ -228,8 +232,13 @@ export function ProfileScreen({
       <View style={styles.card}>
         <View style={styles.planRow}>
           <Text style={styles.sectionHeading}>Membership & Tokens</Text>
-          <View style={styles.planBadge}>
-            <Text style={styles.planBadgeText}>
+          <View
+            style={[
+              styles.planBadge,
+              { backgroundColor: theme.accentSoft, borderColor: theme.accentBorder },
+            ]}
+          >
+            <Text style={[styles.planBadgeText, { color: theme.accent }]}>
               {planTier === 'premium' ? 'PLUS ACTIVE' : 'FREE'}
             </Text>
           </View>
@@ -247,10 +256,20 @@ export function ProfileScreen({
           accessibilityLabel={
             planTier === 'premium' ? 'Buy more cosmic tokens' : 'Buy Plus subscription or tokens'
           }
-          style={planTier === 'premium' ? styles.secondaryBtn : styles.saveBtn}
+          style={
+            planTier === 'premium'
+              ? styles.secondaryBtn
+              : [styles.saveBtn, { backgroundColor: theme.accent }]
+          }
           onPress={onOpenStore}
         >
-          <Text style={planTier === 'premium' ? styles.secondaryBtnText : styles.saveBtnText}>
+          <Text
+            style={
+              planTier === 'premium'
+                ? styles.secondaryBtnText
+                : [styles.saveBtnText, { color: theme.bg }]
+            }
+          >
             {planTier === 'premium' ? 'Buy More Cosmic Tokens' : 'Buy Plus Subscription & Tokens'}
           </Text>
         </Pressable>
@@ -324,12 +343,13 @@ export function ProfileScreen({
           }
           style={[
             styles.saveBtn,
+            { backgroundColor: theme.accent },
             !canSubmit && styles.saveBtnDisabled,
           ]}
           disabled={!canSubmit}
           onPress={handleSave}
         >
-          <Text style={styles.saveBtnText}>
+          <Text style={[styles.saveBtnText, { color: theme.bg }]}>
             {saving
               ? 'Saving...'
               : hasChanges || !profile
@@ -342,16 +362,24 @@ export function ProfileScreen({
       <View style={styles.card}>
         <Text style={styles.sectionHeading}>Cosmic Nebula Theme</Text>
         <Text style={styles.infoText}>
-          Pick your sky palette. Changes apply live across the app.
+          Cosmic Nebula is free. Unlock extra palettes permanently for 25 Cosmic Tokens each, or get all with Plus.
         </Text>
         <View style={styles.themeGrid}>
           {themes.map((item) => {
             const active = item.id === themeId;
+            const locked =
+              !item.isFree &&
+              planTier !== 'premium' &&
+              !unlockedThemes.includes(item.id);
             return (
               <Pressable
                 key={item.id}
                 accessibilityRole="button"
-                accessibilityLabel={`Select ${item.name} theme`}
+                accessibilityLabel={
+                  locked
+                    ? `Unlock ${item.name} theme`
+                    : `Select ${item.name} theme`
+                }
                 accessibilityState={{ selected: active }}
                 style={[
                   styles.themeOption,
@@ -359,8 +387,18 @@ export function ProfileScreen({
                     borderColor: item.accent,
                     backgroundColor: item.accentSoft,
                   },
+                  pendingThemeId === item.id && {
+                    borderColor: item.accent,
+                  },
                 ]}
-                onPress={() => setThemeId(item.id)}
+                onPress={() => {
+                  if (locked) {
+                    setPendingThemeId((prev) => (prev === item.id ? null : item.id));
+                    return;
+                  }
+                  setPendingThemeId(null);
+                  setThemeId(item.id);
+                }}
               >
                 <View style={styles.themeSwatchRow}>
                   {item.nebulaGlows.map((glow, idx) => (
@@ -369,7 +407,12 @@ export function ProfileScreen({
                       style={[styles.themeDot, { backgroundColor: glow }]}
                     />
                   ))}
-                  {active ? (
+                  {locked ? (
+                    <View style={[styles.themeLockPill, { backgroundColor: theme.accentSoft, borderColor: theme.accentBorder }]}>
+                      <Ionicons name="lock-closed" size={10} color={theme.accent} />
+                      <Text style={[styles.themeLockText, { color: theme.accent }]}>25 🪙</Text>
+                    </View>
+                  ) : active ? (
                     <Ionicons
                       name="checkmark-circle"
                       size={16}
@@ -384,6 +427,52 @@ export function ProfileScreen({
             );
           })}
         </View>
+
+        {pendingThemeId ? (() => {
+          const targetTheme = themes.find((t) => t.id === pendingThemeId);
+          if (!targetTheme) return null;
+          return (
+            <View style={[styles.themeUnlockBar, { borderColor: theme.accentBorder, backgroundColor: theme.accentSoft }]}>
+              <Text style={styles.infoText}>
+                Unlock <Text style={{ color: theme.accent, fontWeight: '700' }}>{targetTheme.name}</Text> forever for 25 Cosmic Tokens, or get all themes with Plus.
+              </Text>
+              <View style={styles.themeUnlockActions}>
+                <Pressable
+                  accessibilityRole="button"
+                  accessibilityLabel={`Unlock ${targetTheme.name} for 25 tokens`}
+                  style={[styles.themeUnlockTokenBtn, { backgroundColor: theme.accent }]}
+                  onPress={async () => {
+                    if (!onSpendToken || tokensBalance < 25) {
+                      onOpenStore();
+                      return;
+                    }
+                    const ok = await onSpendToken(25);
+                    if (ok) {
+                      unlockTheme(targetTheme.id);
+                      setThemeId(targetTheme.id);
+                      setPendingThemeId(null);
+                      setStatusMessage(`${targetTheme.name} theme unlocked!`);
+                    } else {
+                      onOpenStore();
+                    }
+                  }}
+                >
+                  <Text style={[styles.themeUnlockTokenText, { color: theme.bg }]}>
+                    {tokensBalance >= 25 ? 'Unlock (25 🪙)' : 'Need 25 🪙 — Buy Tokens'}
+                  </Text>
+                </Pressable>
+                <Pressable
+                  accessibilityRole="button"
+                  accessibilityLabel="Get Plus for all themes"
+                  style={styles.themeUnlockPlusBtn}
+                  onPress={onOpenStore}
+                >
+                  <Text style={styles.secondaryBtnText}>Get Plus</Text>
+                </Pressable>
+              </View>
+            </View>
+          );
+        })() : null}
       </View>
 
       <View style={styles.card}>
@@ -436,11 +525,15 @@ export function ProfileScreen({
             <Pressable
               accessibilityRole="button"
               accessibilityLabel={authMode === 'signin' ? 'Sign In' : 'Create Account'}
-              style={[styles.saveBtn, authBusy && styles.saveBtnDisabled]}
+              style={[
+                styles.saveBtn,
+                { backgroundColor: theme.accent },
+                authBusy && styles.saveBtnDisabled,
+              ]}
               disabled={authBusy}
               onPress={handleAuth}
             >
-              <Text style={styles.saveBtnText}>
+              <Text style={[styles.saveBtnText, { color: theme.bg }]}>
                 {authBusy
                   ? 'Please wait...'
                   : authMode === 'signin'
@@ -482,8 +575,8 @@ export function ProfileScreen({
               setNotifEnabled(res.enabled);
               setStatusMessage(res.message);
             }}
-            trackColor={{ false: COLORS.border, true: COLORS.accentSoft }}
-            thumbColor={notifEnabled ? COLORS.accent : COLORS.textMuted}
+            trackColor={{ false: COLORS.border, true: theme.accentSoft }}
+            thumbColor={notifEnabled ? theme.accent : COLORS.textMuted}
           />
         </View>
       </View>
@@ -498,7 +591,7 @@ export function ProfileScreen({
           <Pressable
             accessibilityRole="button"
             accessibilityLabel="Share referral invite"
-            style={styles.shareInviteBtn}
+            style={[styles.shareInviteBtn, { backgroundColor: theme.accent }]}
             onPress={async () => {
               const inviteMsg = `Join me on Daily Horoscope! Use my invite code ${myReferralCode} when you sign up and we both get +5 Cosmic Tokens: https://daily-horoscope-sigma.vercel.app?ref=${myReferralCode}`;
               if (Platform.OS === 'web' && typeof navigator !== 'undefined' && navigator.clipboard) {
@@ -513,7 +606,7 @@ export function ProfileScreen({
               await Share.share({ message: inviteMsg }).catch(() => {});
             }}
           >
-            <Text style={styles.shareInviteText}>Share Invite</Text>
+            <Text style={[styles.shareInviteText, { color: theme.bg }]}>Share Invite</Text>
           </Pressable>
         </View>
 
@@ -582,7 +675,9 @@ export function ProfileScreen({
         </Pressable>
       </View>
 
-      {statusMessage ? <Text style={styles.statusText}>{statusMessage}</Text> : null}
+      {statusMessage ? (
+        <Text style={[styles.statusText, { color: theme.accent }]}>{statusMessage}</Text>
+      ) : null}
     </ScrollView>
   );
 }
@@ -601,12 +696,14 @@ const styles = StyleSheet.create({
     gap: 4,
   },
   title: {
-    fontSize: 23,
+    fontFamily: FONTS.display,
+    fontSize: 22,
     fontWeight: '700',
     color: COLORS.textPrimary,
-    letterSpacing: -0.3,
+    letterSpacing: 0.3,
   },
   subtitle: {
+    fontFamily: FONTS.body,
     fontSize: 14,
     color: COLORS.textSecondary,
     lineHeight: 20,
@@ -760,6 +857,7 @@ const styles = StyleSheet.create({
     opacity: 0.45,
   },
   saveBtnText: {
+    fontFamily: FONTS.bodyBold,
     color: COLORS.bg,
     fontWeight: '700',
     fontSize: 15,
@@ -804,6 +902,7 @@ const styles = StyleSheet.create({
     paddingVertical: 12,
   },
   secondaryBtnText: {
+    fontFamily: FONTS.bodySemiBold,
     color: COLORS.textPrimary,
     fontWeight: '600',
     fontSize: 14,
@@ -856,6 +955,21 @@ const styles = StyleSheet.create({
   themeCheck: {
     marginLeft: 'auto',
   },
+  themeLockPill: {
+    marginLeft: 'auto',
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 3,
+    paddingHorizontal: 6,
+    paddingVertical: 2,
+    borderRadius: 999,
+    borderWidth: 1,
+  },
+  themeLockText: {
+    fontSize: 9,
+    fontWeight: '800',
+    letterSpacing: 0.4,
+  },
   themeName: {
     fontSize: 13,
     fontWeight: '700',
@@ -865,5 +979,38 @@ const styles = StyleSheet.create({
     fontSize: 11,
     lineHeight: 15,
     color: COLORS.textMuted,
+  },
+  themeUnlockBar: {
+    borderWidth: 1,
+    borderRadius: 14,
+    padding: 12,
+    gap: 10,
+  },
+  themeUnlockActions: {
+    flexDirection: 'row',
+    gap: 8,
+  },
+  themeUnlockTokenBtn: {
+    flex: 1,
+    minHeight: 40,
+    borderRadius: 10,
+    alignItems: 'center',
+    justifyContent: 'center',
+    paddingHorizontal: 10,
+  },
+  themeUnlockTokenText: {
+    fontFamily: FONTS.bodyBold,
+    fontSize: 12.5,
+    fontWeight: '700',
+  },
+  themeUnlockPlusBtn: {
+    minHeight: 40,
+    paddingHorizontal: 14,
+    borderRadius: 10,
+    borderWidth: 1,
+    borderColor: COLORS.border,
+    backgroundColor: COLORS.surface,
+    alignItems: 'center',
+    justifyContent: 'center',
   },
 });

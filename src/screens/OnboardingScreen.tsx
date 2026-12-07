@@ -17,6 +17,8 @@ import { SignBadge } from '../components/SignBadge';
 import { ZodiacConstellation } from '../components/ZodiacConstellation';
 import { ProfileExtraFields } from '../storage/profileStorage';
 import { COLORS } from '../theme/colors';
+import { FONTS } from '../theme/fonts';
+import { useCosmicTheme } from '../theme/ThemeContext';
 import { getLifePathNumber } from '../utils/numerology';
 import { getZodiacSignFromDob } from '../utils/zodiac';
 
@@ -25,6 +27,7 @@ interface OnboardingScreenProps {
 }
 
 export function OnboardingScreen({ onComplete }: OnboardingScreenProps) {
+  const { theme } = useCosmicTheme();
   const [name, setName] = useState('');
   const [dob, setDob] = useState('');
   const [birthTime, setBirthTime] = useState('');
@@ -152,16 +155,17 @@ export function OnboardingScreen({ onComplete }: OnboardingScreenProps) {
             accessibilityLabel="Reveal My Horoscope"
             style={({ pressed }) => [
               styles.ctaButton,
+              { backgroundColor: theme.accent },
               submitting && styles.ctaDisabled,
               pressed && styles.ctaPressed,
             ]}
             disabled={submitting}
             onPress={handleSubmit}
           >
-            <Text style={styles.ctaText}>
+            <Text style={[styles.ctaText, { color: theme.bg }]}>
               {submitting ? 'Saving...' : 'Reveal My Horoscope'}
             </Text>
-            <Ionicons name="arrow-forward" size={18} color={COLORS.bg} />
+            <Ionicons name="arrow-forward" size={18} color={theme.bg} />
           </Pressable>
         </View>
       </ScrollView>
@@ -196,12 +200,14 @@ const styles = StyleSheet.create({
     marginBottom: 4,
   },
   title: {
-    fontSize: 28,
+    fontFamily: FONTS.display,
+    fontSize: 26,
     fontWeight: '700',
     color: COLORS.textPrimary,
-    letterSpacing: -0.3,
+    letterSpacing: 0.3,
   },
   subtitle: {
+    fontFamily: FONTS.body,
     fontSize: 15,
     color: COLORS.textSecondary,
     textAlign: 'center',

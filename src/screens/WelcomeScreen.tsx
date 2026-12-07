@@ -8,6 +8,8 @@ import {
   View,
 } from 'react-native';
 import { COLORS } from '../theme/colors';
+import { FONTS } from '../theme/fonts';
+import { useCosmicTheme } from '../theme/ThemeContext';
 
 interface WelcomeScreenProps {
   onContinueToLogin: () => void;
@@ -96,6 +98,7 @@ export function WelcomeScreen({
   onContinueToLogin,
   onSkipToBasic,
 }: WelcomeScreenProps) {
+  const { theme } = useCosmicTheme();
   const [step, setStep] = useState(0);
   const slide = SLIDES[step];
   const isLast = step === SLIDES.length - 1;
@@ -113,9 +116,14 @@ export function WelcomeScreen({
       showsVerticalScrollIndicator={false}
     >
       <View style={styles.topBar}>
-        <View style={styles.brandPill}>
-          <Ionicons name="planet" size={14} color={COLORS.accent} />
-          <Text style={styles.brandText}>COSMIC DAILY</Text>
+        <View
+          style={[
+            styles.brandPill,
+            { backgroundColor: theme.accentSoft, borderColor: theme.accentBorder },
+          ]}
+        >
+          <Ionicons name="planet" size={14} color={theme.accent} />
+          <Text style={[styles.brandText, { color: theme.accent }]}>COSMIC DAILY</Text>
         </View>
 
         <Pressable
@@ -129,19 +137,24 @@ export function WelcomeScreen({
       </View>
 
       <View style={styles.heroCard}>
-        <View style={styles.heroIconRing}>
-          <Ionicons name={slide.icon} size={36} color={COLORS.accent} />
+        <View
+          style={[
+            styles.heroIconRing,
+            { backgroundColor: theme.accentSoft, borderColor: theme.accentBorder },
+          ]}
+        >
+          <Ionicons name={slide.icon} size={36} color={theme.accent} />
         </View>
 
-        <Text style={styles.eyebrow}>{slide.eyebrow}</Text>
+        <Text style={[styles.eyebrow, { color: theme.accent }]}>{slide.eyebrow}</Text>
         <Text style={styles.title}>{slide.title}</Text>
         <Text style={styles.subtitle}>{slide.subtitle}</Text>
 
         <View style={styles.highlightsList}>
           {slide.highlights.map((item) => (
             <View key={item.text} style={styles.highlightRow}>
-              <View style={styles.highlightIcon}>
-                <Ionicons name={item.icon} size={16} color={COLORS.accent} />
+              <View style={[styles.highlightIcon, { backgroundColor: theme.accentSoft }]}>
+                <Ionicons name={item.icon} size={16} color={theme.accent} />
               </View>
               <Text style={styles.highlightText}>{item.text}</Text>
             </View>
@@ -158,7 +171,10 @@ export function WelcomeScreen({
               accessibilityRole="button"
               accessibilityLabel={`Go to slide ${idx + 1}`}
               onPress={() => setStep(idx)}
-              style={[styles.dot, active && styles.dotActive]}
+              style={[
+                styles.dot,
+                active && [styles.dotActive, { backgroundColor: theme.accent }],
+              ]}
             />
           );
         })}
@@ -171,10 +187,16 @@ export function WelcomeScreen({
               accessibilityRole="button"
               accessibilityLabel="Continue to Sign In"
               onPress={onContinueToLogin}
-              style={({ pressed }) => [styles.primaryBtn, pressed && styles.pressed]}
+              style={({ pressed }) => [
+                styles.primaryBtn,
+                { backgroundColor: theme.accent },
+                pressed && styles.pressed,
+              ]}
             >
-              <Ionicons name="log-in-outline" size={18} color={COLORS.bg} />
-              <Text style={styles.primaryBtnText}>Continue to Sign In</Text>
+              <Ionicons name="log-in-outline" size={18} color={theme.bg} />
+              <Text style={[styles.primaryBtnText, { color: theme.bg }]}>
+                Continue to Sign In
+              </Text>
             </Pressable>
 
             <Pressable
@@ -192,10 +214,14 @@ export function WelcomeScreen({
               accessibilityRole="button"
               accessibilityLabel="Next welcome insight"
               onPress={handleNext}
-              style={({ pressed }) => [styles.primaryBtn, pressed && styles.pressed]}
+              style={({ pressed }) => [
+                styles.primaryBtn,
+                { backgroundColor: theme.accent },
+                pressed && styles.pressed,
+              ]}
             >
-              <Text style={styles.primaryBtnText}>Next</Text>
-              <Ionicons name="arrow-forward" size={18} color={COLORS.bg} />
+              <Text style={[styles.primaryBtnText, { color: theme.bg }]}>Next</Text>
+              <Ionicons name="arrow-forward" size={18} color={theme.bg} />
             </Pressable>
 
             <Pressable
@@ -286,12 +312,14 @@ const styles = StyleSheet.create({
     letterSpacing: 1,
   },
   title: {
-    fontSize: 24,
+    fontFamily: FONTS.display,
+    fontSize: 23,
     fontWeight: '800',
     color: COLORS.textPrimary,
     lineHeight: 30,
   },
   subtitle: {
+    fontFamily: FONTS.body,
     fontSize: 14,
     lineHeight: 21,
     color: COLORS.textSecondary,
@@ -319,6 +347,7 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
   },
   highlightText: {
+    fontFamily: FONTS.bodyMedium,
     flex: 1,
     fontSize: 13,
     lineHeight: 18,
@@ -354,6 +383,7 @@ const styles = StyleSheet.create({
     borderRadius: 14,
   },
   primaryBtnText: {
+    fontFamily: FONTS.bodyExtraBold,
     fontSize: 15,
     fontWeight: '800',
     color: COLORS.bg,

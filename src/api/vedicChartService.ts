@@ -1,6 +1,7 @@
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { toBirthUtcIso } from '../utils/birthTime';
 import { toLocalIsoDate } from '../utils/date';
+import { getCachedOrFetchNatal } from './natalChartService';
 
 const PLANETARY_URL = 'https://freehoroscopeapi.com/api/v1/planetary-positions';
 const VEDIC_NATAL_CACHE = 'vedic_sidereal_natal_v1:';
@@ -57,6 +58,9 @@ export interface VedicInsights {
   pada: number;
   suryaSign: string; // Natal Sun Sign (Sidereal)
   houses: VedicHouse[];
+  westernHouses: VedicHouse[];
+  westernSunSign: string;
+  westernMoonSign: string;
   doshas: DoshaCheck[];
   activeDoshaCount: number;
   love: string;
@@ -194,10 +198,13 @@ export async function getVedicChartInsights(
   const { isoUtc, timeKnown, displayTime } = toBirthUtcIso(dobIso, rawBirthTime);
   const includePremium = options.includePremiumInsights ?? false;
 
-  const natal = await getCachedNatalSidereal(isoUtc);
-  const sky = includePremium
-    ? await getCachedSkySidereal()
-    : await getCachedSkySidereal().catch(() => null);
+  const [natal, tropicalNatal, sky] = await Promise.all([
+    getCachedNatalSidereal(isoUtc),
+    getCachedOrFetchNatal(isoUtc).catch(() => null),
+    includePremium
+      ? getCachedSkySidereal()
+      : getCachedSkySidereal().catch(() => null),
+  ]);
 
   const moon = natal.bodies.moon;
   const sun = natal.bodies.sun;
@@ -224,6 +231,22 @@ export async function getVedicChartInsights(
     houses[houseNum - 1].planets.push(body.retrograde ? `${code}(R)` : code);
   }
 
+  const westernSourceBodies = tropicalNatal?.bodies ?? natal.bodies;
+  const westernSunSign = westernSourceBodies.sun?.sign ?? sun.sign;
+  const westernMoonSign = westernSourceBodies.moon?.sign ?? moonSign;
+  const westernHouses: VedicHouse[] = VEDIC_SIGNS.map((signName, idx) => ({
+    houseNumber: idx + 1,
+    sign: signName,
+    planets: [],
+  }));
+
+  for (const [key, code] of Object.entries(SHORT_CODES)) {
+    const body = westernSourceBodies[key];
+    if (!body) continue;
+    const idx = signIndex(body.sign);
+    westernHouses[idx].planets.push(body.retrograde ? `${code}(R)` : code);
+  }
+
   // 1. Mangal Dosha (Mars in 1, 2, 4, 7, 8, 12 from Chandra Lagna)
   const marsHouse = getHouseFromMoon(mars.sign, moonSign);
   const mangalPresent = [1, 2, 4, 7, 8, 12].includes(marsHouse);
@@ -248,6 +271,9 @@ export async function getVedicChartInsights(
       pada: moon.pada ?? 1,
       suryaSign: sun.sign,
       houses,
+      westernHouses,
+      westernSunSign,
+      westernMoonSign,
       doshas: [],
       activeDoshaCount,
       love: '',
@@ -356,6 +382,9 @@ export async function getVedicChartInsights(
     pada: moon.pada ?? 1,
     suryaSign: sun.sign,
     houses,
+    westernHouses,
+    westernSunSign,
+    westernMoonSign,
     doshas,
     activeDoshaCount,
     love,

@@ -1,4 +1,16 @@
+import {
+  Cinzel_600SemiBold,
+  Cinzel_700Bold,
+} from '@expo-google-fonts/cinzel';
+import {
+  PlusJakartaSans_400Regular,
+  PlusJakartaSans_500Medium,
+  PlusJakartaSans_600SemiBold,
+  PlusJakartaSans_700Bold,
+  PlusJakartaSans_800ExtraBold,
+} from '@expo-google-fonts/plus-jakarta-sans';
 import { Ionicons } from '@expo/vector-icons';
+import { useFonts } from 'expo-font';
 import { StatusBar } from 'expo-status-bar';
 import React, { useCallback, useEffect, useState } from 'react';
 import {
@@ -59,6 +71,23 @@ export default function App() {
   const [showWelcome, setShowWelcome] = useState(false);
   const [initializing, setInitializing] = useState(true);
   const [activeTab, setActiveTab] = useState<TabKey>('today');
+
+  const [fontsLoaded] = useFonts({
+    Cinzel_600SemiBold,
+    Cinzel_700Bold,
+    PlusJakartaSans_400Regular,
+    PlusJakartaSans_500Medium,
+    PlusJakartaSans_600SemiBold,
+    PlusJakartaSans_700Bold,
+    PlusJakartaSans_800ExtraBold,
+  });
+
+  useEffect(() => {
+    if (Platform.OS === 'web' && fontsLoaded && typeof document !== 'undefined') {
+      document.body.style.fontFamily =
+        "'PlusJakartaSans_400Regular', system-ui, -apple-system, sans-serif";
+    }
+  }, [fontsLoaded]);
 
   const supabaseEnabled = isSupabaseConfigured();
 
@@ -162,8 +191,8 @@ export default function App() {
     setShowOnboardingModal(false);
   };
 
-  const handleSpendToken = async (): Promise<boolean> => {
-    const res = await spendCosmicToken(userId);
+  const handleSpendToken = async (cost?: number): Promise<boolean> => {
+    const res = await spendCosmicToken(userId, cost);
     setTokensBalance(res.remaining);
     return res.ok;
   };
@@ -191,7 +220,7 @@ export default function App() {
       <CosmicBackdrop>
         <SafeAreaView style={styles.safeArea} edges={['top', 'bottom']}>
           <View style={styles.centeredShell}>
-            {initializing ? (
+            {initializing || !fontsLoaded ? (
               <View style={styles.splash}>
                 <ActivityIndicator size="large" color={COLORS.accent} />
               </View>
@@ -230,6 +259,8 @@ export default function App() {
                     <VedicScreen
                       profile={profile}
                       isPremium={isPremium}
+                      tokensBalance={tokensBalance}
+                      onSpendToken={handleSpendToken}
                       onOpenUpgrade={() => setShowPaywallModal(true)}
                       onRequestPersonalize={() => setShowOnboardingModal(true)}
                     />
@@ -237,6 +268,8 @@ export default function App() {
                   {activeTab === 'explore' && (
                     <ExploreScreen
                       isPremium={isPremium}
+                      tokensBalance={tokensBalance}
+                      onSpendToken={handleSpendToken}
                       onOpenUpgrade={() => setShowPaywallModal(true)}
                     />
                   )}
@@ -247,6 +280,7 @@ export default function App() {
                       userEmail={userEmail}
                       planTier={planTier}
                       tokensBalance={tokensBalance}
+                      onSpendToken={handleSpendToken}
                       onTokensUpdated={() => loadTokenBalance(userId).then(setTokensBalance)}
                       onOpenStore={() => setShowPaywallModal(true)}
                       onJumpToToday={() => setActiveTab('today')}

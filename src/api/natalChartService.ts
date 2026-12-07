@@ -130,7 +130,7 @@ async function fetchPositions(datetimeIso?: string): Promise<PlanetaryPositionsR
   }
 }
 
-async function getCachedOrFetchNatal(birthIsoUtc: string): Promise<PlanetaryPositionsResponse> {
+export async function getCachedOrFetchNatal(birthIsoUtc: string): Promise<PlanetaryPositionsResponse> {
   const key = `${NATAL_CACHE_PREFIX}${birthIsoUtc}`;
   try {
     const cached = await AsyncStorage.getItem(key);

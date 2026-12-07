@@ -4,6 +4,7 @@ import { Animated, Easing, Pressable, StyleSheet, Text, View } from 'react-nativ
 import { AiHoroscopeInsight } from '../api/aiHoroscopeClient';
 import { HoroscopeReading } from '../api/types';
 import { COLORS } from '../theme/colors';
+import { FONTS } from '../theme/fonts';
 import { formatHumanPeriodLabel } from '../utils/date';
 
 interface HoroscopeCardProps {
@@ -292,11 +293,13 @@ const styles = StyleSheet.create({
     gap: 6,
   },
   areaTitle: {
+    fontFamily: FONTS.bodyBold,
     fontSize: 13,
     fontWeight: '700',
     color: COLORS.textPrimary,
   },
   areaText: {
+    fontFamily: FONTS.body,
     fontSize: 14,
     lineHeight: 20,
     color: COLORS.textSecondary,
@@ -313,6 +316,7 @@ const styles = StyleSheet.create({
     color: COLORS.accent,
   },
   moveText: {
+    fontFamily: FONTS.bodyMedium,
     fontSize: 14,
     lineHeight: 20,
     color: COLORS.textPrimary,

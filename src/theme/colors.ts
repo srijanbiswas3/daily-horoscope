@@ -23,6 +23,7 @@ export interface CosmicTheme {
   id: CosmicThemeId;
   name: string;
   tagline: string;
+  isFree?: boolean;
   bg: string;
   surface: string;
   surfaceAlt: string;
@@ -42,6 +43,7 @@ export const COSMIC_THEMES: Record<CosmicThemeId, CosmicTheme> = {
     id: 'nebula_aurora',
     name: 'Cosmic Nebula',
     tagline: 'Magenta, violet & cyan stardust',
+    isFree: true,
     bg: '#09071A',
     surface: 'rgba(22, 16, 48, 0.74)',
     surfaceAlt: 'rgba(34, 24, 70, 0.78)',

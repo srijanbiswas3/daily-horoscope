@@ -35,6 +35,8 @@ import {
 import { updateWidgetTeaser } from '../services/widgetService';
 import { UserProfile } from '../storage/profileStorage';
 import { COLORS } from '../theme/colors';
+import { FONTS } from '../theme/fonts';
+import { useCosmicTheme } from '../theme/ThemeContext';
 import { calculateRisingSign, getMoonPhase } from '../utils/astronomy';
 import { formatDisplayDate, getTimeGreeting } from '../utils/date';
 import { getDestinyNumber, getLifePathNumber } from '../utils/numerology';
@@ -77,6 +79,7 @@ export function TodayScreen({
   onRequestAuth,
   onOpenExplore,
 }: TodayScreenProps) {
+  const { theme } = useCosmicTheme();
   const [selectedKey, setSelectedKey] = useState<string>('today');
   const [reading, setReading] = useState<HoroscopeReading | null>(null);
   const [chartData, setChartData] = useState<PersonalizedChartData | null>(null);
@@ -285,7 +288,7 @@ export function TodayScreen({
         </View>
 
         <View style={styles.guestCard}>
-          <Ionicons name="sparkles-outline" size={28} color={COLORS.accent} />
+          <Ionicons name="sparkles-outline" size={28} color={theme.accent} />
           <Text style={styles.guestTitle}>Unlock Your Personal Chart</Text>
           <Text style={styles.guestBody}>
             Enter your name and birth details—or sign in to save your profile—to see your daily reading, natal placements, Vedic Kundli, and streak.
@@ -294,10 +297,12 @@ export function TodayScreen({
           <Pressable
             accessibilityRole="button"
             accessibilityLabel="Personalize your horoscope"
-            style={styles.guestPrimaryBtn}
+            style={[styles.guestPrimaryBtn, { backgroundColor: theme.accent }]}
             onPress={onRequestPersonalize}
           >
-            <Text style={styles.guestPrimaryText}>Enter Birth Details</Text>
+            <Text style={[styles.guestPrimaryText, { color: theme.bg }]}>
+              Enter Birth Details
+            </Text>
           </Pressable>
 
           {onRequestAuth ? (
@@ -393,10 +398,18 @@ export function TodayScreen({
               accessibilityRole="button"
               accessibilityLabel={`Show ${item.label} horoscope`}
               accessibilityState={{ selected: isActive }}
-              style={[styles.tabPill, isActive && styles.tabPillActive]}
+              style={[
+                styles.tabPill,
+                isActive && { backgroundColor: theme.accent, borderColor: theme.accent },
+              ]}
               onPress={() => setSelectedKey(item.key)}
             >
-              <Text style={[styles.tabPillText, isActive && styles.tabPillTextActive]}>
+              <Text
+                style={[
+                  styles.tabPillText,
+                  isActive && { color: theme.bg, fontFamily: FONTS.bodyBold },
+                ]}
+              >
                 {item.label}
               </Text>
             </Pressable>
@@ -407,11 +420,16 @@ export function TodayScreen({
           <Pressable
             accessibilityRole="button"
             accessibilityLabel="Share reading"
-            style={styles.shareBtn}
+            style={[
+              styles.shareBtn,
+              { backgroundColor: theme.accentSoft, borderColor: theme.accentBorder },
+            ]}
             onPress={handleShare}
           >
-            <Ionicons name="share-outline" size={16} color={COLORS.accent} />
-            <Text style={styles.shareText}>{copiedNotice ? 'Copied!' : 'Share'}</Text>
+            <Ionicons name="share-outline" size={16} color={theme.accent} />
+            <Text style={[styles.shareText, { color: theme.accent }]}>
+              {copiedNotice ? 'Copied!' : 'Share'}
+            </Text>
           </Pressable>
         ) : null}
       </View>
@@ -505,12 +523,14 @@ const styles = StyleSheet.create({
     gap: 2,
   },
   greeting: {
-    fontSize: 23,
+    fontFamily: FONTS.display,
+    fontSize: 22,
     fontWeight: '700',
     color: COLORS.textPrimary,
-    letterSpacing: -0.3,
+    letterSpacing: 0.3,
   },
   todayDate: {
+    fontFamily: FONTS.bodyMedium,
     fontSize: 13,
     color: COLORS.textMuted,
     fontWeight: '500',
@@ -557,6 +577,7 @@ const styles = StyleSheet.create({
     borderColor: COLORS.accent,
   },
   tabPillText: {
+    fontFamily: FONTS.bodySemiBold,
     fontSize: 13,
     fontWeight: '600',
     color: COLORS.textSecondary,
@@ -591,12 +612,14 @@ const styles = StyleSheet.create({
     gap: 12,
   },
   guestTitle: {
+    fontFamily: FONTS.display,
     fontSize: 18,
     fontWeight: '700',
     color: COLORS.textPrimary,
     textAlign: 'center',
   },
   guestBody: {
+    fontFamily: FONTS.body,
     fontSize: 14,
     lineHeight: 21,
     color: COLORS.textSecondary,

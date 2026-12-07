@@ -17,22 +17,34 @@ import { ZodiacConstellation } from '../components/ZodiacConstellation';
 import { ZodiacGlyph } from '../components/ZodiacGlyph';
 import { trackEvent } from '../services/analyticsService';
 import { COLORS } from '../theme/colors';
+import { FONTS } from '../theme/fonts';
+import { useCosmicTheme } from '../theme/ThemeContext';
 import { getMoonPhase } from '../utils/astronomy';
 import { getSignCompatibility } from '../utils/compatibility';
 import { ORDERED_ZODIAC_SIGNS, ZodiacSignId, ZodiacSignInfo } from '../utils/zodiac';
 
 interface ExploreScreenProps {
   isPremium?: boolean;
+  tokensBalance?: number;
+  onSpendToken?: (cost?: number) => Promise<boolean>;
   onOpenUpgrade: () => void;
 }
 
-export function ExploreScreen({ isPremium = false, onOpenUpgrade }: ExploreScreenProps) {
+export function ExploreScreen({
+  isPremium = false,
+  tokensBalance = 0,
+  onSpendToken,
+  onOpenUpgrade,
+}: ExploreScreenProps) {
+  const { theme } = useCosmicTheme();
+  const [compatPeekUnlocked, setCompatPeekUnlocked] = useState(false);
   const [selectedSign, setSelectedSign] = useState<ZodiacSignInfo | null>(null);
   const [reading, setReading] = useState<HoroscopeReading | null>(null);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [signA, setSignA] = useState<ZodiacSignId>('aries');
   const [signB, setSignB] = useState<ZodiacSignId>('leo');
+  const [pickingSlot, setPickingSlot] = useState<'A' | 'B' | null>(null);
   const modalScrollRef = useRef<React.ComponentRef<typeof ScrollView>>(null);
 
   const moonPhase = getMoonPhase();
@@ -59,10 +71,15 @@ export function ExploreScreen({ isPremium = false, onOpenUpgrade }: ExploreScree
     }
   }, []);
 
-  const cycleSign = (current: ZodiacSignId, setter: (id: ZodiacSignId) => void) => {
-    const idx = ORDERED_ZODIAC_SIGNS.findIndex((s) => s.id === current);
-    const next = ORDERED_ZODIAC_SIGNS[(idx + 1) % ORDERED_ZODIAC_SIGNS.length];
-    setter(next.id);
+  const activeSlotSign = pickingSlot === 'A' ? signA : signB;
+
+  const handleSelectCompatibilitySign = (id: ZodiacSignId) => {
+    if (pickingSlot === 'A') {
+      setSignA(id);
+    } else if (pickingSlot === 'B') {
+      setSignB(id);
+    }
+    setPickingSlot(null);
   };
 
   return (
@@ -85,42 +102,111 @@ export function ExploreScreen({ isPremium = false, onOpenUpgrade }: ExploreScree
           </View>
         </View>
 
-        {isPremium ? (
+        {isPremium || compatPeekUnlocked ? (
           <View style={styles.compatCard}>
             <View style={styles.compatHeader}>
               <Text style={styles.compatTitle}>Sign Compatibility</Text>
-              <Text style={styles.compatScore}>{compatibility.score}% Match</Text>
+              <Text
+                style={[
+                  styles.compatScore,
+                  { color: theme.accent, backgroundColor: theme.accentSoft },
+                ]}
+              >
+                {compatibility.score}% Match
+              </Text>
             </View>
 
             <View style={styles.compatPickers}>
               <Pressable
                 accessibilityRole="button"
-                accessibilityLabel="Change first sign for compatibility"
-                style={styles.signPickerBtn}
-                onPress={() => cycleSign(signA, setSignA)}
+                accessibilityLabel="Choose first sign for compatibility"
+                style={[
+                  styles.signPickerBtn,
+                  pickingSlot === 'A' && {
+                    borderColor: theme.accent,
+                    backgroundColor: theme.accentSoft,
+                  },
+                ]}
+                onPress={() => setPickingSlot((prev) => (prev === 'A' ? null : 'A'))}
               >
-                <ZodiacGlyph signId={signA} size={15} color={COLORS.accent} />
+                <ZodiacGlyph signId={signA} size={15} color={theme.accent} />
                 <Text style={styles.signPickerText}>
                   {ORDERED_ZODIAC_SIGNS.find((s) => s.id === signA)?.name}
                 </Text>
-                <Ionicons name="swap-vertical" size={14} color={COLORS.textMuted} />
+                <Ionicons
+                  name={pickingSlot === 'A' ? 'chevron-up' : 'chevron-down'}
+                  size={14}
+                  color={theme.accent}
+                />
               </Pressable>
 
               <Text style={styles.plusSign}>×</Text>
 
               <Pressable
                 accessibilityRole="button"
-                accessibilityLabel="Change second sign for compatibility"
-                style={styles.signPickerBtn}
-                onPress={() => cycleSign(signB, setSignB)}
+                accessibilityLabel="Choose second sign for compatibility"
+                style={[
+                  styles.signPickerBtn,
+                  pickingSlot === 'B' && {
+                    borderColor: theme.accent,
+                    backgroundColor: theme.accentSoft,
+                  },
+                ]}
+                onPress={() => setPickingSlot((prev) => (prev === 'B' ? null : 'B'))}
               >
-                <ZodiacGlyph signId={signB} size={15} color={COLORS.accent} />
+                <ZodiacGlyph signId={signB} size={15} color={theme.accent} />
                 <Text style={styles.signPickerText}>
                   {ORDERED_ZODIAC_SIGNS.find((s) => s.id === signB)?.name}
                 </Text>
-                <Ionicons name="swap-vertical" size={14} color={COLORS.textMuted} />
+                <Ionicons
+                  name={pickingSlot === 'B' ? 'chevron-up' : 'chevron-down'}
+                  size={14}
+                  color={theme.accent}
+                />
               </Pressable>
             </View>
+
+            {pickingSlot ? (
+              <View style={[styles.signDropdownGrid, { borderColor: theme.accentBorder }]}>
+                <Text style={[styles.signDropdownTitle, { color: theme.accent }]}>
+                  Choose {pickingSlot === 'A' ? 'First' : 'Second'} Sign
+                </Text>
+                <View style={styles.signDropdownWrap}>
+                  {ORDERED_ZODIAC_SIGNS.map((item) => {
+                    const selected = item.id === activeSlotSign;
+                    return (
+                      <Pressable
+                        key={item.id}
+                        accessibilityRole="button"
+                        accessibilityLabel={`Select ${item.name}`}
+                        style={[
+                          styles.signDropdownChip,
+                          selected && {
+                            backgroundColor: theme.accent,
+                            borderColor: theme.accent,
+                          },
+                        ]}
+                        onPress={() => handleSelectCompatibilitySign(item.id)}
+                      >
+                        <ZodiacGlyph
+                          signId={item.id}
+                          size={13}
+                          color={selected ? theme.bg : theme.accent}
+                        />
+                        <Text
+                          style={[
+                            styles.signDropdownChipText,
+                            selected && { color: theme.bg, fontWeight: '800' },
+                          ]}
+                        >
+                          {item.name}
+                        </Text>
+                      </Pressable>
+                    );
+                  })}
+                </View>
+              </View>
+            ) : null}
 
             <Text style={styles.compatHeadline}>{compatibility.headline}</Text>
             <Text style={styles.compatBody}>{compatibility.strengths}</Text>
@@ -131,6 +217,23 @@ export function ExploreScreen({ isPremium = false, onOpenUpgrade }: ExploreScree
             title="Sign Compatibility"
             description="Compare any two zodiac signs for elemental harmony, strengths, and friction points."
             onUnlockPress={onOpenUpgrade}
+            tokenCtaLabel={
+              tokensBalance >= 5
+                ? 'Peek Sign Compatibility (5 Tokens)'
+                : 'Need 5 Tokens to Peek — Get Tokens'
+            }
+            onTokenUnlockPress={async () => {
+              if (!onSpendToken || tokensBalance < 5) {
+                onOpenUpgrade();
+                return;
+              }
+              const ok = await onSpendToken(5);
+              if (ok) {
+                setCompatPeekUnlocked(true);
+              } else {
+                onOpenUpgrade();
+              }
+            }}
           />
         )}
 
@@ -223,10 +326,11 @@ const styles = StyleSheet.create({
     gap: 4,
   },
   title: {
-    fontSize: 23,
+    fontFamily: FONTS.display,
+    fontSize: 22,
     fontWeight: '700',
     color: COLORS.textPrimary,
-    letterSpacing: -0.3,
+    letterSpacing: 0.3,
   },
   subtitle: {
     fontSize: 14,
@@ -311,6 +415,45 @@ const styles = StyleSheet.create({
     fontSize: 16,
     color: COLORS.textMuted,
     fontWeight: '700',
+  },
+  signDropdownGrid: {
+    backgroundColor: COLORS.surfaceAlt,
+    borderWidth: 1,
+    borderColor: COLORS.border,
+    borderRadius: 14,
+    padding: 12,
+    gap: 8,
+  },
+  signDropdownTitle: {
+    fontFamily: FONTS.bodyBold,
+    fontSize: 12,
+    fontWeight: '700',
+    textTransform: 'uppercase',
+    letterSpacing: 0.6,
+  },
+  signDropdownWrap: {
+    flexDirection: 'row',
+    flexWrap: 'wrap',
+    gap: 6,
+  },
+  signDropdownChip: {
+    width: '31.5%',
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: 5,
+    paddingVertical: 8,
+    paddingHorizontal: 6,
+    borderRadius: 10,
+    backgroundColor: COLORS.surface,
+    borderWidth: 1,
+    borderColor: COLORS.border,
+  },
+  signDropdownChipText: {
+    fontFamily: FONTS.bodySemiBold,
+    fontSize: 12,
+    fontWeight: '600',
+    color: COLORS.textPrimary,
   },
   compatHeadline: {
     fontSize: 14,

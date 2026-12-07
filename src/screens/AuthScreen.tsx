@@ -13,6 +13,8 @@ import {
 } from 'react-native';
 import { getSupabaseClient, isSupabaseConfigured } from '../lib/supabase';
 import { COLORS } from '../theme/colors';
+import { FONTS } from '../theme/fonts';
+import { useCosmicTheme } from '../theme/ThemeContext';
 
 interface AuthScreenProps {
   onAuthenticated: () => void;
@@ -20,6 +22,7 @@ interface AuthScreenProps {
 }
 
 export function AuthScreen({ onAuthenticated, onContinueLocal }: AuthScreenProps) {
+  const { theme } = useCosmicTheme();
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const [mode, setMode] = useState<'signin' | 'signup'>('signup');
@@ -161,11 +164,15 @@ export function AuthScreen({ onAuthenticated, onContinueLocal }: AuthScreenProps
             <Pressable
               accessibilityRole="button"
               accessibilityLabel={mode === 'signup' ? 'Register with Email' : 'Sign In with Email'}
-              style={[styles.primaryBtn, busy && styles.disabled]}
+              style={[
+                styles.primaryBtn,
+                { backgroundColor: theme.accent },
+                busy && styles.disabled,
+              ]}
               disabled={busy}
               onPress={handleEmailAuth}
             >
-              <Text style={styles.primaryBtnText}>
+              <Text style={[styles.primaryBtnText, { color: theme.bg }]}>
                 {busy ? 'Please wait...' : mode === 'signup' ? 'Create Account' : 'Sign In'}
               </Text>
             </Pressable>
@@ -232,12 +239,14 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
   },
   title: {
-    fontSize: 26,
+    fontFamily: FONTS.display,
+    fontSize: 25,
     fontWeight: '700',
     color: COLORS.textPrimary,
     textAlign: 'center',
   },
   subtitle: {
+    fontFamily: FONTS.body,
     fontSize: 14,
     color: COLORS.textSecondary,
     textAlign: 'center',

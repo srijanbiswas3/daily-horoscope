@@ -13,11 +13,15 @@ import { getVedicChartInsights, VedicInsights } from '../api/vedicChartService';
 import { VedicKundliCard } from '../components/VedicKundliCard';
 import { UserProfile } from '../storage/profileStorage';
 import { COLORS } from '../theme/colors';
+import { FONTS } from '../theme/fonts';
+import { useCosmicTheme } from '../theme/ThemeContext';
 import { getMoonPhase } from '../utils/astronomy';
 
 interface VedicScreenProps {
   profile: UserProfile | null;
   isPremium?: boolean;
+  tokensBalance?: number;
+  onSpendToken?: (cost?: number) => Promise<boolean>;
   onOpenUpgrade: () => void;
   onRequestPersonalize: () => void;
 }
@@ -25,10 +29,14 @@ interface VedicScreenProps {
 export function VedicScreen({
   profile,
   isPremium = false,
+  tokensBalance = 0,
+  onSpendToken,
   onOpenUpgrade,
   onRequestPersonalize,
 }: VedicScreenProps) {
+  const { theme } = useCosmicTheme();
   const [insights, setInsights] = useState<VedicInsights | null>(null);
+  const [doshaPeekUnlocked, setDoshaPeekUnlocked] = useState(false);
   const [loading, setLoading] = useState(Boolean(profile));
   const [refreshing, setRefreshing] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -46,7 +54,7 @@ export function VedicScreen({
 
       try {
         const data = await getVedicChartInsights(profile.dob, profile.birthTime, {
-          includePremiumInsights: isPremium,
+          includePremiumInsights: isPremium || doshaPeekUnlocked,
         });
         setInsights(data);
       } catch {
@@ -56,8 +64,21 @@ export function VedicScreen({
         setRefreshing(false);
       }
     },
-    [profile?.dob, profile?.birthTime, isPremium]
+    [profile?.dob, profile?.birthTime, isPremium, doshaPeekUnlocked]
   );
+
+  const handlePeekDoshaWithTokens = async () => {
+    if (!onSpendToken || tokensBalance < 5) {
+      onOpenUpgrade();
+      return;
+    }
+    const ok = await onSpendToken(5);
+    if (ok) {
+      setDoshaPeekUnlocked(true);
+    } else {
+      onOpenUpgrade();
+    }
+  };
 
   useEffect(() => {
     loadVedic(false);
@@ -67,9 +88,9 @@ export function VedicScreen({
     return (
       <ScrollView style={styles.scroll} contentContainerStyle={styles.container}>
         <View style={styles.header}>
-          <Text style={styles.title}>Vedic Chart & Doshas</Text>
+          <Text style={styles.title}>Vedic & Western Charts</Text>
           <Text style={styles.subtitle}>
-            Sidereal (Lahiri) Chandra Kundli, Mangal/Kaal Sarp/Sade Sati checks, and Love, Career, Health, Wealth & Plot Twists.
+            Switch between Sidereal (Lahiri) Chandra Kundli and Western Tropical Natal Wheel, plus Dosha checks & Love, Career, Health, Wealth & Plot Twists.
           </Text>
         </View>
 
@@ -83,10 +104,10 @@ export function VedicScreen({
           <Pressable
             accessibilityRole="button"
             accessibilityLabel="Enter birth details for Vedic chart"
-            style={styles.retryBtn}
+            style={[styles.retryBtn, { backgroundColor: theme.accent }]}
             onPress={onRequestPersonalize}
           >
-            <Text style={styles.retryText}>Enter Birth Details</Text>
+            <Text style={[styles.retryText, { color: theme.bg }]}>Enter Birth Details</Text>
           </Pressable>
         </View>
       </ScrollView>
@@ -107,9 +128,9 @@ export function VedicScreen({
       }
     >
       <View style={styles.header}>
-        <Text style={styles.title}>Vedic Chart & Doshas</Text>
+        <Text style={styles.title}>Vedic & Western Charts</Text>
         <Text style={styles.subtitle}>
-          Sidereal (Lahiri) placements, dosha checks, and life-area guidance for {profile.name.split(' ')[0]}.
+          Sidereal Kundli & Western Natal Wheel, dosha checks, and life-area guidance for {profile.name.split(' ')[0]}.
         </Text>
       </View>
 
@@ -125,16 +146,19 @@ export function VedicScreen({
           <Pressable
             accessibilityRole="button"
             accessibilityLabel="Retry loading Vedic chart"
-            style={styles.retryBtn}
+            style={[styles.retryBtn, { backgroundColor: theme.accent }]}
             onPress={() => loadVedic(true)}
           >
-            <Text style={styles.retryText}>Try Again</Text>
+            <Text style={[styles.retryText, { color: theme.bg }]}>Try Again</Text>
           </Pressable>
         </View>
       ) : insights ? (
         <VedicKundliCard
           insights={insights}
           isPremium={isPremium}
+          doshaPeekUnlocked={doshaPeekUnlocked}
+          tokensBalance={tokensBalance}
+          onPeekDoshaWithTokens={handlePeekDoshaWithTokens}
           onUnlockPress={onOpenUpgrade}
         />
       ) : null}
@@ -156,12 +180,14 @@ const styles = StyleSheet.create({
     gap: 4,
   },
   title: {
-    fontSize: 23,
+    fontFamily: FONTS.display,
+    fontSize: 22,
     fontWeight: '700',
     color: COLORS.textPrimary,
-    letterSpacing: -0.3,
+    letterSpacing: 0.3,
   },
   subtitle: {
+    fontFamily: FONTS.body,
     fontSize: 14,
     color: COLORS.textSecondary,
     lineHeight: 20,

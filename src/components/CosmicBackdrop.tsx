@@ -1,8 +1,10 @@
 import { LinearGradient } from 'expo-linear-gradient';
 import React, { useEffect, useRef } from 'react';
-import { Animated, Easing, StyleSheet, Text, View } from 'react-native';
-import Svg, { Circle, Defs, Path, RadialGradient, Stop } from 'react-native-svg';
+import { Animated, Easing, StyleSheet, View } from 'react-native';
+import Svg, { Circle, Defs, Line, Path, RadialGradient, Stop } from 'react-native-svg';
+import { ZODIAC_CONSTELLATIONS } from '../data/constellations';
 import { useCosmicTheme } from '../theme/ThemeContext';
+import { ZodiacSignId } from '../utils/zodiac';
 
 interface StarSpec {
   top: `${number}%`;
@@ -41,14 +43,20 @@ const STAR_FIELD: readonly StarSpec[] = [
   { top: '95%', left: '34%', size: 9, delay: 650, duration: 2000, sparkle: true, color: '#F5C451' },
 ];
 
-const FLOATING_SIGNS = [
-  { glyph: '♈', top: '14%', left: '6%', delay: 0 },
-  { glyph: '♊', top: '26%', left: '86%', delay: 900 },
-  { glyph: '♌', top: '42%', left: '90%', delay: 1600 },
-  { glyph: '♏', top: '57%', left: '7%', delay: 600 },
-  { glyph: '♐', top: '73%', left: '88%', delay: 1200 },
-  { glyph: '♓', top: '88%', left: '10%', delay: 300 },
-] as const;
+const FLOATING_CONSTELLATIONS: readonly {
+  signId: ZodiacSignId;
+  top: `${number}%`;
+  left: `${number}%`;
+  delay: number;
+  width: number;
+}[] = [
+  { signId: 'aries', top: '12%', left: '4%', delay: 0, width: 88 },
+  { signId: 'gemini', top: '23%', left: '74%', delay: 900, width: 92 },
+  { signId: 'leo', top: '40%', left: '78%', delay: 1600, width: 96 },
+  { signId: 'scorpio', top: '55%', left: '3%', delay: 600, width: 96 },
+  { signId: 'sagittarius', top: '71%', left: '74%', delay: 1200, width: 90 },
+  { signId: 'pisces', top: '85%', left: '6%', delay: 300, width: 92 },
+];
 
 const SHOOTING_STARS = [
   { top: '12%', left: '15%', delay: 800, repeatDelay: 5200 },
@@ -123,20 +131,24 @@ function GlitterStar({ spec, colorOverride }: { spec: StarSpec; colorOverride?: 
   );
 }
 
-function FloatingGlyph({
-  glyph,
+function FloatingConstellation({
+  signId,
   top,
   left,
   delay,
+  width,
   color,
 }: {
-  glyph: string;
+  signId: ZodiacSignId;
   top: `${number}%`;
   left: `${number}%`;
   delay: number;
+  width: number;
   color: string;
 }) {
   const drift = useRef(new Animated.Value(0)).current;
+  const data = ZODIAC_CONSTELLATIONS[signId];
+  const height = Math.round((width * 140) / 220);
 
   useEffect(() => {
     const loop = Animated.loop(
@@ -144,13 +156,13 @@ function FloatingGlyph({
         Animated.delay(delay),
         Animated.timing(drift, {
           toValue: 1,
-          duration: 4200,
+          duration: 4600,
           easing: Easing.inOut(Easing.sin),
           useNativeDriver: true,
         }),
         Animated.timing(drift, {
           toValue: 0,
-          duration: 4200,
+          duration: 4600,
           easing: Easing.inOut(Easing.sin),
           useNativeDriver: true,
         }),
@@ -162,11 +174,11 @@ function FloatingGlyph({
 
   const translateY = drift.interpolate({
     inputRange: [0, 1],
-    outputRange: [-8, 8],
+    outputRange: [-7, 7],
   });
   const opacity = drift.interpolate({
     inputRange: [0, 0.5, 1],
-    outputRange: [0.06, 0.16, 0.06],
+    outputRange: [0.14, 0.34, 0.14],
   });
 
   return (
@@ -174,7 +186,35 @@ function FloatingGlyph({
       pointerEvents="none"
       style={[styles.starPos, { top, left, opacity, transform: [{ translateY }] }]}
     >
-      <Text style={[styles.glyphText, { color }]}>{glyph}</Text>
+      <Svg width={width} height={height} viewBox="0 0 220 140">
+        {data.lines.map(([fromIdx, toIdx], idx) => {
+          const from = data.stars[fromIdx];
+          const to = data.stars[toIdx];
+          if (!from || !to) return null;
+          return (
+            <Line
+              key={`line-${idx}`}
+              x1={from.x}
+              y1={from.y}
+              x2={to.x}
+              y2={to.y}
+              stroke={color}
+              strokeWidth={1.6}
+              strokeOpacity={0.55}
+              strokeLinecap="round"
+            />
+          );
+        })}
+        {data.stars.map((star, idx) => (
+          <Circle
+            key={`cstar-${idx}`}
+            cx={star.x}
+            cy={star.y}
+            r={star.r * 1.15}
+            fill={color}
+          />
+        ))}
+      </Svg>
     </Animated.View>
   );
 }
@@ -301,13 +341,14 @@ export function CosmicBackdrop({ children }: { children: React.ReactNode }) {
             }
           />
         ))}
-        {FLOATING_SIGNS.map((item, idx) => (
-          <FloatingGlyph
-            key={`glyph-${idx}`}
-            glyph={item.glyph}
+        {FLOATING_CONSTELLATIONS.map((item, idx) => (
+          <FloatingConstellation
+            key={`constellation-${item.signId}`}
+            signId={item.signId}
             top={item.top}
             left={item.left}
             delay={item.delay}
+            width={item.width}
             color={theme.starColors[idx % theme.starColors.length]}
           />
         ))}

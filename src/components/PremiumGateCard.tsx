@@ -2,12 +2,16 @@ import { Ionicons } from '@expo/vector-icons';
 import React from 'react';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 import { COLORS } from '../theme/colors';
+import { FONTS } from '../theme/fonts';
+import { useCosmicTheme } from '../theme/ThemeContext';
 
 interface PremiumGateCardProps {
   title: string;
   description: string;
   fomoQuote?: string;
   onUnlockPress?: () => void;
+  tokenCtaLabel?: string;
+  onTokenUnlockPress?: () => void;
 }
 
 export function PremiumGateCard({
@@ -15,24 +19,99 @@ export function PremiumGateCard({
   description,
   fomoQuote,
   onUnlockPress,
+  tokenCtaLabel,
+  onTokenUnlockPress,
 }: PremiumGateCardProps) {
+  const { theme } = useCosmicTheme();
+
   return (
-    <View style={styles.card}>
+    <View style={[styles.card, { backgroundColor: theme.surface, borderColor: theme.accentBorder }]}>
       <View style={styles.headerRow}>
-        <View style={styles.iconCircle}>
-          <Ionicons name="lock-closed" size={16} color={COLORS.accent} />
-        </View>
+        <View style={[styles.iconCircle, { backgroundColor: theme.accentSoft }]}>
+          <Ionicons name="lock-closed" size={16} color={theme.accent} />
+          {onTokenUnlockPress && tokenCtaLabel ? (
+        <Pressable
+          accessibilityRole="button"
+          accessibilityLabel={tokenCtaLabel}
+          style={({ pressed }) => [
+            styles.tokenCtaBtn,
+            { backgroundColor: theme.accentSoft, borderColor: theme.accentBorder },
+            pressed && styles.ctaPressed,
+          ]}
+          onPress={onTokenUnlockPress}
+        >
+          <Text style={[styles.tokenCtaText, { color: theme.accent }]}>
+            🪙 {tokenCtaLabel}
+          </Text>
+        </Pressable>
+      ) : null}
+    </View>
         <View style={styles.titleBlock}>
           <Text style={styles.title}>{title}</Text>
-          <Text style={styles.badge}>PLUS</Text>
-        </View>
-      </View>
+          <Text style={[styles.badge, { backgroundColor: theme.accent, color: theme.bg }]}>
+            PLUS
+          </Text>
+          {onTokenUnlockPress && tokenCtaLabel ? (
+        <Pressable
+          accessibilityRole="button"
+          accessibilityLabel={tokenCtaLabel}
+          style={({ pressed }) => [
+            styles.tokenCtaBtn,
+            { backgroundColor: theme.accentSoft, borderColor: theme.accentBorder },
+            pressed && styles.ctaPressed,
+          ]}
+          onPress={onTokenUnlockPress}
+        >
+          <Text style={[styles.tokenCtaText, { color: theme.accent }]}>
+            🪙 {tokenCtaLabel}
+          </Text>
+        </Pressable>
+      ) : null}
+    </View>
+        {onTokenUnlockPress && tokenCtaLabel ? (
+        <Pressable
+          accessibilityRole="button"
+          accessibilityLabel={tokenCtaLabel}
+          style={({ pressed }) => [
+            styles.tokenCtaBtn,
+            { backgroundColor: theme.accentSoft, borderColor: theme.accentBorder },
+            pressed && styles.ctaPressed,
+          ]}
+          onPress={onTokenUnlockPress}
+        >
+          <Text style={[styles.tokenCtaText, { color: theme.accent }]}>
+            🪙 {tokenCtaLabel}
+          </Text>
+        </Pressable>
+      ) : null}
+    </View>
 
       {fomoQuote ? (
-        <View style={styles.fomoBanner}>
-          <Ionicons name="flash" size={14} color={COLORS.accent} />
-          <Text style={styles.fomoText}>{fomoQuote}</Text>
-        </View>
+        <View
+          style={[
+            styles.fomoBanner,
+            { backgroundColor: theme.accentSoft, borderColor: theme.accentBorder },
+          ]}
+        >
+          <Ionicons name="flash" size={14} color={theme.accent} />
+          <Text style={[styles.fomoText, { color: theme.accent }]}>{fomoQuote}</Text>
+          {onTokenUnlockPress && tokenCtaLabel ? (
+        <Pressable
+          accessibilityRole="button"
+          accessibilityLabel={tokenCtaLabel}
+          style={({ pressed }) => [
+            styles.tokenCtaBtn,
+            { backgroundColor: theme.accentSoft, borderColor: theme.accentBorder },
+            pressed && styles.ctaPressed,
+          ]}
+          onPress={onTokenUnlockPress}
+        >
+          <Text style={[styles.tokenCtaText, { color: theme.accent }]}>
+            🪙 {tokenCtaLabel}
+          </Text>
+        </Pressable>
+      ) : null}
+    </View>
       ) : null}
 
       <Text style={styles.description}>{description}</Text>
@@ -41,11 +120,31 @@ export function PremiumGateCard({
         <Pressable
           accessibilityRole="button"
           accessibilityLabel={`Unlock ${title}`}
-          style={({ pressed }) => [styles.ctaBtn, pressed && styles.ctaPressed]}
+          style={({ pressed }) => [
+            styles.ctaBtn,
+            { backgroundColor: theme.accent },
+            pressed && styles.ctaPressed,
+          ]}
           onPress={onUnlockPress}
         >
-          <Ionicons name="sparkles" size={15} color={COLORS.bg} />
-          <Text style={styles.ctaText}>Unlock with Plus</Text>
+          <Ionicons name="sparkles" size={15} color={theme.bg} />
+          <Text style={[styles.ctaText, { color: theme.bg }]}>Unlock with Plus</Text>
+        </Pressable>
+      ) : null}
+      {onTokenUnlockPress && tokenCtaLabel ? (
+        <Pressable
+          accessibilityRole="button"
+          accessibilityLabel={tokenCtaLabel}
+          style={({ pressed }) => [
+            styles.tokenCtaBtn,
+            { backgroundColor: theme.accentSoft, borderColor: theme.accentBorder },
+            pressed && styles.ctaPressed,
+          ]}
+          onPress={onTokenUnlockPress}
+        >
+          <Text style={[styles.tokenCtaText, { color: theme.accent }]}>
+            🪙 {tokenCtaLabel}
+          </Text>
         </Pressable>
       ) : null}
     </View>
@@ -98,6 +197,7 @@ const styles = StyleSheet.create({
     letterSpacing: 0.6,
   },
   description: {
+    fontFamily: FONTS.body,
     fontSize: 13,
     lineHeight: 19,
     color: COLORS.textSecondary,
@@ -134,8 +234,22 @@ const styles = StyleSheet.create({
     opacity: 0.88,
   },
   ctaText: {
+    fontFamily: FONTS.bodyBold,
     fontSize: 14,
     fontWeight: '700',
     color: COLORS.bg,
+  },
+  tokenCtaBtn: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    minHeight: 42,
+    borderRadius: 12,
+    borderWidth: 1,
+  },
+  tokenCtaText: {
+    fontFamily: FONTS.bodyBold,
+    fontSize: 13.5,
+    fontWeight: '700',
   },
 });
