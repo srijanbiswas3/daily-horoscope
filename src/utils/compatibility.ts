@@ -179,72 +179,142 @@ export function getMulankCompatibility(
   mulankA: number,
   mulankB: number,
   genderA?: SignGender,
-  genderB?: SignGender
+  genderB?: SignGender,
+  system: 'vedic' | 'western' = 'vedic'
 ): CompatibilityResult {
   const mA = Math.min(9, Math.max(1, Math.trunc(mulankA)));
   const mB = Math.min(9, Math.max(1, Math.trunc(mulankB)));
   const gA = MULANK_GRAHA[mA];
   const gB = MULANK_GRAHA[mB];
+  const labelPrefix = system === 'western' ? 'Birth No.' : 'Mulank';
+  const stripSanskrit = (p: string) => p.replace(/\s*\([^)]*\)/g, '');
+  const pA = system === 'western' ? stripSanskrit(gA.planet) : gA.planet;
+  const pB = system === 'western' ? stripSanskrit(gB.planet) : gB.planet;
 
   const relAB = getMulankRelation(mA, mB);
   const relBA = getMulankRelation(mB, mA);
 
   let score = 75;
-  let headline = `Mulank ${mA} × Mulank ${mB}: Balanced Alignment`;
-  let strengths = `${gA.planet} and ${gB.planet} bring complementary life lessons and steady mutual respect.`;
+  let headline = `${labelPrefix} ${mA} × ${labelPrefix} ${mB}: Balanced Alignment`;
+  let strengths = `${pA} and ${pB} bring complementary life lessons and steady mutual respect.`;
   let watchOut = 'Clear communication around expectations keeps small misunderstandings from lingering.';
 
   if (mA === mB) {
     score = 86;
-    headline = `Mulank ${mA} × Mulank ${mB}: Mirror Resonance`;
-    strengths = `Both ruled by ${gA.planet}, you share instinctive priorities, pacing, and values.`;
-    watchOut = `Double ${gA.planet} traits can amplify stubbornness when both want to lead.`;
+    headline = `${labelPrefix} ${mA} × ${labelPrefix} ${mB}: Mirror Resonance`;
+    strengths = `Both ruled by ${pA}, you share instinctive priorities, pacing, and values.`;
+    watchOut = `Double ${pA} traits can amplify stubbornness when both want to lead.`;
   } else if (relAB === 'friend' && relBA === 'friend') {
     score = 92;
-    headline = `Mulank ${mA} × Mulank ${mB}: Graha Mitra (Strong Harmony)`;
-    strengths = `${gA.planet} and ${gB.planet} are natural Vedic allies (Mitra), creating effortless trust and support.`;
+    headline =
+      system === 'western'
+        ? `${labelPrefix} ${mA} × ${labelPrefix} ${mB}: Natural Harmony`
+        : `${labelPrefix} ${mA} × ${labelPrefix} ${mB}: Graha Mitra (Strong Harmony)`;
+    strengths =
+      system === 'western'
+        ? `${pA} and ${pB} energies align naturally, creating effortless trust and support.`
+        : `${pA} and ${pB} are natural Vedic allies (Mitra), creating effortless trust and support.`;
     watchOut = 'Stay intentional with shared goals so comfort doesn’t turn into complacency.';
   } else if (
     (relAB === 'friend' && relBA === 'neutral') ||
     (relAB === 'neutral' && relBA === 'friend')
   ) {
     score = 83;
-    headline = `Mulank ${mA} × Mulank ${mB}: Supportive Flow`;
-    strengths = `${gA.planet} and ${gB.planet} blend smoothly—one sparks initiative while the other brings calm.`;
+    headline = `${labelPrefix} ${mA} × ${labelPrefix} ${mB}: Supportive Flow`;
+    strengths = `${pA} and ${pB} blend smoothly—one sparks initiative while the other brings calm.`;
     watchOut = 'Give each other space for different decision speeds under stress.';
   } else if (relAB === 'enemy' && relBA === 'enemy') {
     score = 58;
-    headline = `Mulank ${mA} × Mulank ${mB}: Karmic Contrast`;
-    strengths = `${gA.planet} and ${gB.planet} challenge each other to grow beyond comfort zones.`;
-    watchOut = 'Vedic Shatru (opposing) planetary energy means patience and boundaries are essential.';
+    headline = `${labelPrefix} ${mA} × ${labelPrefix} ${mB}: Dynamic Contrast`;
+    strengths = `${pA} and ${pB} challenge each other to grow beyond comfort zones.`;
+    watchOut =
+      system === 'western'
+        ? 'Opposing ruling energies mean patience and clear boundaries are essential.'
+        : 'Vedic Shatru (opposing) planetary energy means patience and boundaries are essential.';
   } else if (relAB === 'enemy' || relBA === 'enemy') {
     score = 68;
-    headline = `Mulank ${mA} × Mulank ${mB}: Growth Through Contrast`;
-    strengths = `Contrasting rhythms between ${gA.planet} and ${gB.planet} keep the dynamic intriguing.`;
+    headline = `${labelPrefix} ${mA} × ${labelPrefix} ${mB}: Growth Through Contrast`;
+    strengths = `Contrasting rhythms between ${pA} and ${pB} keep the dynamic intriguing.`;
     watchOut = 'One-sided friction can surface if unspoken expectations build up.';
   }
 
   if (genderA && genderB) {
-    const aLabel = `Mulank ${mA} (${GENDER_LABELS[genderA]})`;
-    const bLabel = `Mulank ${mB} (${GENDER_LABELS[genderB]})`;
-    const polarityBalance = gA.activePolarity !== gB.activePolarity;
-    const adjustedScore = Math.min(
-      99,
-      Math.max(50, score + (polarityBalance ? 2 : 1))
-    );
+    const aLabel = `${labelPrefix} ${mA} (${GENDER_LABELS[genderA]})`;
+    const bLabel = `${labelPrefix} ${mB} (${GENDER_LABELS[genderB]})`;
+    const aRole = genderA === 'female' ? 'her' : genderA === 'male' ? 'his' : 'their';
+    const bRole = genderB === 'female' ? 'her' : genderB === 'male' ? 'his' : 'their';
 
-    const genderDynamic = polarityBalance
-      ? `${aLabel} (${gA.planet}) and ${bLabel} (${gB.planet}) create balanced Yin–Yang polarity, blending drive with emotional grounding.`
-      : `${aLabel} (${gA.planet}) and ${bLabel} (${gB.planet}) share parallel ${
-          gA.activePolarity ? 'active' : 'receptive'
-        } energy — taking turns leading keeps harmony high.`;
+    const aExpressesBold = gA.activePolarity;
+    const bExpressesBold = gB.activePolarity;
+    const polarityBalance = aExpressesBold !== bExpressesBold;
+
+    let genderDelta = 0;
+    let roleSummary = '';
+    let genderStrength = '';
+    let genderWatchOut = '';
+
+    if (genderA !== genderB && genderA !== 'nonbinary' && genderB !== 'nonbinary') {
+      const maleFirst = genderA === 'male';
+      const maleMulank = maleFirst ? mA : mB;
+      const femaleMulank = maleFirst ? mB : mA;
+      const malePlanet = maleFirst ? gA.planet : gB.planet;
+      const femalePlanet = maleFirst ? gB.planet : gA.planet;
+      const maleBold = maleFirst ? aExpressesBold : bExpressesBold;
+      const femaleBold = maleFirst ? bExpressesBold : aExpressesBold;
+
+      if (maleBold && !femaleBold) {
+        genderDelta = 3;
+        roleSummary =
+          system === 'western'
+            ? `Classic polarity: ${labelPrefix} ${maleMulank} (${stripSanskrit(malePlanet)}) brings steady outward drive while ${labelPrefix} ${femaleMulank} (${stripSanskrit(femalePlanet)}) anchors intuition and warmth.`
+            : `In traditional Vedic polarity, Mulank ${maleMulank} (${malePlanet}) brings steady outward drive while Mulank ${femaleMulank} (${femalePlanet}) anchors intuition and warmth.`;
+        genderStrength = `${strengths} ${maleFirst ? aLabel : bLabel} naturally initiates plans while ${maleFirst ? bLabel : aLabel} nurtures emotional depth.`;
+        genderWatchOut = `${watchOut} Make sure practical decisions include both voices rather than defaulting to habit.`;
+      } else if (!maleBold && femaleBold) {
+        genderDelta = 2;
+        roleSummary = `Dynamic role-reversal: Mulank ${femaleMulank} (${femalePlanet}) brings decisive leadership while Mulank ${maleMulank} (${malePlanet}) offers calm empathy and patience.`;
+        genderStrength = `${strengths} ${maleFirst ? bLabel : aLabel} sparks bold momentum while ${maleFirst ? aLabel : bLabel} keeps the bond grounded and thoughtful.`;
+        genderWatchOut = `${watchOut} Respect each other’s unconventional rhythm—avoid comparing your dynamic to traditional stereotypes.`;
+      } else if (maleBold && femaleBold) {
+        genderDelta = 1;
+        roleSummary = `Dual high-drive match: both Mulank ${maleMulank} (${malePlanet}) and Mulank ${femaleMulank} (${femalePlanet}) carry assertive, independent energy.`;
+        genderStrength = `${strengths} Neither partner holds back—ambition, honesty, and shared adventures stay strong.`;
+        genderWatchOut = `${watchOut} Two strong wills can clash over control; rotate who takes the lead on big choices.`;
+      } else {
+        genderDelta = 2;
+        roleSummary = `Dual receptive match: both Mulank ${maleMulank} (${malePlanet}) and Mulank ${femaleMulank} (${femalePlanet}) prioritize emotional safety and quiet loyalty.`;
+        genderStrength = `${strengths} Deep mutual sensitivity helps you sense each other’s mood without over-explaining.`;
+        genderWatchOut = `${watchOut} Speak desires aloud instead of waiting for the other person to make the first move.`;
+      }
+    } else if (genderA === 'female' && genderB === 'female') {
+      genderDelta = polarityBalance ? 3 : 2;
+      roleSummary = polarityBalance
+        ? `Sisterly-mirror polarity: ${aLabel} (${gA.planet}) and ${bLabel} (${gB.planet}) balance expressive drive with intuitive emotional care.`
+        : `Shared feminine-receptive resonance between ${aLabel} and ${bLabel} deepens empathy and unspoken understanding.`;
+      genderStrength = `${strengths} Both partners value emotional honesty, intuition, and mutual support.`;
+      genderWatchOut = `${watchOut} Guard against over-analyzing subtle tone shifts instead of addressing them directly.`;
+    } else if (genderA === 'male' && genderB === 'male') {
+      genderDelta = polarityBalance ? 3 : 1;
+      roleSummary = polarityBalance
+        ? `Complementary brotherhood polarity: ${aLabel} (${gA.planet}) and ${bLabel} (${gB.planet}) pair active momentum with reflective steadiness.`
+        : `Parallel masculine drive between ${aLabel} and ${bLabel} fuels shared goals, loyalty, and decisive action.`;
+      genderStrength = `${strengths} Respect for autonomy and clear action keeps trust solid.`;
+      genderWatchOut = `${watchOut} Make time for open emotional check-ins beyond problem-solving.`;
+    } else {
+      genderDelta = polarityBalance ? 2 : 1;
+      roleSummary = `${aLabel} (${gA.planet}) brings ${aRole} ${aExpressesBold ? 'active' : 'reflective'} energy alongside ${bLabel} (${gB.planet}) bringing ${bRole} ${bExpressesBold ? 'active' : 'reflective'} energy.`;
+      genderStrength = `${strengths} Flexible roles let both partners show up authentically.`;
+      genderWatchOut = watchOut;
+    }
+
+    const adjustedScore = Math.min(99, Math.max(50, score + genderDelta));
 
     return {
       score: adjustedScore,
       headline: `${aLabel} × ${bLabel}`,
-      strengths,
-      watchOut,
-      genderDynamic,
+      strengths: genderStrength,
+      watchOut: genderWatchOut,
+      genderDynamic: roleSummary,
     };
   }
 

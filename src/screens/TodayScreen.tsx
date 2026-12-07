@@ -37,10 +37,16 @@ import { UserProfile } from '../storage/profileStorage';
 import { COLORS } from '../theme/colors';
 import { FONTS } from '../theme/fonts';
 import { useCosmicTheme } from '../theme/ThemeContext';
-import { calculateMoonSign, calculateRisingSign, getMoonPhase } from '../utils/astronomy';
+import { useAstrologySystem } from '../context/AstrologyContext';
+import {
+  calculateMoonSign,
+  calculateRisingSign,
+  calculateSunSign,
+  getMoonPhase,
+} from '../utils/astronomy';
 import { formatDisplayDate, getTimeGreeting } from '../utils/date';
 import { getDestinyNumber, getLifePathNumber } from '../utils/numerology';
-import { getZodiacSignFromDob } from '../utils/zodiac';
+import { getZodiacSignById, getZodiacSignFromDob, ZodiacSignId } from '../utils/zodiac';
 
 interface TodayScreenProps {
   profile: UserProfile | null;
@@ -80,6 +86,7 @@ export function TodayScreen({
   onOpenExplore,
 }: TodayScreenProps) {
   const { theme } = useCosmicTheme();
+  const { system, toggleSystem } = useAstrologySystem();
   const [selectedKey, setSelectedKey] = useState<string>('today');
   const [reading, setReading] = useState<HoroscopeReading | null>(null);
   const [chartData, setChartData] = useState<PersonalizedChartData | null>(null);
@@ -99,18 +106,33 @@ export function TodayScreen({
   });
   const [vote, setVote] = useState<AccuracyVote | null>(null);
 
-  const sign = profile ? getZodiacSignFromDob(profile.dob) : null;
+  const westernSign = profile ? getZodiacSignFromDob(profile.dob) : null;
+  const fallbackSun = profile
+    ? calculateSunSign({
+      dobIso: profile.dob,
+      birthTime: profile.birthTime,
+      system,
+    })
+    : null;
+  const resolvedSunName =
+    system === 'vedic'
+      ? chartData?.natal.sun.sign ?? fallbackSun?.sign ?? westernSign?.name
+      : westernSign?.name;
+  const sign = resolvedSunName
+    ? getZodiacSignById(resolvedSunName.toLowerCase() as ZodiacSignId)
+    : westernSign;
   const rising = profile
     ? calculateRisingSign({
-        dobIso: profile.dob,
-        birthTime: profile.birthTime,
-        lat: profile.birthLat,
-        lng: profile.birthLng,
-      })
+      dobIso: profile.dob,
+      birthTime: profile.birthTime,
+      lat: profile.birthLat,
+      lng: profile.birthLng,
+      system,
+    })
     : null;
   const moonPhase = getMoonPhase();
   const fallbackMoon = profile
-    ? calculateMoonSign({ dobIso: profile.dob, birthTime: profile.birthTime })
+    ? calculateMoonSign({ dobIso: profile.dob, birthTime: profile.birthTime, system })
     : null;
   const natalMoonSign = chartData?.natal.moon.sign ?? fallbackMoon?.sign ?? null;
   const activeTimeframe = TIMEFRAMES.find((t) => t.key === selectedKey) ?? TIMEFRAMES[0];
@@ -131,26 +153,32 @@ export function TodayScreen({
       setAiInsight(null);
 
       try {
-        const [result, chart] = await Promise.all([
-          getHoroscopeReading(
-            {
-              sign: sign.id,
-              period: activeTimeframe.period,
-              day: activeTimeframe.period === 'daily' ? 'today' : undefined,
-            },
-            { forceRefresh }
-          ),
-          isPremium
-            ? getPersonalizedChartData(profile.dob, profile.birthTime).catch(() => null)
-            : Promise.resolve(null),
-        ]);
+        const chartPromise = getPersonalizedChartData(
+          profile.dob,
+          profile.birthTime,
+          system
+        ).catch(() => null);
+
+        const result = await getHoroscopeReading(
+          {
+            sign: sign.id,
+            period: activeTimeframe.period,
+            day: activeTimeframe.period === 'daily' ? 'today' : undefined,
+          },
+          { forceRefresh }
+        );
         setReading(result);
-        setChartData(chart);
+        setLoading(false);
+        setRefreshing(false);
         trackEvent('reading_viewed', { period: activeTimeframe.period, sign: sign.id });
 
         const checkIn = await recordDailyReadingCheckIn(userId);
         setStats(checkIn.stats);
-        updateWidgetTeaser({ signName: sign.name, streak: checkIn.stats.currentStreak }).catch(() => {});
+        updateWidgetTeaser({
+          signName: sign.name,
+          streak: checkIn.stats.currentStreak,
+          readingText: result.text,
+        }).catch(() => { });
         if (checkIn.tokensEarned > 0) {
           onTokensChanged();
           setRewardBanner(
@@ -163,15 +191,17 @@ export function TodayScreen({
         const existingVote = await loadTodayFeedback(sign.id, activeTimeframe.period);
         setVote(existingVote);
 
+        const chart = await chartPromise;
+        setChartData(chart);
+
         if (isPremium) {
           setAiLoading(true);
           try {
             const lifePath = getLifePathNumber(profile.dob);
             const destiny = getDestinyNumber(profile.name);
             const natalSummary = chart
-              ? `Sun ${chart.natal.sun.sign}, Moon ${chart.natal.moon.sign}, Mercury ${chart.natal.mercury.sign}, Venus ${chart.natal.venus.sign}, Mars ${chart.natal.mars.sign}${
-                  rising ? `, Rising ${rising.sign}` : ''
-                }`
+              ? `Sun ${chart.natal.sun.sign}, Moon ${chart.natal.moon.sign}, Mercury ${chart.natal.mercury.sign}, Venus ${chart.natal.venus.sign}, Mars ${chart.natal.mars.sign}${rising ? `, Rising ${rising.sign}` : ''
+              }`
               : undefined;
             const activeTransits = chart
               ? chart.activeTransits.map((t) => t.summary)
@@ -202,7 +232,18 @@ export function TodayScreen({
         }
       } catch (err) {
         setReading(null);
-        setError(err instanceof Error ? err.message : 'Unable to load horoscope.');
+        const msg = err instanceof Error ? err.message : '';
+        const isOffline =
+          /network|timed out|failed to fetch|enotfound|offline/i.test(msg);
+        setError(
+          isOffline
+            ? 'You appear to be offline. Your Sun, Moon, Rising, and Numerology still work offline—connect to the internet to fetch today’s reading.'
+            : msg || 'Unable to load horoscope.'
+        );
+        // Still populate chartData from local cache if available offline
+        getPersonalizedChartData(profile.dob, profile.birthTime, system)
+          .then(setChartData)
+          .catch(() => {});
       } finally {
         setLoading(false);
         setRefreshing(false);
@@ -219,6 +260,7 @@ export function TodayScreen({
       rising?.sign,
       userId,
       isPremium,
+      system,
     ]
   );
 
@@ -273,7 +315,7 @@ export function TodayScreen({
       }
     }
 
-    await Share.share({ message: shareMessage }).catch(() => {});
+    await Share.share({ message: shareMessage }).catch(() => { });
   };
 
   if (!profile || !sign) {
@@ -384,7 +426,37 @@ export function TodayScreen({
               {moonPhase.emoji} {moonPhase.name} ({moonPhase.illuminationPct}%)
             </Text>
           </View>
+          <Pressable
+            accessibilityRole="button"
+            accessibilityLabel={`Zodiac system: ${system === 'vedic' ? 'Vedic' : 'Western'}. Tap to switch`}
+            style={[
+              styles.triadChip,
+              {
+                borderColor: theme.accentBorder,
+                backgroundColor: theme.accentSoft,
+              },
+            ]}
+            onPress={toggleSystem}
+          >
+            <Ionicons name="swap-horizontal" size={12} color={theme.accent} />
+            <Text style={[styles.triadText, { color: theme.accent, fontWeight: '700' }]}>
+              {system === 'vedic' ? 'Vedic' : 'Western'}
+            </Text>
+          </Pressable>
         </View>
+
+        <Pressable
+          accessibilityRole="button"
+          accessibilityLabel={`Not matching? Try changing to ${system === 'vedic' ? 'Western' : 'Vedic'}`}
+          onPress={toggleSystem}
+        >
+          <Text style={styles.systemHintText}>
+            Not matching?{' '}
+            <Text style={{ color: theme.accent, fontWeight: '600' }}>
+              Try changing to {system === 'vedic' ? 'Western' : 'Vedic'}
+            </Text>
+          </Text>
+        </Pressable>
 
         {!profile.birthTime || typeof profile.birthLat !== 'number' ? (
           <Pressable
@@ -398,8 +470,8 @@ export function TodayScreen({
               {!profile.birthTime && typeof profile.birthLat !== 'number'
                 ? 'Add birth time & city for your exact Rising sign & houses.'
                 : !profile.birthTime
-                ? 'Add birth time for exact Rising sign & Moon degree.'
-                : 'Add birth city for exact Rising sign coordinates.'}
+                  ? 'Add birth time for exact Rising sign & Moon degree.'
+                  : 'Add birth city for exact Rising sign coordinates.'}
             </Text>
           </Pressable>
         ) : null}
@@ -592,6 +664,11 @@ const styles = StyleSheet.create({
     fontFamily: FONTS.bodyMedium,
     fontSize: 12,
     lineHeight: 16,
+  },
+  systemHintText: {
+    fontSize: 12,
+    color: COLORS.textMuted,
+    marginTop: 2,
   },
   timeframeRow: {
     flexDirection: 'row',

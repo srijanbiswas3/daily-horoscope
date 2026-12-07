@@ -5,6 +5,7 @@ import {
   containerBackground,
   font,
   foregroundStyle,
+  lineLimit,
   padding,
   widgetURL,
 } from '@expo/ui/swift-ui/modifiers';
@@ -16,9 +17,8 @@ const DailyHoroscopeWidget = createWidget<DailyHoroscopeWidgetProps>(
   (props, environment: WidgetEnvironment) => {
     const signName = props?.signName || 'Daily Horoscope';
     const streak = props?.streak ?? 0;
-    const moonSummary = props?.moonSummary || '🌙 Cosmic Reading';
     const teaserLine =
-      props?.teaserLine || 'Tap to reveal today’s reading & claim +1 Cosmic Token';
+      props?.teaserLine || 'Tap to view today’s horoscope...';
     const deepLinkUrl = props?.deepLinkUrl || 'dailyhoroscope://today?from=widget';
     const isSmall = environment.widgetFamily === 'systemSmall';
 
@@ -37,9 +37,10 @@ const DailyHoroscopeWidget = createWidget<DailyHoroscopeWidgetProps>(
             modifiers={[
               font({ size: 12, weight: 'bold' }),
               foregroundStyle('#E8C97A'),
+              lineLimit(1),
             ]}
           >
-            {signName.toUpperCase()}
+            {`${signName.toUpperCase()} · TODAY`}
           </Text>
           <Spacer />
           <Text
@@ -56,17 +57,9 @@ const DailyHoroscopeWidget = createWidget<DailyHoroscopeWidgetProps>(
 
         <Text
           modifiers={[
-            font({ size: isSmall ? 11 : 12, weight: 'medium' }),
-            foregroundStyle('#D9D0EC'),
-          ]}
-        >
-          {moonSummary}
-        </Text>
-
-        <Text
-          modifiers={[
             font({ size: isSmall ? 12 : 13, weight: 'medium' }),
             foregroundStyle('#F5EFE6'),
+            lineLimit(1),
           ]}
         >
           {teaserLine}
@@ -77,8 +70,8 @@ const DailyHoroscopeWidget = createWidget<DailyHoroscopeWidgetProps>(
   {
     signName: 'Daily Horoscope',
     streak: 0,
-    moonSummary: '🌙 Cosmic Reading',
-    teaserLine: 'Tap to reveal today’s reading & claim +1 Cosmic Token',
+    moonSummary: '🌙 Today',
+    teaserLine: 'Tap to view today’s horoscope...',
     deepLinkUrl: 'dailyhoroscope://today?from=widget',
   }
 );

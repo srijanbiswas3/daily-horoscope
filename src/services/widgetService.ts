@@ -1,4 +1,5 @@
 import AsyncStorage from '@react-native-async-storage/async-storage';
+import { Platform } from 'react-native';
 import { getMoonPhase } from '../utils/astronomy';
 import DailyHoroscopeWidget from '../widgets/DailyHoroscopeWidget';
 
@@ -13,35 +14,78 @@ export interface WidgetTeaserData {
   updatedAt: string;
 }
 
+function formatOneLineSnippet(readingText?: string): string {
+  const cleaned = (readingText ?? '').replace(/\s+/g, ' ').trim();
+  if (!cleaned) {
+    return 'Tap to view today’s horoscope...';
+  }
+  if (cleaned.length <= 72) {
+    return cleaned.endsWith('...') ? cleaned : `${cleaned}...`;
+  }
+  const sliced = cleaned.slice(0, 69).replace(/\s+\S*$/, '');
+  return `${sliced || cleaned.slice(0, 69)}...`;
+}
+
+function pushToNativeWidget(payload: WidgetTeaserData): void {
+  try {
+    const props = {
+      signName: payload.signName,
+      streak: payload.streak,
+      moonSummary: payload.moonSummary,
+      teaserLine: payload.teaserLine,
+      deepLinkUrl: payload.deepLinkUrl,
+    };
+
+    if (
+      Platform.OS === 'ios' &&
+      'updateTimeline' in DailyHoroscopeWidget &&
+      typeof (DailyHoroscopeWidget as { updateTimeline?: unknown }).updateTimeline === 'function'
+    ) {
+      const midnight = new Date();
+      midnight.setHours(24, 0, 5, 0);
+      (
+        DailyHoroscopeWidget as {
+          updateTimeline: (entries: { date: Date; props: typeof props }[]) => void;
+        }
+      ).updateTimeline([
+        { date: new Date(), props },
+        {
+          date: midnight,
+          props: {
+            ...props,
+            teaserLine: `New ${payload.signName} reading ready — tap to reveal...`,
+          },
+        },
+      ]);
+      return;
+    }
+
+    DailyHoroscopeWidget.updateSnapshot(props);
+  } catch {
+    // Ignore when native widget module isn't available (e.g., Expo Go or Web).
+  }
+}
+
 /**
- * Stores a deliberately truncated teaser for the Android/iOS home-screen widget.
- * Never reveals the full reading so tapping the widget opens the app and keeps the streak alive.
+ * Stores a 1-line truncated teaser for the Android/iOS home-screen widget.
+ * Never reveals the full reading so tapping the widget opens the app to view today's horoscope.
  */
 export async function updateWidgetTeaser(params: {
   signName: string;
   streak: number;
+  readingText?: string;
 }): Promise<WidgetTeaserData> {
   const moon = getMoonPhase();
   const payload: WidgetTeaserData = {
     signName: params.signName,
     streak: params.streak,
     moonSummary: `${moon.emoji} ${moon.name}`,
-    teaserLine: `🔥 ${params.streak}d Streak · ${params.signName}: Your daily shift is ready — tap to reveal & claim +1 token`,
+    teaserLine: formatOneLineSnippet(params.readingText),
     deepLinkUrl: 'dailyhoroscope://today?from=widget',
     updatedAt: new Date().toISOString(),
   };
   await AsyncStorage.setItem(WIDGET_PAYLOAD_KEY, JSON.stringify(payload));
-  try {
-    DailyHoroscopeWidget.updateSnapshot({
-      signName: payload.signName,
-      streak: payload.streak,
-      moonSummary: payload.moonSummary,
-      teaserLine: payload.teaserLine,
-      deepLinkUrl: payload.deepLinkUrl,
-    });
-  } catch {
-    // Ignore when native widget module isn't available (e.g., Expo Go or Web).
-  }
+  pushToNativeWidget(payload);
   return payload;
 }
 
@@ -51,5 +95,12 @@ export async function loadWidgetTeaser(): Promise<WidgetTeaserData | null> {
     return raw ? (JSON.parse(raw) as WidgetTeaserData) : null;
   } catch {
     return null;
+  }
+}
+
+export async function syncNativeWidgetFromStorage(): Promise<void> {
+  const cached = await loadWidgetTeaser();
+  if (cached) {
+    pushToNativeWidget(cached);
   }
 }

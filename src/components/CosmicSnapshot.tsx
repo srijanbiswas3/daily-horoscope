@@ -1,6 +1,7 @@
 import React from 'react';
 import { StyleSheet, Text, View } from 'react-native';
 import { PersonalizedChartData } from '../api/natalChartService';
+import { useAstrologySystem } from '../context/AstrologyContext';
 import { COLORS } from '../theme/colors';
 import { getBirthdayStats } from '../utils/date';
 import { getDestinyNumber, getLifePathNumber, getMulankNumber } from '../utils/numerology';
@@ -25,6 +26,7 @@ export function CosmicSnapshot({
   isPremium = false,
   onUnlockPress,
 }: CosmicSnapshotProps) {
+  const { system } = useAstrologySystem();
   const mulank = getMulankNumber(dob);
   const lifePath = getLifePathNumber(dob);
   const destiny = getDestinyNumber(name);
@@ -108,7 +110,9 @@ export function CosmicSnapshot({
           </View>
           <View style={styles.numContent}>
             <Text style={styles.numTitle}>
-              Mulank · {mulank.planet}
+              {system === 'western'
+                ? `Birth Number · ${mulank.title}`
+                : `Mulank · ${mulank.planet}`}
             </Text>
             <Text style={styles.numDesc}>
               {mulank.title}: {mulank.summary}

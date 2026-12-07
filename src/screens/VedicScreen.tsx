@@ -16,6 +16,7 @@ import {
   TokenUnlockFeature,
 } from '../services/subscriptionService';
 import { UserProfile } from '../storage/profileStorage';
+import { useAstrologySystem } from '../context/AstrologyContext';
 import { COLORS } from '../theme/colors';
 import { FONTS } from '../theme/fonts';
 import { useCosmicTheme } from '../theme/ThemeContext';
@@ -46,6 +47,7 @@ export function VedicScreen({
   onRequestPersonalize,
 }: VedicScreenProps) {
   const { theme } = useCosmicTheme();
+  const { system } = useAstrologySystem();
   const [insights, setInsights] = useState<VedicInsights | null>(null);
   const [doshaPeekUnlocked, setDoshaPeekUnlocked] = useState(false);
   const todayIso = toLocalIsoDate(new Date());
@@ -81,7 +83,7 @@ export function VedicScreen({
         });
         setInsights(data);
       } catch {
-        setError('Couldn’t load your Vedic chart right now. Check your connection and try again.');
+        setError('Couldn’t load your chart right now. Check your connection and try again.');
       } finally {
         setLoading(false);
         setRefreshing(false);
@@ -151,9 +153,13 @@ export function VedicScreen({
       }
     >
       <View style={styles.header}>
-        <Text style={styles.title}>Vedic & Western Charts</Text>
+        <Text style={styles.title}>
+          {system === 'western' ? 'Western Natal Chart' : 'Vedic Chandra Kundli'}
+        </Text>
         <Text style={styles.subtitle}>
-          Sidereal Kundli & Western Natal Wheel, dosha checks, and life-area guidance for {profile.name.split(' ')[0]}.
+          {system === 'western'
+            ? `Tropical Natal Wheel, placements, and life-area guidance for ${profile.name.split(' ')[0]}.`
+            : `Sidereal (Lahiri) Kundli, dosha checks, and life-area guidance for ${profile.name.split(' ')[0]}.`}
         </Text>
       </View>
 

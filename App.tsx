@@ -27,6 +27,8 @@ import {
 import { SafeAreaProvider, SafeAreaView } from 'react-native-safe-area-context';
 import { CosmicBackdrop } from './src/components/CosmicBackdrop';
 import { PaywallModal } from './src/components/PaywallModal';
+import { syncNativeWidgetFromStorage } from './src/services/widgetService';
+import { AstrologyProvider } from './src/context/AstrologyContext';
 import { getSupabaseClient, isSupabaseConfigured } from './src/lib/supabase';
 import { AuthScreen } from './src/screens/AuthScreen';
 import { ExploreScreen } from './src/screens/ExploreScreen';
@@ -73,6 +75,21 @@ export default function App() {
   const [showWelcome, setShowWelcome] = useState(false);
   const [initializing, setInitializing] = useState(true);
   const [activeTab, setActiveTab] = useState<TabKey>('today');
+  const [visitedTabs, setVisitedTabs] = useState<Record<TabKey, boolean>>({
+    today: true,
+    vedic: false,
+    explore: false,
+    profile: false,
+  });
+
+  useEffect(() => {
+    syncNativeWidgetFromStorage().catch(() => {});
+  }, []);
+
+  const handleSelectTab = useCallback((tab: TabKey) => {
+    setActiveTab(tab);
+    setVisitedTabs((prev) => (prev[tab] ? prev : { ...prev, [tab]: true }));
+  }, []);
 
   const [fontsLoaded] = useFonts({
     Cinzel_600SemiBold,
@@ -220,6 +237,7 @@ export default function App() {
   const isPremium = planTier === 'premium';
 
   return (
+    <AstrologyProvider>
     <ThemeProvider>
       <SafeAreaProvider>
       <StatusBar style="light" />
@@ -247,56 +265,64 @@ export default function App() {
             ) : (
               <View style={styles.appShell}>
                 <View style={styles.screenArea}>
-                  {activeTab === 'today' && (
-                    <TodayScreen
-                      profile={profile}
-                      userId={userId}
-                      isPremium={isPremium}
-                      tokensBalance={tokensBalance}
-                      onTokensChanged={() => loadTokenBalance(userId).then(setTokensBalance)}
-                      onSpendToken={handleSpendToken}
-                      onOpenUpgrade={() => setShowPaywallModal(true)}
-                      onRequestPersonalize={() => setShowOnboardingModal(true)}
-                      onRequestAuth={supabaseEnabled ? () => setShowAuthModal(true) : undefined}
-                      onOpenExplore={() => setActiveTab('explore')}
-                    />
+                  {visitedTabs.today && (
+                    <View style={[styles.tabPane, activeTab !== 'today' && styles.tabPaneHidden]}>
+                      <TodayScreen
+                        profile={profile}
+                        userId={userId}
+                        isPremium={isPremium}
+                        tokensBalance={tokensBalance}
+                        onTokensChanged={() => loadTokenBalance(userId).then(setTokensBalance)}
+                        onSpendToken={handleSpendToken}
+                        onOpenUpgrade={() => setShowPaywallModal(true)}
+                        onRequestPersonalize={() => setShowOnboardingModal(true)}
+                        onRequestAuth={supabaseEnabled ? () => setShowAuthModal(true) : undefined}
+                        onOpenExplore={() => handleSelectTab('explore')}
+                      />
+                    </View>
                   )}
-                  {activeTab === 'vedic' && (
-                    <VedicScreen
-                      profile={profile}
-                      userId={userId}
-                      isPremium={isPremium}
-                      tokensBalance={tokensBalance}
-                      onSpendToken={handleSpendToken}
-                      onOpenUpgrade={() => setShowPaywallModal(true)}
-                      onRequestPersonalize={() => setShowOnboardingModal(true)}
-                    />
+                  {visitedTabs.vedic && (
+                    <View style={[styles.tabPane, activeTab !== 'vedic' && styles.tabPaneHidden]}>
+                      <VedicScreen
+                        profile={profile}
+                        userId={userId}
+                        isPremium={isPremium}
+                        tokensBalance={tokensBalance}
+                        onSpendToken={handleSpendToken}
+                        onOpenUpgrade={() => setShowPaywallModal(true)}
+                        onRequestPersonalize={() => setShowOnboardingModal(true)}
+                      />
+                    </View>
                   )}
-                  {activeTab === 'explore' && (
-                    <ExploreScreen
-                      userId={userId}
-                      userDob={profile?.dob}
-                      isPremium={isPremium}
-                      tokensBalance={tokensBalance}
-                      onSpendToken={handleSpendToken}
-                      onOpenUpgrade={() => setShowPaywallModal(true)}
-                    />
+                  {visitedTabs.explore && (
+                    <View style={[styles.tabPane, activeTab !== 'explore' && styles.tabPaneHidden]}>
+                      <ExploreScreen
+                        userId={userId}
+                        userDob={profile?.dob}
+                        isPremium={isPremium}
+                        tokensBalance={tokensBalance}
+                        onSpendToken={handleSpendToken}
+                        onOpenUpgrade={() => setShowPaywallModal(true)}
+                      />
+                    </View>
                   )}
-                  {activeTab === 'profile' && (
-                    <ProfileScreen
-                      profile={profile}
-                      userId={userId}
-                      userEmail={userEmail}
-                      planTier={planTier}
-                      tokensBalance={tokensBalance}
-                      onSpendToken={handleSpendToken}
-                      onTokensUpdated={() => loadTokenBalance(userId).then(setTokensBalance)}
-                      onOpenStore={() => setShowPaywallModal(true)}
-                      onJumpToToday={() => setActiveTab('today')}
-                      onSaveProfile={handleSaveProfile}
-                      onAuthChanged={syncSessionAndProfile}
-                      onOpenAuthModal={supabaseEnabled ? () => setShowAuthModal(true) : undefined}
-                    />
+                  {visitedTabs.profile && (
+                    <View style={[styles.tabPane, activeTab !== 'profile' && styles.tabPaneHidden]}>
+                      <ProfileScreen
+                        profile={profile}
+                        userId={userId}
+                        userEmail={userEmail}
+                        planTier={planTier}
+                        tokensBalance={tokensBalance}
+                        onSpendToken={handleSpendToken}
+                        onTokensUpdated={() => loadTokenBalance(userId).then(setTokensBalance)}
+                        onOpenStore={() => setShowPaywallModal(true)}
+                        onJumpToToday={() => handleSelectTab('today')}
+                        onSaveProfile={handleSaveProfile}
+                        onAuthChanged={syncSessionAndProfile}
+                        onOpenAuthModal={supabaseEnabled ? () => setShowAuthModal(true) : undefined}
+                      />
+                    </View>
                   )}
                 </View>
 
@@ -306,28 +332,28 @@ export default function App() {
                     icon="sparkles-outline"
                     activeIcon="sparkles"
                     active={activeTab === 'today'}
-                    onPress={() => setActiveTab('today')}
+                    onPress={() => handleSelectTab('today')}
                   />
                   <TabButton
-                    label="Vedic"
+                    label="Chart"
                     icon="sunny-outline"
                     activeIcon="sunny"
                     active={activeTab === 'vedic'}
-                    onPress={() => setActiveTab('vedic')}
+                    onPress={() => handleSelectTab('vedic')}
                   />
                   <TabButton
                     label="Explore"
                     icon="planet-outline"
                     activeIcon="planet"
                     active={activeTab === 'explore'}
-                    onPress={() => setActiveTab('explore')}
+                    onPress={() => handleSelectTab('explore')}
                   />
                   <TabButton
                     label="You"
                     icon="person-outline"
                     activeIcon="person"
                     active={activeTab === 'profile'}
-                    onPress={() => setActiveTab('profile')}
+                    onPress={() => handleSelectTab('profile')}
                   />
                 </View>
               </View>
@@ -419,6 +445,7 @@ export default function App() {
       </CosmicBackdrop>
     </SafeAreaProvider>
     </ThemeProvider>
+    </AstrologyProvider>
   );
 }
 
@@ -478,6 +505,12 @@ const styles = StyleSheet.create({
   },
   screenArea: {
     flex: 1,
+  },
+  tabPane: {
+    flex: 1,
+  },
+  tabPaneHidden: {
+    display: 'none',
   },
   tabBar: {
     flexDirection: 'row',

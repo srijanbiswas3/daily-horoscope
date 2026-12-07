@@ -11,6 +11,7 @@ import Svg, {
   Text as SvgText,
 } from 'react-native-svg';
 import { VedicHouse, VedicInsights } from '../api/vedicChartService';
+import { useAstrologySystem } from '../context/AstrologyContext';
 import { COLORS } from '../theme/colors';
 import { useCosmicTheme } from '../theme/ThemeContext';
 import { EnragingSunFlare, PlanetIcon, PlanetIconId } from './CosmicIcons';
@@ -408,8 +409,8 @@ export function VedicKundliCard({
   onUnlockPress,
 }: VedicKundliCardProps) {
   const { theme } = useCosmicTheme();
+  const { system, setSystem } = useAstrologySystem();
   const [showSymbols, setShowSymbols] = useState(true);
-  const [chartStyle, setChartStyle] = useState<'vedic' | 'english'>('vedic');
 
   return (
     <View style={styles.container}>
@@ -417,12 +418,12 @@ export function VedicKundliCard({
         <View style={styles.headerRow}>
           <View style={styles.headerTextWrap}>
             <Text style={styles.title}>
-              {chartStyle === 'vedic'
+              {system === 'vedic'
                 ? 'Chandra Kundli (Sidereal / Lahiri)'
                 : 'Western Natal Wheel (Tropical)'}
             </Text>
             <Text style={styles.subtitle}>
-              {chartStyle === 'vedic'
+              {system === 'vedic'
                 ? `Rashi: ${insights.rashi} · ${insights.nakshatra} (Pada ${insights.pada})`
                 : `Sun: ${insights.westernSunSign} · Moon: ${insights.westernMoonSign}`}
             </Text>
@@ -450,21 +451,21 @@ export function VedicKundliCard({
         ) : null}
 
         <View style={styles.modeSwitchRow}>
-          <Text style={styles.modeSwitchLabel}>Chart</Text>
+          <Text style={styles.modeSwitchLabel}>System</Text>
           <View style={styles.modePillGroup}>
             <Pressable
               accessibilityRole="button"
-              accessibilityLabel="Show Vedic Kundli chart"
+              accessibilityLabel="Use Vedic Sidereal astrology"
               style={[
                 styles.modePill,
-                chartStyle === 'vedic' && { backgroundColor: theme.accent },
+                system === 'vedic' && { backgroundColor: theme.accent },
               ]}
-              onPress={() => setChartStyle('vedic')}
+              onPress={() => setSystem('vedic')}
             >
               <Text
                 style={[
                   styles.modePillText,
-                  chartStyle === 'vedic' && { color: theme.bg, fontWeight: '800' },
+                  system === 'vedic' && { color: theme.bg, fontWeight: '800' },
                 ]}
               >
                 Vedic
@@ -472,17 +473,17 @@ export function VedicKundliCard({
             </Pressable>
             <Pressable
               accessibilityRole="button"
-              accessibilityLabel="Show Western natal wheel chart"
+              accessibilityLabel="Use Western Tropical astrology"
               style={[
                 styles.modePill,
-                chartStyle === 'english' && { backgroundColor: theme.accent },
+                system === 'western' && { backgroundColor: theme.accent },
               ]}
-              onPress={() => setChartStyle('english')}
+              onPress={() => setSystem('western')}
             >
               <Text
                 style={[
                   styles.modePillText,
-                  chartStyle === 'english' && { color: theme.bg, fontWeight: '800' },
+                  system === 'western' && { color: theme.bg, fontWeight: '800' },
                 ]}
               >
                 Western
@@ -533,7 +534,7 @@ export function VedicKundliCard({
           </View>
         </View>
 
-        {chartStyle === 'vedic' ? (
+        {system === 'vedic' ? (
           <NorthIndianKundliSvg
             houses={insights.houses}
             showSymbols={showSymbols}

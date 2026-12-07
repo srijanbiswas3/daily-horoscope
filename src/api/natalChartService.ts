@@ -3,9 +3,13 @@ import { toBirthUtcIso } from '../utils/birthTime';
 import { toLocalIsoDate } from '../utils/date';
 import { fetchWithTimeout } from '../utils/fetchWithTimeout';
 
+import type { AstrologySystem } from '../context/AstrologyContext';
+
 const PLANETARY_URL = 'https://freehoroscopeapi.com/api/v1/planetary-positions';
 const NATAL_CACHE_PREFIX = 'natal_positions_v1:';
 const SKY_CACHE_PREFIX = 'sky_positions_v1:';
+const VEDIC_NATAL_CACHE_PREFIX = 'natal_positions_sidereal_v1:';
+const VEDIC_SKY_CACHE_PREFIX = 'sky_positions_sidereal_v1:';
 const TIMEOUT_MS = 8000;
 
 export interface PlanetBody {
@@ -99,8 +103,15 @@ export function computeTransitAspects(
   return found.sort((a, b) => a.orb - b.orb).slice(0, 4);
 }
 
-async function fetchPositions(datetimeIso?: string): Promise<PlanetaryPositionsResponse> {
-  const params = new URLSearchParams({ zodiac: 'tropical' });
+async function fetchPositions(
+  datetimeIso?: string,
+  system: AstrologySystem = 'western'
+): Promise<PlanetaryPositionsResponse> {
+  const params = new URLSearchParams(
+    system === 'vedic'
+      ? { zodiac: 'sidereal', ayanamsa: 'lahiri' }
+      : { zodiac: 'tropical' }
+  );
   if (datetimeIso) {
     params.set('datetime', datetimeIso);
   }
@@ -117,8 +128,12 @@ async function fetchPositions(datetimeIso?: string): Promise<PlanetaryPositionsR
   return (await res.json()) as PlanetaryPositionsResponse;
 }
 
-export async function getCachedOrFetchNatal(birthIsoUtc: string): Promise<PlanetaryPositionsResponse> {
-  const key = `${NATAL_CACHE_PREFIX}${birthIsoUtc}`;
+export async function getCachedOrFetchNatal(
+  birthIsoUtc: string,
+  system: AstrologySystem = 'western'
+): Promise<PlanetaryPositionsResponse> {
+  const prefix = system === 'vedic' ? VEDIC_NATAL_CACHE_PREFIX : NATAL_CACHE_PREFIX;
+  const key = `${prefix}${birthIsoUtc}`;
   try {
     const cached = await AsyncStorage.getItem(key);
     if (cached) {
@@ -127,7 +142,7 @@ export async function getCachedOrFetchNatal(birthIsoUtc: string): Promise<Planet
   } catch {
     // Ignore corrupt cache
   }
-  const fresh = await fetchPositions(birthIsoUtc);
+  const fresh = await fetchPositions(birthIsoUtc, system);
   try {
     await AsyncStorage.setItem(key, JSON.stringify(fresh));
   } catch {
@@ -136,8 +151,11 @@ export async function getCachedOrFetchNatal(birthIsoUtc: string): Promise<Planet
   return fresh;
 }
 
-async function getCachedOrFetchTodaySky(): Promise<PlanetaryPositionsResponse> {
-  const todayKey = `${SKY_CACHE_PREFIX}${toLocalIsoDate(new Date())}`;
+async function getCachedOrFetchTodaySky(
+  system: AstrologySystem = 'western'
+): Promise<PlanetaryPositionsResponse> {
+  const prefix = system === 'vedic' ? VEDIC_SKY_CACHE_PREFIX : SKY_CACHE_PREFIX;
+  const todayKey = `${prefix}${toLocalIsoDate(new Date())}`;
   try {
     const cached = await AsyncStorage.getItem(todayKey);
     if (cached) {
@@ -146,7 +164,7 @@ async function getCachedOrFetchTodaySky(): Promise<PlanetaryPositionsResponse> {
   } catch {
     // Ignore corrupt cache
   }
-  const fresh = await fetchPositions();
+  const fresh = await fetchPositions(undefined, system);
   try {
     await AsyncStorage.setItem(todayKey, JSON.stringify(fresh));
   } catch {
@@ -157,16 +175,18 @@ async function getCachedOrFetchTodaySky(): Promise<PlanetaryPositionsResponse> {
 
 /**
  * Fetches real JPL DE421 natal planetary placements for (dob, birthTime)
- * and today's sky transits from FreeHoroscopeAPI.
+ * and today's sky transits from FreeHoroscopeAPI in either Tropical (Western)
+ * or Sidereal Lahiri (Vedic) zodiac.
  */
 export async function getPersonalizedChartData(
   dobIso: string,
-  rawBirthTime?: string
+  rawBirthTime?: string,
+  system: AstrologySystem = 'western'
 ): Promise<PersonalizedChartData> {
   const { isoUtc, timeKnown, displayTime } = toBirthUtcIso(dobIso, rawBirthTime);
   const [natalRes, skyRes] = await Promise.all([
-    getCachedOrFetchNatal(isoUtc),
-    getCachedOrFetchTodaySky(),
+    getCachedOrFetchNatal(isoUtc, system),
+    getCachedOrFetchTodaySky(system),
   ]);
 
   const retrogrades = Object.entries(skyRes.bodies)

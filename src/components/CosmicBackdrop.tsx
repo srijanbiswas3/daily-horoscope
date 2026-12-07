@@ -51,16 +51,12 @@ const FLOATING_CONSTELLATIONS: readonly {
   width: number;
 }[] = [
   { signId: 'aries', top: '12%', left: '4%', delay: 0, width: 88 },
-  { signId: 'gemini', top: '23%', left: '74%', delay: 900, width: 92 },
-  { signId: 'leo', top: '40%', left: '78%', delay: 1600, width: 96 },
-  { signId: 'scorpio', top: '55%', left: '3%', delay: 600, width: 96 },
-  { signId: 'sagittarius', top: '71%', left: '74%', delay: 1200, width: 90 },
-  { signId: 'pisces', top: '85%', left: '6%', delay: 300, width: 92 },
+  { signId: 'leo', top: '42%', left: '76%', delay: 1200, width: 92 },
+  { signId: 'pisces', top: '82%', left: '6%', delay: 600, width: 90 },
 ];
 
 const SHOOTING_STARS = [
-  { top: '12%', left: '15%', delay: 800, repeatDelay: 5200 },
-  { top: '34%', left: '45%', delay: 3400, repeatDelay: 6400 },
+  { top: '14%', left: '15%', delay: 1200, repeatDelay: 7000 },
 ] as const;
 
 function GlitterStar({ spec, colorOverride }: { spec: StarSpec; colorOverride?: string }) {
@@ -68,6 +64,7 @@ function GlitterStar({ spec, colorOverride }: { spec: StarSpec; colorOverride?: 
   const anim = useRef(new Animated.Value(0.2)).current;
 
   useEffect(() => {
+    if (!spec.sparkle) return;
     const loop = Animated.loop(
       Animated.sequence([
         Animated.delay(spec.delay),
@@ -85,49 +82,48 @@ function GlitterStar({ spec, colorOverride }: { spec: StarSpec; colorOverride?: 
     );
     loop.start();
     return () => loop.stop();
-  }, [anim, spec.delay, spec.duration]);
+  }, [anim, spec.delay, spec.duration, spec.sparkle]);
+
+  if (!spec.sparkle) {
+    return (
+      <View
+        pointerEvents="none"
+        style={[
+          styles.starPos,
+          {
+            top: spec.top,
+            left: spec.left,
+            width: spec.size,
+            height: spec.size,
+            borderRadius: spec.size / 2,
+            backgroundColor: starColor,
+            opacity: 0.55,
+          },
+        ]}
+      />
+    );
+  }
 
   const scale = anim.interpolate({
     inputRange: [0.15, 1],
     outputRange: [0.75, 1.25],
   });
 
-  if (spec.sparkle) {
-    return (
-      <Animated.View
-        pointerEvents="none"
-        style={[
-          styles.starPos,
-          { top: spec.top, left: spec.left, opacity: anim, transform: [{ scale }] },
-        ]}
-      >
-        <Svg width={spec.size} height={spec.size} viewBox="0 0 24 24">
-          <Path
-            d="M12 0 L14.5 9.5 L24 12 L14.5 14.5 L12 24 L9.5 14.5 L0 12 L9.5 9.5 Z"
-            fill={starColor}
-          />
-        </Svg>
-      </Animated.View>
-    );
-  }
-
   return (
     <Animated.View
       pointerEvents="none"
       style={[
         styles.starPos,
-        {
-          top: spec.top,
-          left: spec.left,
-          width: spec.size,
-          height: spec.size,
-          borderRadius: spec.size / 2,
-          backgroundColor: starColor,
-          opacity: anim,
-          transform: [{ scale }],
-        },
+        { top: spec.top, left: spec.left, opacity: anim, transform: [{ scale }] },
       ]}
-    />
+    >
+      <Svg width={spec.size} height={spec.size} viewBox="0 0 24 24">
+        <Path
+          d="M12 0 L14.5 9.5 L24 12 L14.5 14.5 L12 24 L9.5 14.5 L0 12 L9.5 9.5 Z"
+          fill={starColor}
+        />
+      </Svg>
+    </Animated.View>
   );
 }
 
@@ -286,7 +282,11 @@ function ShootingStar({
   );
 }
 
-export function CosmicBackdrop({ children }: { children: React.ReactNode }) {
+export const CosmicBackdrop = React.memo(function CosmicBackdrop({
+  children,
+}: {
+  children: React.ReactNode;
+}) {
   const { theme } = useCosmicTheme();
   const [glowA, glowB, glowC] = theme.nebulaGlows;
 
@@ -366,7 +366,7 @@ export function CosmicBackdrop({ children }: { children: React.ReactNode }) {
       {children}
     </LinearGradient>
   );
-}
+});
 
 const styles = StyleSheet.create({
   gradient: {

@@ -9,7 +9,7 @@ import {
   View,
 } from 'react-native';
 import { getHoroscopeReading } from '../api/horoscopeService';
-import { HoroscopeReading } from '../api/types';
+import { HoroscopePeriod, HoroscopeReading } from '../api/types';
 import { CosmicTokenIcon } from '../components/CosmicIcons';
 import { DobField } from '../components/DobField';
 import { HoroscopeCard } from '../components/HoroscopeCard';
@@ -21,6 +21,7 @@ import {
   loadUnlockedTargets,
   TokenUnlockFeature,
 } from '../services/subscriptionService';
+import { useAstrologySystem } from '../context/AstrologyContext';
 import { COLORS } from '../theme/colors';
 import { FONTS } from '../theme/fonts';
 import { useCosmicTheme } from '../theme/ThemeContext';
@@ -55,9 +56,11 @@ export function ExploreScreen({
   onOpenUpgrade,
 }: ExploreScreenProps) {
   const { theme } = useCosmicTheme();
+  const { system } = useAstrologySystem();
   const [unlockedPairs, setUnlockedPairs] = useState<string[]>([]);
   const [checkingMatch, setCheckingMatch] = useState(false);
   const [selectedSign, setSelectedSign] = useState<ZodiacSignInfo | null>(null);
+  const [modalPeriod, setModalPeriod] = useState<HoroscopePeriod>('daily');
   const [reading, setReading] = useState<HoroscopeReading | null>(null);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -91,7 +94,8 @@ export function ExploreScreen({
         mulankAInfo.number,
         mulankBInfo.number,
         isPremium ? genderA : undefined,
-        isPremium ? genderB : undefined
+        isPremium ? genderB : undefined,
+        system
       );
   const currentPairKey =
     compatMode === 'zodiac'
@@ -106,26 +110,44 @@ export function ExploreScreen({
       .catch(() => { });
   }, [userId, isPremium]);
 
-  const openSign = useCallback(async (sign: ZodiacSignInfo, forceRefresh = false) => {
-    trackEvent('sign_explored', { sign: sign.id });
-    setSelectedSign(sign);
-    setReading(null);
-    setError(null);
-    setLoading(true);
-    setTimeout(() => modalScrollRef.current?.scrollTo({ y: 0, animated: false }), 0);
+  const openSign = useCallback(
+    async (
+      sign: ZodiacSignInfo,
+      forceRefresh = false,
+      period: HoroscopePeriod = 'daily'
+    ) => {
+      trackEvent('sign_explored', { sign: sign.id, period });
+      setSelectedSign(sign);
+      setModalPeriod(period);
+      setReading(null);
+      setError(null);
+      setLoading(true);
+      setTimeout(() => modalScrollRef.current?.scrollTo({ y: 0, animated: false }), 0);
 
-    try {
-      const data = await getHoroscopeReading(
-        { sign: sign.id, period: 'daily', day: 'today' },
-        { forceRefresh }
-      );
-      setReading(data);
-    } catch (err) {
-      setError(err instanceof Error ? err.message : 'Unable to fetch horoscope.');
-    } finally {
-      setLoading(false);
-    }
-  }, []);
+      try {
+        const data = await getHoroscopeReading(
+          {
+            sign: sign.id,
+            period,
+            day: period === 'daily' ? 'today' : undefined,
+          },
+          { forceRefresh }
+        );
+        setReading(data);
+      } catch (err) {
+        const msg = err instanceof Error ? err.message : '';
+        const isOffline = /network|timed out|failed to fetch|enotfound|offline/i.test(msg);
+        setError(
+          isOffline
+            ? 'You appear to be offline. Connect to the internet to load this sign’s reading.'
+            : msg || 'Unable to fetch horoscope.'
+        );
+      } finally {
+        setLoading(false);
+      }
+    },
+    []
+  );
 
   const activeSlotSign = pickingSlot === 'A' ? signA : signB;
 
@@ -227,7 +249,7 @@ export function ExploreScreen({
                   compatMode === 'mulank' && { color: theme.bg, fontWeight: '800' },
                 ]}
               >
-                Mulank (1–9)
+                {system === 'western' ? 'Birth Number' : 'Mulank'}
               </Text>
             </Pressable>
           </View>
@@ -285,12 +307,20 @@ export function ExploreScreen({
           ) : (
             <View style={styles.mulankDobWrap}>
               <DobField
-                label={`Person 1 Birthdate → Mulank ${mulankAInfo.number} (${mulankAInfo.planet})`}
+                label={
+                  system === 'western'
+                    ? `Person 1 Birthdate → Birth No. ${mulankAInfo.number} (${mulankAInfo.title})`
+                    : `Person 1 Birthdate → Mulank ${mulankAInfo.number} (${mulankAInfo.planet})`
+                }
                 valueIso={dobA}
                 onChangeIso={setDobA}
               />
               <DobField
-                label={`Person 2 Birthdate → Mulank ${mulankBInfo.number} (${mulankBInfo.planet})`}
+                label={
+                  system === 'western'
+                    ? `Person 2 Birthdate → Birth No. ${mulankBInfo.number} (${mulankBInfo.title})`
+                    : `Person 2 Birthdate → Mulank ${mulankBInfo.number} (${mulankBInfo.planet})`
+                }
                 valueIso={dobB}
                 onChangeIso={setDobB}
               />
@@ -538,12 +568,53 @@ export function ExploreScreen({
                 </Text>
               ) : null}
 
+              <View style={styles.modalTimeframeRow}>
+                {(
+                  [
+                    { period: 'daily', label: 'Today' },
+                    { period: 'weekly', label: 'Weekly' },
+                    { period: 'monthly', label: 'Monthly' },
+                  ] as const
+                ).map((item) => {
+                  const active = modalPeriod === item.period;
+                  return (
+                    <Pressable
+                      key={item.period}
+                      accessibilityRole="button"
+                      accessibilityLabel={`Show ${item.label} horoscope`}
+                      accessibilityState={{ selected: active }}
+                      style={[
+                        styles.modalTimeframePill,
+                        active && {
+                          backgroundColor: theme.accentSoft,
+                          borderColor: theme.accent,
+                        },
+                      ]}
+                      onPress={() => {
+                        if (selectedSign && item.period !== modalPeriod) {
+                          openSign(selectedSign, false, item.period);
+                        }
+                      }}
+                    >
+                      <Text
+                        style={[
+                          styles.modalTimeframeText,
+                          active && { color: theme.accent, fontWeight: '700' },
+                        ]}
+                      >
+                        {item.label}
+                      </Text>
+                    </Pressable>
+                  );
+                })}
+              </View>
+
               <HoroscopeCard
                 reading={reading}
                 loading={loading}
                 error={error}
                 onRetry={() => {
-                  if (selectedSign) openSign(selectedSign, true);
+                  if (selectedSign) openSign(selectedSign, true, modalPeriod);
                 }}
               />
             </ScrollView>
@@ -912,6 +983,23 @@ const styles = StyleSheet.create({
   },
   modalMeta: {
     fontSize: 13,
+    color: COLORS.textSecondary,
+  },
+  modalTimeframeRow: {
+    flexDirection: 'row',
+    gap: 8,
+  },
+  modalTimeframePill: {
+    paddingHorizontal: 14,
+    paddingVertical: 7,
+    borderRadius: 999,
+    backgroundColor: COLORS.surface,
+    borderWidth: 1,
+    borderColor: COLORS.border,
+  },
+  modalTimeframeText: {
+    fontSize: 12.5,
+    fontWeight: '600',
     color: COLORS.textSecondary,
   },
 });

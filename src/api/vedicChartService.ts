@@ -190,9 +190,7 @@ export async function getVedicChartInsights(
   const [natal, tropicalNatal, sky] = await Promise.all([
     getCachedNatalSidereal(isoUtc),
     getCachedOrFetchNatal(isoUtc).catch(() => null),
-    includePremium
-      ? getCachedSkySidereal()
-      : getCachedSkySidereal().catch(() => null),
+    getCachedSkySidereal().catch(() => null),
   ]);
 
   const moon = natal.bodies.moon;

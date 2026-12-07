@@ -63,7 +63,17 @@ function toJulianDay(utcDate: Date): number {
 }
 
 /**
- * Computes Tropical Ascendant (Rising Sign) from DOB, birth time, and coordinates.
+ * Approximate Lahiri (Chitra Paksha) Ayanamsa in degrees for a given Julian Day.
+ * Reference epoch J2000.0 (2451545.0) ≈ 23.853°, precessing ~50.29"/year.
+ */
+function getLahiriAyanamsa(jd: number): number {
+  const yearsFromJ2000 = (jd - 2451545.0) / 365.25;
+  return 23.853 + 0.0139697 * yearsFromJ2000;
+}
+
+/**
+ * Computes Ascendant (Rising Sign) from DOB, birth time, and coordinates.
+ * Supports both Western (Tropical) and Vedic (Sidereal Lahiri).
  * Returns null if birth time or coordinates are missing.
  */
 export function calculateRisingSign(params: {
@@ -71,6 +81,7 @@ export function calculateRisingSign(params: {
   birthTime?: string;
   lat?: number;
   lng?: number;
+  system?: 'vedic' | 'western';
 }): { sign: string; degree: number } | null {
   const parsedTime = parseBirthTime(params.birthTime);
   if (!parsedTime || typeof params.lat !== 'number' || typeof params.lng !== 'number') {
@@ -107,6 +118,9 @@ export function calculateRisingSign(params: {
   const y = -Math.cos(lstRad);
   const x = Math.sin(lstRad) * Math.cos(obliquityRad) + Math.tan(latRad) * Math.sin(obliquityRad);
   let ascDeg = (Math.atan2(y, x) * 180) / Math.PI;
+  if (params.system === 'vedic') {
+    ascDeg -= getLahiriAyanamsa(jd);
+  }
   ascDeg = ((ascDeg % 360) + 360) % 360;
 
   const signIdx = Math.floor(ascDeg / 30) % 12;
@@ -118,12 +132,62 @@ export function calculateRisingSign(params: {
 }
 
 /**
- * Computes approximate Tropical Moon Sign from DOB and optional birth time
- * using Meeus lunar ecliptic longitude main terms (instantaneous offline fallback).
+ * Computes approximate Sun Sign from DOB and optional birth time.
+ * Uses solar ecliptic longitude and applies Lahiri Ayanamsa in Vedic mode.
+ */
+export function calculateSunSign(params: {
+  dobIso: string;
+  birthTime?: string;
+  system?: 'vedic' | 'western';
+}): { sign: string; degree: number } | null {
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(params.dobIso)) {
+    return null;
+  }
+  const d = parseLocalIsoDate(params.dobIso);
+  const parsedTime = parseBirthTime(params.birthTime);
+  const hours = parsedTime ? parsedTime.hours : 12;
+  const minutes = parsedTime ? parsedTime.minutes : 0;
+
+  const localInstant = new Date(
+    d.getFullYear(),
+    d.getMonth(),
+    d.getDate(),
+    hours,
+    minutes,
+    0
+  );
+  const jd = toJulianDay(localInstant);
+  const t = (jd - 2451545.0) / 36525.0;
+  const toRad = (deg: number) => (deg * Math.PI) / 180;
+
+  const l0 = 280.46646 + 36000.76983 * t + 0.0003032 * t * t;
+  const m = 357.52911 + 35999.05029 * t - 0.0001537 * t * t;
+  const c =
+    (1.914602 - 0.004817 * t - 0.000014 * t * t) * Math.sin(toRad(m)) +
+    (0.019993 - 0.000101 * t) * Math.sin(toRad(2 * m)) +
+    0.000289 * Math.sin(toRad(3 * m));
+
+  let lonDeg = l0 + c;
+  if (params.system === 'vedic') {
+    lonDeg -= getLahiriAyanamsa(jd);
+  }
+  const normLon = ((lonDeg % 360) + 360) % 360;
+  const signIdx = Math.floor(normLon / 30) % 12;
+  const degree = Number((normLon % 30).toFixed(1));
+  return {
+    sign: ZODIAC_ORDER[signIdx],
+    degree,
+  };
+}
+
+/**
+ * Computes approximate Moon Sign from DOB and optional birth time
+ * using Meeus lunar ecliptic longitude main terms (supports Tropical & Sidereal Lahiri).
  */
 export function calculateMoonSign(params: {
   dobIso: string;
   birthTime?: string;
+  system?: 'vedic' | 'western';
 }): { sign: string; degree: number } | null {
   if (!/^\d{4}-\d{2}-\d{2}$/.test(params.dobIso)) {
     return null;
@@ -151,7 +215,7 @@ export function calculateMoonSign(params: {
   const mMoon = 134.9633964 + 477198.8675055 * t;
   const fLat = 93.272095 + 483202.0175233 * t;
 
-  const lonDeg =
+  const rawLonDeg =
     lPrime +
     6.289 * Math.sin(toRad(mMoon)) +
     1.274 * Math.sin(toRad(2 * dMean - mMoon)) +
@@ -160,6 +224,8 @@ export function calculateMoonSign(params: {
     0.186 * Math.sin(toRad(mSun)) -
     0.114 * Math.sin(toRad(2 * fLat));
 
+  const lonDeg =
+    params.system === 'vedic' ? rawLonDeg - getLahiriAyanamsa(jd) : rawLonDeg;
   const normLon = ((lonDeg % 360) + 360) % 360;
   const signIdx = Math.floor(normLon / 30) % 12;
   const degree = Number((normLon % 30).toFixed(1));

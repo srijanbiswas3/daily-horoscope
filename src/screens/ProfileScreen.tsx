@@ -40,9 +40,10 @@ import {
 import { COLORS, CosmicThemeId } from '../theme/colors';
 import { FONTS } from '../theme/fonts';
 import { useCosmicTheme } from '../theme/ThemeContext';
-import { calculateMoonSign, calculateRisingSign } from '../utils/astronomy';
+import { useAstrologySystem } from '../context/AstrologyContext';
+import { calculateMoonSign, calculateRisingSign, calculateSunSign } from '../utils/astronomy';
 import { getPersonalizedChartData, PlanetBody } from '../api/natalChartService';
-import { getZodiacSignFromDob } from '../utils/zodiac';
+import { getZodiacSignById, getZodiacSignFromDob, ZodiacSignId } from '../utils/zodiac';
 
 interface ProfileScreenProps {
   profile: UserProfile | null;
@@ -78,6 +79,7 @@ export function ProfileScreen({
   onOpenAuthModal,
 }: ProfileScreenProps) {
   const { theme, themeId, setThemeId, unlockedThemes, unlockTheme, themes } = useCosmicTheme();
+  const { system, setSystem } = useAstrologySystem();
   const [pendingThemeId, setPendingThemeId] = useState<string | null>(null);
   const [name, setName] = useState(profile?.name ?? '');
   const [dob, setDob] = useState(profile?.dob ?? '');
@@ -113,7 +115,7 @@ export function ProfileScreen({
           unlockTheme(k as CosmicThemeId);
         });
       })
-      .catch(() => {});
+      .catch(() => { });
   }, [userId, unlockTheme]);
 
   const supabaseEnabled = isSupabaseConfigured();
@@ -125,7 +127,7 @@ export function ProfileScreen({
       setPreviewMoon(null);
       return;
     }
-    getPersonalizedChartData(dob, birthTime)
+    getPersonalizedChartData(dob, birthTime, system)
       .then((data) => {
         if (!cancelled) {
           setPreviewMoon(data.natal.moon);
@@ -139,10 +141,17 @@ export function ProfileScreen({
     return () => {
       cancelled = true;
     };
-  }, [hasValidDob, dob, birthTime]);
-  const previewSign = hasValidDob ? getZodiacSignFromDob(dob) : null;
+  }, [hasValidDob, dob, birthTime, system]);
+  const westernPreviewSign = hasValidDob ? getZodiacSignFromDob(dob) : null;
+  const fallbackSun = hasValidDob
+    ? calculateSunSign({ dobIso: dob, birthTime, system })
+    : null;
+  const previewSign =
+    system === 'vedic' && fallbackSun
+      ? getZodiacSignById(fallbackSun.sign.toLowerCase() as ZodiacSignId)
+      : westernPreviewSign;
   const previewMoonFallback = hasValidDob
-    ? calculateMoonSign({ dobIso: dob, birthTime })
+    ? calculateMoonSign({ dobIso: dob, birthTime, system })
     : null;
   const resolvedMoonSign = previewMoon?.sign ?? previewMoonFallback?.sign ?? null;
   const resolvedMoonDegree =
@@ -151,11 +160,12 @@ export function ProfileScreen({
       : previewMoonFallback?.degree ?? null;
   const previewRising = hasValidDob
     ? calculateRisingSign({
-        dobIso: dob,
-        birthTime,
-        lat: birthLat,
-        lng: birthLng,
-      })
+      dobIso: dob,
+      birthTime,
+      lat: birthLat,
+      lng: birthLng,
+      system,
+    })
     : null;
   const hasChanges =
     name.trim() !== (profile?.name ?? '') ||
@@ -364,6 +374,61 @@ export function ProfileScreen({
           }}
         />
 
+        <View style={styles.signRow}>
+          <Text style={styles.signLabel}>Zodiac System</Text>
+          <View style={styles.systemPillGroup}>
+            <Pressable
+              accessibilityRole="button"
+              accessibilityLabel="Use Vedic Sidereal astrology"
+              style={[
+                styles.systemPill,
+                system === 'vedic' && { backgroundColor: theme.accent },
+              ]}
+              onPress={() => setSystem('vedic')}
+            >
+              <Text
+                style={[
+                  styles.systemPillText,
+                  system === 'vedic' && { color: theme.bg, fontWeight: '800' },
+                ]}
+              >
+                Vedic
+              </Text>
+            </Pressable>
+            <Pressable
+              accessibilityRole="button"
+              accessibilityLabel="Use Western Tropical astrology"
+              style={[
+                styles.systemPill,
+                system === 'western' && { backgroundColor: theme.accent },
+              ]}
+              onPress={() => setSystem('western')}
+            >
+              <Text
+                style={[
+                  styles.systemPillText,
+                  system === 'western' && { color: theme.bg, fontWeight: '800' },
+                ]}
+              >
+                Western
+              </Text>
+            </Pressable>
+          </View>
+        </View>
+
+        <Pressable
+          accessibilityRole="button"
+          accessibilityLabel={`Not matching? Try changing to ${system === 'vedic' ? 'Western' : 'Vedic'}`}
+          onPress={() => setSystem(system === 'vedic' ? 'western' : 'vedic')}
+        >
+          <Text style={styles.systemHintText}>
+            Not matching?{' '}
+            <Text style={{ color: theme.accent, fontWeight: '600' }}>
+              Try changing to {system === 'vedic' ? 'Western' : 'Vedic'}
+            </Text>
+          </Text>
+        </Pressable>
+
         {previewSign ? (
           <View style={styles.signRow}>
             <Text style={styles.signLabel}>Sun Sign</Text>
@@ -418,8 +483,8 @@ export function ProfileScreen({
             {saving
               ? 'Saving...'
               : hasChanges || !profile
-              ? 'Save & View Horoscope'
-              : 'View My Horoscope'}
+                ? 'Save & View Horoscope'
+                : 'View My Horoscope'}
           </Text>
         </Pressable>
       </View>
@@ -603,8 +668,8 @@ export function ProfileScreen({
                 {authBusy
                   ? 'Please wait...'
                   : authMode === 'signin'
-                  ? 'Sign In & Sync'
-                  : 'Create Cloud Account'}
+                    ? 'Sign In & Sync'
+                    : 'Create Cloud Account'}
               </Text>
             </Pressable>
             <Pressable
@@ -669,7 +734,7 @@ export function ProfileScreen({
                   // fallback
                 }
               }
-              await Share.share({ message: inviteMsg }).catch(() => {});
+              await Share.share({ message: inviteMsg }).catch(() => { });
             }}
           >
             <Text style={[styles.shareInviteText, { color: theme.bg }]}>Share Invite</Text>
@@ -805,6 +870,30 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
+  },
+  systemPillGroup: {
+    flexDirection: 'row',
+    backgroundColor: COLORS.surfaceAlt,
+    borderRadius: 999,
+    borderWidth: 1,
+    borderColor: COLORS.border,
+    padding: 2,
+    gap: 2,
+  },
+  systemPill: {
+    paddingHorizontal: 12,
+    paddingVertical: 5,
+    borderRadius: 999,
+  },
+  systemPillText: {
+    fontSize: 12,
+    fontWeight: '600',
+    color: COLORS.textSecondary,
+  },
+  systemHintText: {
+    fontSize: 12,
+    color: COLORS.textMuted,
+    marginTop: -6,
   },
   signLabel: {
     fontSize: 14,

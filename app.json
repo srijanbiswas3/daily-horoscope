@@ -54,12 +54,20 @@
                 "systemSmall",
                 "systemMedium"
               ],
+              "ios": {
+                "supportedFamilies": [
+                  "systemSmall",
+                  "systemMedium"
+                ],
+                "initialLayout": "./src/widgets/DailyHoroscopeWidget.ios.tsx"
+              },
               "android": {
                 "minWidth": 180,
                 "minHeight": 110,
                 "targetCellWidth": 4,
                 "targetCellHeight": 2,
-                "resizeMode": "both"
+                "resizeMode": "both",
+                "initialLayout": "./src/widgets/DailyHoroscopeWidget.android.tsx"
               }
             }
           ]

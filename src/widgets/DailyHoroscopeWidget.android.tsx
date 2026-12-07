@@ -17,9 +17,8 @@ const DailyHoroscopeWidget = createWidget<DailyHoroscopeWidgetProps>(
   (props) => {
     const signName = props?.signName || 'Daily Horoscope';
     const streak = props?.streak ?? 0;
-    const moonSummary = props?.moonSummary || '🌙 Cosmic Reading';
     const teaserLine =
-      props?.teaserLine || 'Tap to reveal today’s reading & claim +1 Cosmic Token';
+      props?.teaserLine || 'Tap to view today’s horoscope...';
 
     return (
       <Column
@@ -35,9 +34,9 @@ const DailyHoroscopeWidget = createWidget<DailyHoroscopeWidgetProps>(
           <Text
             color="#E8C97A"
             maxLines={1}
-            style={{ fontSize: 12, fontWeight: '700' }}
+            style={{ fontSize: 13, fontWeight: '700' }}
           >
-            {signName.toUpperCase()}
+            {`${signName.toUpperCase()} · TODAY`}
           </Text>
           <Spacer modifiers={[weight(1)]} />
           <Text
@@ -49,30 +48,22 @@ const DailyHoroscopeWidget = createWidget<DailyHoroscopeWidgetProps>(
           </Text>
         </Row>
 
-        <Column modifiers={[fillMaxWidth()]}>
-          <Text
-            color="#D9D0EC"
-            maxLines={1}
-            style={{ fontSize: 12, fontWeight: '600' }}
-          >
-            {moonSummary}
-          </Text>
-          <Text
-            color="#F5EFE6"
-            maxLines={3}
-            style={{ fontSize: 13, fontWeight: '500', lineHeight: 17 }}
-          >
-            {teaserLine}
-          </Text>
-        </Column>
+        <Text
+          color="#F5EFE6"
+          maxLines={1}
+          overflow="ellipsis"
+          style={{ fontSize: 13, fontWeight: '500', lineHeight: 18 }}
+        >
+          {teaserLine}
+        </Text>
       </Column>
     );
   },
   {
     signName: 'Daily Horoscope',
     streak: 0,
-    moonSummary: '🌙 Cosmic Reading',
-    teaserLine: 'Tap to reveal today’s reading & claim +1 Cosmic Token',
+    moonSummary: '🌙 Today',
+    teaserLine: 'Tap to view today’s horoscope...',
     deepLinkUrl: 'dailyhoroscope://today?from=widget',
   }
 );
