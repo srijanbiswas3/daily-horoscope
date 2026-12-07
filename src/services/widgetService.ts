@@ -1,5 +1,6 @@
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { getMoonPhase } from '../utils/astronomy';
+import DailyHoroscopeWidget from '../widgets/DailyHoroscopeWidget';
 
 const WIDGET_PAYLOAD_KEY = 'daily_horoscope_widget_teaser_v1';
 
@@ -30,6 +31,17 @@ export async function updateWidgetTeaser(params: {
     updatedAt: new Date().toISOString(),
   };
   await AsyncStorage.setItem(WIDGET_PAYLOAD_KEY, JSON.stringify(payload));
+  try {
+    DailyHoroscopeWidget.updateSnapshot({
+      signName: payload.signName,
+      streak: payload.streak,
+      moonSummary: payload.moonSummary,
+      teaserLine: payload.teaserLine,
+      deepLinkUrl: payload.deepLinkUrl,
+    });
+  } catch {
+    // Ignore when native widget module isn't available (e.g., Expo Go or Web).
+  }
   return payload;
 }
 

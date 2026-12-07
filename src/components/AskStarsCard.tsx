@@ -16,6 +16,7 @@ import { FONTS } from '../theme/fonts';
 import { useCosmicTheme } from '../theme/ThemeContext';
 import { getDestinyNumber, getLifePathNumber } from '../utils/numerology';
 import { ZodiacSignId, ZodiacSignInfo } from '../utils/zodiac';
+import { CosmicTokenIcon } from './CosmicIcons';
 
 interface AskStarsCardProps {
   name: string;
@@ -209,12 +210,19 @@ export function AskStarsCard({
           accessibilityLabel={`Cosmic tokens balance: ${tokensBalance}. Tap to buy more tokens`}
           style={[
             styles.tokenPill,
-            { backgroundColor: theme.accentSoft, borderColor: theme.accentBorder },
+            {
+              backgroundColor: theme.accentSoft,
+              borderColor: theme.accentBorder,
+              flexDirection: 'row',
+              alignItems: 'center',
+              gap: 5,
+            },
           ]}
           onPress={onOpenBuyTokens}
         >
+          <CosmicTokenIcon size={13} color={theme.accent} />
           <Text style={[styles.tokenText, { color: theme.accent }]}>
-            🪙 {tokensBalance} tokens
+            {tokensBalance} tokens
           </Text>
         </Pressable>
       </View>

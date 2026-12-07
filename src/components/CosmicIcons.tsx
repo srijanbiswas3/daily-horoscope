@@ -5,6 +5,7 @@ import Svg, {
   Ellipse,
   Line,
   Path,
+  Polygon,
 } from 'react-native-svg';
 import { ZodiacElement } from '../utils/zodiac';
 
@@ -261,3 +262,28 @@ const flareStyles = StyleSheet.create({
     justifyContent: 'center',
   },
 });
+
+export function CosmicTokenIcon({
+  size = 15,
+  color = '#E879F9',
+}: {
+  size?: number;
+  color?: string;
+}) {
+  return (
+    <Svg width={size} height={size} viewBox="0 0 24 24">
+      <Polygon
+        points="12,1.5 21,7.5 21,16.5 12,22.5 3,16.5 3,7.5"
+        fill="rgba(232, 121, 249, 0.22)"
+        stroke={color}
+        strokeWidth={1.7}
+        strokeLinejoin="round"
+      />
+      <Path
+        d="M12 5.2 L13.8 10.2 L18.8 12 L13.8 13.8 L12 18.8 L10.2 13.8 L5.2 12 L10.2 10.2 Z"
+        fill="#FDE68A"
+      />
+      <Circle cx={12} cy={12} r={1.8} fill="#FFFFFF" />
+    </Svg>
+  );
+}

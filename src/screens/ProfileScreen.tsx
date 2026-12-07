@@ -13,6 +13,7 @@ import {
 } from 'react-native';
 import { BirthPlaceField } from '../components/BirthPlaceField';
 import { BirthTimeField } from '../components/BirthTimeField';
+import { CosmicTokenIcon } from '../components/CosmicIcons';
 import { DobField } from '../components/DobField';
 import { SignBadge } from '../components/SignBadge';
 import { getSupabaseClient, isSupabaseConfigured } from '../lib/supabase';
@@ -40,6 +41,7 @@ import { COLORS, CosmicThemeId } from '../theme/colors';
 import { FONTS } from '../theme/fonts';
 import { useCosmicTheme } from '../theme/ThemeContext';
 import { calculateRisingSign } from '../utils/astronomy';
+import { getPersonalizedChartData, PlanetBody } from '../api/natalChartService';
 import { getZodiacSignFromDob } from '../utils/zodiac';
 
 interface ProfileScreenProps {
@@ -98,6 +100,7 @@ export function ProfileScreen({
   const [friendCodeInput, setFriendCodeInput] = useState<string>('');
   const [alreadyRedeemedRef, setAlreadyRedeemedRef] = useState<boolean>(false);
   const [statusMessage, setStatusMessage] = useState<string | null>(null);
+  const [previewMoon, setPreviewMoon] = useState<PlanetBody | null>(null);
 
   useEffect(() => {
     loadNotificationsEnabled().then(setNotifEnabled);
@@ -115,6 +118,28 @@ export function ProfileScreen({
 
   const supabaseEnabled = isSupabaseConfigured();
   const hasValidDob = /^\d{4}-\d{2}-\d{2}$/.test(dob);
+
+  useEffect(() => {
+    let cancelled = false;
+    if (!hasValidDob) {
+      setPreviewMoon(null);
+      return;
+    }
+    getPersonalizedChartData(dob, birthTime)
+      .then((data) => {
+        if (!cancelled) {
+          setPreviewMoon(data.natal.moon);
+        }
+      })
+      .catch(() => {
+        if (!cancelled) {
+          setPreviewMoon(null);
+        }
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [hasValidDob, dob, birthTime]);
   const previewSign = hasValidDob ? getZodiacSignFromDob(dob) : null;
   const previewRising = hasValidDob
     ? calculateRisingSign({
@@ -258,9 +283,16 @@ export function ProfileScreen({
             </Text>
           </View>
         </View>
-        <Text style={styles.infoText}>
-          Cosmic Tokens Balance: 🪙 {tokensBalance}
-        </Text>
+        <View style={styles.tokenBalanceBlock}>
+          <View style={styles.tokenBalanceRow}>
+            <CosmicTokenIcon size={16} color={theme.accent} />
+            <Text style={styles.tokenBalanceValue}>{tokensBalance}</Text>
+            <Text style={styles.tokenBalanceLabel}>Cosmic Tokens</Text>
+          </View>
+          <Text style={styles.infoText}>
+            Use for Ask the Stars Q&A, 24h Compatibility, Dosha reveals & Nebula themes.
+          </Text>
+        </View>
         {planTier !== 'premium' ? (
           <Text style={styles.infoText}>
             Upgrade to Plus for Natal Placements, Active Transits, Vedic Dosha analysis, Future Shift timelines, and Sign Compatibility.
@@ -328,6 +360,15 @@ export function ProfileScreen({
           <View style={styles.signRow}>
             <Text style={styles.signLabel}>Sun Sign</Text>
             <SignBadge sign={previewSign} compact />
+          </View>
+        ) : null}
+
+        {previewMoon ? (
+          <View style={styles.signRow}>
+            <Text style={styles.signLabel}>Moon Sign</Text>
+            <Text style={styles.risingValue}>
+              {previewMoon.sign} ({Math.round(previewMoon.degrees_in_sign)}°)
+            </Text>
           </View>
         ) : null}
 
@@ -425,7 +466,8 @@ export function ProfileScreen({
                   {locked ? (
                     <View style={[styles.themeLockPill, { backgroundColor: theme.accentSoft, borderColor: theme.accentBorder }]}>
                       <Ionicons name="lock-closed" size={10} color={theme.accent} />
-                      <Text style={[styles.themeLockText, { color: theme.accent }]}>25 🪙</Text>
+                      <CosmicTokenIcon size={10} color={theme.accent} />
+                      <Text style={[styles.themeLockText, { color: theme.accent }]}>25</Text>
                     </View>
                   ) : active ? (
                     <Ionicons
@@ -473,7 +515,7 @@ export function ProfileScreen({
                   }}
                 >
                   <Text style={[styles.themeUnlockTokenText, { color: theme.bg }]}>
-                    {tokensBalance >= 25 ? 'Unlock (25 🪙)' : 'Need 25 🪙 — Buy Tokens'}
+                    {tokensBalance >= 25 ? 'Unlock (25 Tokens)' : 'Need 25 Tokens — Buy'}
                   </Text>
                 </Pressable>
                 <Pressable
@@ -883,9 +925,30 @@ const styles = StyleSheet.create({
     color: COLORS.textPrimary,
   },
   infoText: {
+    flex: 1,
     fontSize: 13,
     color: COLORS.textSecondary,
     lineHeight: 20,
+  },
+  tokenBalanceBlock: {
+    gap: 6,
+  },
+  tokenBalanceRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 8,
+  },
+  tokenBalanceValue: {
+    fontFamily: FONTS.bodyBold,
+    fontSize: 16,
+    fontWeight: '700',
+    color: COLORS.textPrimary,
+  },
+  tokenBalanceLabel: {
+    fontFamily: FONTS.bodySemiBold,
+    fontSize: 13,
+    fontWeight: '600',
+    color: COLORS.textSecondary,
   },
   inlineLink: {
     color: COLORS.accent,

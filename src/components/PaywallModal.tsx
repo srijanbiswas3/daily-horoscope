@@ -2,19 +2,23 @@ import { Ionicons } from '@expo/vector-icons';
 import React, { useState } from 'react';
 import {
   Modal,
+  Platform,
   Pressable,
   ScrollView,
+  StatusBar,
   StyleSheet,
   Text,
   TextInput,
   View,
 } from 'react-native';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { startPaymentGatewayCheckout } from '../services/paymentService';
 import { getConfiguredCouponCode, isDevMode, PlanTier } from '../services/subscriptionService';
 import { COLORS } from '../theme/colors';
 import { FONTS } from '../theme/fonts';
 import { useCosmicTheme } from '../theme/ThemeContext';
 import { CosmicBackdrop } from './CosmicBackdrop';
+import { CosmicTokenIcon } from './CosmicIcons';
 
 interface PaywallModalProps {
   visible: boolean;
@@ -83,6 +87,12 @@ export function PaywallModal({
   onRedeemSuccess,
 }: PaywallModalProps) {
   const { theme } = useCosmicTheme();
+  const insets = useSafeAreaInsets();
+  const topInset = Math.max(
+    insets.top,
+    Platform.OS === 'android' ? StatusBar.currentHeight ?? 28 : 16
+  );
+  const bottomInset = Math.max(insets.bottom, 16);
   const [selectedCombo, setSelectedCombo] = useState<string>('combo_annual');
   const [selectedPack, setSelectedPack] = useState<string>('pack_30');
   const [checkout, setCheckout] = useState<PendingCheckout | null>(null);
@@ -166,7 +176,7 @@ export function PaywallModal({
   return (
     <Modal visible={visible} animationType="slide" onRequestClose={handleClose}>
       <CosmicBackdrop>
-        <View style={styles.root}>
+        <View style={[styles.root, { paddingTop: topInset, paddingBottom: bottomInset }]}>
           <View style={styles.shell}>
             <View style={styles.topBar}>
               <Text style={styles.topTitle}>
@@ -335,9 +345,12 @@ export function PaywallModal({
                         </Text>
                       </View>
                     </View>
-                    <Text style={styles.currentMeta}>
-                      Cosmic Tokens: 🪙 {tokensBalance} (each Ask the Stars question uses 5 tokens)
-                    </Text>
+                    <View style={styles.tokenSummaryRow}>
+                      <CosmicTokenIcon size={15} color={theme.accent} />
+                      <Text style={styles.currentMeta}>
+                        {tokensBalance} Cosmic Tokens · Use for Ask the Stars Q&A, 24h Compatibility, Dosha reveals & Nebula themes.
+                      </Text>
+                    </View>
                   </View>
 
                   <View style={styles.plusCard}>
@@ -466,11 +479,12 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'space-between',
     paddingHorizontal: 20,
-    paddingTop: 16,
-    paddingBottom: 10,
+    paddingTop: 10,
+    paddingBottom: 12,
   },
   topTitle: {
-    fontSize: 20,
+    fontFamily: FONTS.display,
+    fontSize: 19,
     fontWeight: '700',
     color: COLORS.textPrimary,
   },
@@ -518,9 +532,15 @@ const styles = StyleSheet.create({
     color: COLORS.accent,
   },
   currentMeta: {
+    flex: 1,
     fontSize: 13,
     color: COLORS.textSecondary,
     lineHeight: 18,
+  },
+  tokenSummaryRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 7,
   },
   plusCard: {
     backgroundColor: COLORS.surface,

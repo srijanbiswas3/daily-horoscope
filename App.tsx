@@ -19,6 +19,7 @@ import {
   Modal,
   Platform,
   Pressable,
+  StatusBar as RNStatusBar,
   StyleSheet,
   Text,
   View,
@@ -506,6 +507,7 @@ const styles = StyleSheet.create({
     flex: 1,
     backgroundColor: 'transparent',
     alignItems: 'center',
+    paddingTop: Platform.OS === 'android' ? Math.max(RNStatusBar.currentHeight ?? 24, 24) : 0,
   },
   modalShell: {
     flex: 1,

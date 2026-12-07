@@ -4,6 +4,7 @@ import { Pressable, StyleSheet, Text, View } from 'react-native';
 import { COLORS } from '../theme/colors';
 import { FONTS } from '../theme/fonts';
 import { useCosmicTheme } from '../theme/ThemeContext';
+import { CosmicTokenIcon } from './CosmicIcons';
 
 interface PremiumGateCardProps {
   title: string;
@@ -73,13 +74,18 @@ export function PremiumGateCard({
           accessibilityLabel={tokenCtaLabel}
           style={({ pressed }) => [
             styles.tokenCtaBtn,
-            { backgroundColor: theme.accentSoft, borderColor: theme.accentBorder },
+            {
+              backgroundColor: theme.accentSoft,
+              borderColor: theme.accentBorder,
+              gap: 6,
+            },
             pressed && styles.ctaPressed,
           ]}
           onPress={onTokenUnlockPress}
         >
+          <CosmicTokenIcon size={14} color={theme.accent} />
           <Text style={[styles.tokenCtaText, { color: theme.accent }]}>
-            🪙 {tokenCtaLabel}
+            {tokenCtaLabel}
           </Text>
         </Pressable>
       ) : null}

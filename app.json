@@ -39,7 +39,32 @@
     "plugins": [
       "@react-native-community/datetimepicker",
       "expo-secure-store",
-      "expo-font"
+      "expo-font",
+      [
+        "expo-widgets",
+        {
+          "enableAndroid": true,
+          "groupIdentifier": "group.com.dailyhoroscope.app",
+          "widgets": [
+            {
+              "name": "DailyHoroscopeWidget",
+              "displayName": "Daily Horoscope",
+              "description": "Shows your cosmic streak, moon phase, and daily reading teaser.",
+              "supportedFamilies": [
+                "systemSmall",
+                "systemMedium"
+              ],
+              "android": {
+                "minWidth": 180,
+                "minHeight": 110,
+                "targetCellWidth": 4,
+                "targetCellHeight": 2,
+                "resizeMode": "both"
+              }
+            }
+          ]
+        }
+      ]
     ]
   }
 }

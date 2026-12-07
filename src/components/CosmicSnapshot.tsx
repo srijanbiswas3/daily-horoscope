@@ -108,7 +108,7 @@ export function CosmicSnapshot({
           </View>
           <View style={styles.numContent}>
             <Text style={styles.numTitle}>
-              Mulank (Birth No.) · {mulank.planet}
+              Mulank · {mulank.planet}
             </Text>
             <Text style={styles.numDesc}>
               {mulank.title}: {mulank.summary}

@@ -10,6 +10,7 @@ import {
 } from 'react-native';
 import { getHoroscopeReading } from '../api/horoscopeService';
 import { HoroscopeReading } from '../api/types';
+import { CosmicTokenIcon } from '../components/CosmicIcons';
 import { DobField } from '../components/DobField';
 import { HoroscopeCard } from '../components/HoroscopeCard';
 import { SignBadge } from '../components/SignBadge';
@@ -172,14 +173,17 @@ export function ExploreScreen({
                 {compatibility.score}% Match
               </Text>
             ) : (
-              <Text
+              <View
                 style={[
-                  styles.compatScore,
-                  { color: theme.accent, backgroundColor: theme.accentSoft },
+                  styles.compatScorePill,
+                  { backgroundColor: theme.accentSoft },
                 ]}
               >
-                5 🪙 / Check
-              </Text>
+                <CosmicTokenIcon size={12} color={theme.accent} />
+                <Text style={[styles.compatScoreText, { color: theme.accent }]}>
+                  5 / Check
+                </Text>
+              </View>
             )}
           </View>
 
@@ -446,12 +450,13 @@ export function ExploreScreen({
                   }
                 }}
               >
+                <CosmicTokenIcon size={14} color={theme.bg} />
                 <Text style={[styles.checkMatchBtnText, { color: theme.bg }]}>
                   {checkingMatch
                     ? 'Verifying tokens...'
                     : tokensBalance >= 5
-                      ? 'Check Match (5 🪙)'
-                      : 'Need 5 🪙 — Get Tokens'}
+                      ? 'Check Match (5 Tokens)'
+                      : 'Need 5 Tokens — Get Tokens'}
                 </Text>
               </Pressable>
               <Pressable
@@ -482,7 +487,10 @@ export function ExploreScreen({
               onPress={() => openSign(sign)}
             >
               <ZodiacConstellation signId={sign.id} compact />
-              <Text style={styles.name}>{sign.name}</Text>
+              <View style={styles.signNameRow}>
+                <ZodiacGlyph signId={sign.id} size={15} color={theme.accent} />
+                <Text style={styles.name}>{sign.name}</Text>
+              </View>
               <Text style={styles.range}>{sign.dateRange}</Text>
             </Pressable>
           ))}
@@ -623,6 +631,18 @@ const styles = StyleSheet.create({
     paddingVertical: 4,
     borderRadius: 999,
   },
+  compatScorePill: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 5,
+    paddingHorizontal: 10,
+    paddingVertical: 4,
+    borderRadius: 999,
+  },
+  compatScoreText: {
+    fontSize: 13,
+    fontWeight: '700',
+  },
   compatPickers: {
     flexDirection: 'row',
     alignItems: 'center',
@@ -700,6 +720,8 @@ const styles = StyleSheet.create({
     color: COLORS.textSecondary,
   },
   checkMatchBtn: {
+    flexDirection: 'row',
+    gap: 7,
     minHeight: 44,
     borderRadius: 12,
     alignItems: 'center',
@@ -765,6 +787,12 @@ const styles = StyleSheet.create({
     fontFamily: FONTS.bodySemiBold,
     fontSize: 12,
     fontWeight: '600',
+  },
+  signNameRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: 6,
   },
   compatModeRow: {
     flexDirection: 'row',
