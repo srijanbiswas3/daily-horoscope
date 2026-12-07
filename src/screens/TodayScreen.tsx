@@ -37,7 +37,7 @@ import { UserProfile } from '../storage/profileStorage';
 import { COLORS } from '../theme/colors';
 import { FONTS } from '../theme/fonts';
 import { useCosmicTheme } from '../theme/ThemeContext';
-import { calculateRisingSign, getMoonPhase } from '../utils/astronomy';
+import { calculateMoonSign, calculateRisingSign, getMoonPhase } from '../utils/astronomy';
 import { formatDisplayDate, getTimeGreeting } from '../utils/date';
 import { getDestinyNumber, getLifePathNumber } from '../utils/numerology';
 import { getZodiacSignFromDob } from '../utils/zodiac';
@@ -109,6 +109,10 @@ export function TodayScreen({
       })
     : null;
   const moonPhase = getMoonPhase();
+  const fallbackMoon = profile
+    ? calculateMoonSign({ dobIso: profile.dob, birthTime: profile.birthTime })
+    : null;
+  const natalMoonSign = chartData?.natal.moon.sign ?? fallbackMoon?.sign ?? null;
   const activeTimeframe = TIMEFRAMES.find((t) => t.key === selectedKey) ?? TIMEFRAMES[0];
 
   const loadReading = useCallback(
@@ -364,10 +368,10 @@ export function TodayScreen({
             <PlanetIcon planet="sun" size={14} />
             <Text style={styles.triadText}>{sign.name}</Text>
           </View>
-          {chartData ? (
+          {natalMoonSign ? (
             <View style={styles.triadChip}>
               <PlanetIcon planet="moon" size={14} />
-              <Text style={styles.triadText}>{chartData.natal.moon.sign}</Text>
+              <Text style={styles.triadText}>{natalMoonSign}</Text>
             </View>
           ) : null}
           {rising ? (

@@ -116,3 +116,55 @@ export function calculateRisingSign(params: {
     degree,
   };
 }
+
+/**
+ * Computes approximate Tropical Moon Sign from DOB and optional birth time
+ * using Meeus lunar ecliptic longitude main terms (instantaneous offline fallback).
+ */
+export function calculateMoonSign(params: {
+  dobIso: string;
+  birthTime?: string;
+}): { sign: string; degree: number } | null {
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(params.dobIso)) {
+    return null;
+  }
+  const d = parseLocalIsoDate(params.dobIso);
+  const parsedTime = parseBirthTime(params.birthTime);
+  const hours = parsedTime ? parsedTime.hours : 12;
+  const minutes = parsedTime ? parsedTime.minutes : 0;
+
+  const localInstant = new Date(
+    d.getFullYear(),
+    d.getMonth(),
+    d.getDate(),
+    hours,
+    minutes,
+    0
+  );
+  const jd = toJulianDay(localInstant);
+  const t = (jd - 2451545.0) / 36525.0;
+  const toRad = (deg: number) => (deg * Math.PI) / 180;
+
+  const lPrime = 218.3164477 + 481267.88123421 * t;
+  const dMean = 297.8501921 + 445267.1114034 * t;
+  const mSun = 357.5291092 + 35999.0502909 * t;
+  const mMoon = 134.9633964 + 477198.8675055 * t;
+  const fLat = 93.272095 + 483202.0175233 * t;
+
+  const lonDeg =
+    lPrime +
+    6.289 * Math.sin(toRad(mMoon)) +
+    1.274 * Math.sin(toRad(2 * dMean - mMoon)) +
+    0.658 * Math.sin(toRad(2 * dMean)) +
+    0.214 * Math.sin(toRad(2 * mMoon)) -
+    0.186 * Math.sin(toRad(mSun)) -
+    0.114 * Math.sin(toRad(2 * fLat));
+
+  const normLon = ((lonDeg % 360) + 360) % 360;
+  const signIdx = Math.floor(normLon / 30) % 12;
+  const degree = Number((normLon % 30).toFixed(1));
+  return {
+    sign: ZODIAC_ORDER[signIdx],
+    degree,
+  };
+}

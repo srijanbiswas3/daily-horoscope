@@ -40,7 +40,7 @@ import {
 import { COLORS, CosmicThemeId } from '../theme/colors';
 import { FONTS } from '../theme/fonts';
 import { useCosmicTheme } from '../theme/ThemeContext';
-import { calculateRisingSign } from '../utils/astronomy';
+import { calculateMoonSign, calculateRisingSign } from '../utils/astronomy';
 import { getPersonalizedChartData, PlanetBody } from '../api/natalChartService';
 import { getZodiacSignFromDob } from '../utils/zodiac';
 
@@ -141,6 +141,14 @@ export function ProfileScreen({
     };
   }, [hasValidDob, dob, birthTime]);
   const previewSign = hasValidDob ? getZodiacSignFromDob(dob) : null;
+  const previewMoonFallback = hasValidDob
+    ? calculateMoonSign({ dobIso: dob, birthTime })
+    : null;
+  const resolvedMoonSign = previewMoon?.sign ?? previewMoonFallback?.sign ?? null;
+  const resolvedMoonDegree =
+    previewMoon != null
+      ? Math.round(previewMoon.degrees_in_sign)
+      : previewMoonFallback?.degree ?? null;
   const previewRising = hasValidDob
     ? calculateRisingSign({
         dobIso: dob,
@@ -363,11 +371,12 @@ export function ProfileScreen({
           </View>
         ) : null}
 
-        {previewMoon ? (
+        {resolvedMoonSign ? (
           <View style={styles.signRow}>
             <Text style={styles.signLabel}>Moon Sign</Text>
             <Text style={styles.risingValue}>
-              {previewMoon.sign} ({Math.round(previewMoon.degrees_in_sign)}°)
+              {resolvedMoonSign}
+              {resolvedMoonDegree !== null ? ` (${resolvedMoonDegree}°)` : ''}
             </Text>
           </View>
         ) : null}
