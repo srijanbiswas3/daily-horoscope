@@ -29,62 +29,14 @@ export function PremiumGateCard({
       <View style={styles.headerRow}>
         <View style={[styles.iconCircle, { backgroundColor: theme.accentSoft }]}>
           <Ionicons name="lock-closed" size={16} color={theme.accent} />
-          {onTokenUnlockPress && tokenCtaLabel ? (
-        <Pressable
-          accessibilityRole="button"
-          accessibilityLabel={tokenCtaLabel}
-          style={({ pressed }) => [
-            styles.tokenCtaBtn,
-            { backgroundColor: theme.accentSoft, borderColor: theme.accentBorder },
-            pressed && styles.ctaPressed,
-          ]}
-          onPress={onTokenUnlockPress}
-        >
-          <Text style={[styles.tokenCtaText, { color: theme.accent }]}>
-            🪙 {tokenCtaLabel}
-          </Text>
-        </Pressable>
-      ) : null}
-    </View>
+        </View>
         <View style={styles.titleBlock}>
           <Text style={styles.title}>{title}</Text>
           <Text style={[styles.badge, { backgroundColor: theme.accent, color: theme.bg }]}>
             PLUS
           </Text>
-          {onTokenUnlockPress && tokenCtaLabel ? (
-        <Pressable
-          accessibilityRole="button"
-          accessibilityLabel={tokenCtaLabel}
-          style={({ pressed }) => [
-            styles.tokenCtaBtn,
-            { backgroundColor: theme.accentSoft, borderColor: theme.accentBorder },
-            pressed && styles.ctaPressed,
-          ]}
-          onPress={onTokenUnlockPress}
-        >
-          <Text style={[styles.tokenCtaText, { color: theme.accent }]}>
-            🪙 {tokenCtaLabel}
-          </Text>
-        </Pressable>
-      ) : null}
-    </View>
-        {onTokenUnlockPress && tokenCtaLabel ? (
-        <Pressable
-          accessibilityRole="button"
-          accessibilityLabel={tokenCtaLabel}
-          style={({ pressed }) => [
-            styles.tokenCtaBtn,
-            { backgroundColor: theme.accentSoft, borderColor: theme.accentBorder },
-            pressed && styles.ctaPressed,
-          ]}
-          onPress={onTokenUnlockPress}
-        >
-          <Text style={[styles.tokenCtaText, { color: theme.accent }]}>
-            🪙 {tokenCtaLabel}
-          </Text>
-        </Pressable>
-      ) : null}
-    </View>
+        </View>
+      </View>
 
       {fomoQuote ? (
         <View
@@ -95,23 +47,7 @@ export function PremiumGateCard({
         >
           <Ionicons name="flash" size={14} color={theme.accent} />
           <Text style={[styles.fomoText, { color: theme.accent }]}>{fomoQuote}</Text>
-          {onTokenUnlockPress && tokenCtaLabel ? (
-        <Pressable
-          accessibilityRole="button"
-          accessibilityLabel={tokenCtaLabel}
-          style={({ pressed }) => [
-            styles.tokenCtaBtn,
-            { backgroundColor: theme.accentSoft, borderColor: theme.accentBorder },
-            pressed && styles.ctaPressed,
-          ]}
-          onPress={onTokenUnlockPress}
-        >
-          <Text style={[styles.tokenCtaText, { color: theme.accent }]}>
-            🪙 {tokenCtaLabel}
-          </Text>
-        </Pressable>
-      ) : null}
-    </View>
+        </View>
       ) : null}
 
       <Text style={styles.description}>{description}</Text>
