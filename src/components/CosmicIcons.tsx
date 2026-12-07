@@ -1,0 +1,179 @@
+import React from 'react';
+import Svg, {
+  Circle,
+  Ellipse,
+  Line,
+  Path,
+} from 'react-native-svg';
+import { ZodiacElement } from '../utils/zodiac';
+
+export type PlanetIconId =
+  | 'sun'
+  | 'moon'
+  | 'mercury'
+  | 'venus'
+  | 'mars'
+  | 'jupiter'
+  | 'saturn';
+
+export function PlanetIcon({
+  planet,
+  size = 20,
+}: {
+  planet: PlanetIconId;
+  size?: number;
+}) {
+  switch (planet) {
+    case 'sun':
+      return (
+        <Svg width={size} height={size} viewBox="0 0 24 24">
+          <Circle cx={12} cy={12} r={5.5} fill="#F5C451" />
+          <Circle cx={12} cy={12} r={7.8} fill="rgba(245, 196, 81, 0.22)" />
+          <Line x1={12} y1={1.5} x2={12} y2={4.2} stroke="#F5C451" strokeWidth={1.6} strokeLinecap="round" />
+          <Line x1={12} y1={19.8} x2={12} y2={22.5} stroke="#F5C451" strokeWidth={1.6} strokeLinecap="round" />
+          <Line x1={1.5} y1={12} x2={4.2} y2={12} stroke="#F5C451" strokeWidth={1.6} strokeLinecap="round" />
+          <Line x1={19.8} y1={12} x2={22.5} y2={12} stroke="#F5C451" strokeWidth={1.6} strokeLinecap="round" />
+          <Line x1={4.6} y1={4.6} x2={6.5} y2={6.5} stroke="#F5C451" strokeWidth={1.5} strokeLinecap="round" />
+          <Line x1={17.5} y1={17.5} x2={19.4} y2={19.4} stroke="#F5C451" strokeWidth={1.5} strokeLinecap="round" />
+          <Line x1={19.4} y1={4.6} x2={17.5} y2={6.5} stroke="#F5C451" strokeWidth={1.5} strokeLinecap="round" />
+          <Line x1={6.5} y1={17.5} x2={4.6} y2={19.4} stroke="#F5C451" strokeWidth={1.5} strokeLinecap="round" />
+        </Svg>
+      );
+
+    case 'moon':
+      return (
+        <Svg width={size} height={size} viewBox="0 0 24 24">
+          <Path
+            d="M15.8 3.6a8.6 8.6 0 1 0 4.6 15.2 7.2 7.2 0 0 1-4.6-15.2Z"
+            fill="#E2E8F8"
+          />
+          <Circle cx={10.5} cy={11.5} r={1.1} fill="rgba(115, 124, 163, 0.45)" />
+          <Circle cx={12.8} cy={15.2} r={0.8} fill="rgba(115, 124, 163, 0.45)" />
+        </Svg>
+      );
+
+    case 'mercury':
+      // Spherical reddish-amber rocky planet with subtle crater detail
+      return (
+        <Svg width={size} height={size} viewBox="0 0 24 24">
+          <Circle cx={12} cy={12} r={7.5} fill="#D97254" />
+          <Circle cx={12} cy={12} r={9.2} fill="rgba(217, 114, 84, 0.18)" />
+          <Circle cx={9.5} cy={9.8} r={1.6} fill="#B85338" />
+          <Circle cx={14.6} cy={13.8} r={1.2} fill="#B85338" />
+          <Circle cx={14.2} cy={8.8} r={0.8} fill="#F29E85" />
+        </Svg>
+      );
+
+    case 'venus':
+      return (
+        <Svg width={size} height={size} viewBox="0 0 24 24">
+          <Circle cx={12} cy={12} r={7.5} fill="#E9B872" />
+          <Path
+            d="M6.2 10.5c3.5-1.4 8.2-1.2 11.6 0.4"
+            stroke="#F6D8A8"
+            strokeWidth={1.3}
+            fill="none"
+            strokeLinecap="round"
+          />
+          <Path
+            d="M7 14.5c3.2 1.1 7.2 0.9 10-0.3"
+            stroke="#C98E46"
+            strokeWidth={1.2}
+            fill="none"
+            strokeLinecap="round"
+          />
+        </Svg>
+      );
+
+    case 'mars':
+      return (
+        <Svg width={size} height={size} viewBox="0 0 24 24">
+          <Circle cx={12} cy={12} r={7.5} fill="#E05347" />
+          <Circle cx={12} cy={6.2} r={1.7} fill="#F6D5D2" />
+          <Circle cx={14.4} cy={13.5} r={1.8} fill="#A83228" />
+        </Svg>
+      );
+
+    case 'jupiter':
+      return (
+        <Svg width={size} height={size} viewBox="0 0 24 24">
+          <Circle cx={12} cy={12} r={8} fill="#D6A46E" />
+          <Line x1={5.2} y1={9.2} x2={18.8} y2={9.2} stroke="#A86B3E" strokeWidth={1.8} />
+          <Line x1={4.6} y1={13} x2={19.4} y2={13} stroke="#F0D2AE" strokeWidth={1.5} />
+          <Ellipse cx={14.5} cy={15.2} rx={2.1} ry={1.2} fill="#C95942" />
+        </Svg>
+      );
+
+    case 'saturn':
+      return (
+        <Svg width={size} height={size} viewBox="0 0 24 24">
+          <Circle cx={12} cy={12} r={5.8} fill="#D9BD78" />
+          <Ellipse
+            cx={12}
+            cy={12}
+            rx={10.5}
+            ry={3.4}
+            rotation={-22}
+            origin="12, 12"
+            stroke="#F5C451"
+            strokeWidth={1.6}
+            fill="none"
+          />
+        </Svg>
+      );
+  }
+}
+
+export function ElementIcon({
+  element,
+  size = 18,
+}: {
+  element: ZodiacElement;
+  size?: number;
+}) {
+  switch (element) {
+    case 'Fire':
+      return (
+        <Svg width={size} height={size} viewBox="0 0 24 24">
+          <Path
+            d="M12 2.5c2.2 3.2 5.5 5.4 5.5 10a5.5 5.5 0 1 1-11 0c0-2.5 1.1-4.8 2.6-6.5.2 1.6 1.2 2.6 2.2 2.9-.5-2.1 0-4.4.7-6.4Z"
+            fill="#FF7A45"
+          />
+        </Svg>
+      );
+
+    case 'Air':
+      return (
+        <Svg width={size} height={size} viewBox="0 0 24 24">
+          <Path
+            d="M3 9h12.5a2.5 2.5 0 1 0-2.4-3.1M3 13h15a2.5 2.5 0 1 1-2.4 3.1M3 17h9.5"
+            stroke="#7CC6FF"
+            strokeWidth={2}
+            strokeLinecap="round"
+            fill="none"
+          />
+        </Svg>
+      );
+
+    case 'Water':
+      return (
+        <Svg width={size} height={size} viewBox="0 0 24 24">
+          <Path
+            d="M12 3s6 6.7 6 11a6 6 0 1 1-12 0c0-4.3 6-11 6-11Z"
+            fill="#5AA9FF"
+          />
+        </Svg>
+      );
+
+    case 'Earth':
+      return (
+        <Svg width={size} height={size} viewBox="0 0 24 24">
+          <Path
+            d="M12 3.5c-4.5 2.2-7.5 6.3-7.5 10.7a7.5 7.5 0 0 0 15 0c0-4.4-3-8.5-7.5-10.7Z"
+            fill="#5AD19A"
+          />
+          <Line x1={12} y1={8} x2={12} y2={20} stroke="#0B0E1E" strokeWidth={1.6} strokeLinecap="round" />
+        </Svg>
+      );
+  }
+}

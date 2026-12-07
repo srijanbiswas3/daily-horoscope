@@ -15,6 +15,7 @@ import { getHoroscopeReading } from '../api/horoscopeService';
 import { getPersonalizedChartData, PersonalizedChartData } from '../api/natalChartService';
 import { HoroscopePeriod, HoroscopeReading } from '../api/types';
 import { AskStarsCard } from '../components/AskStarsCard';
+import { PlanetIcon } from '../components/CosmicIcons';
 import { CosmicSnapshot } from '../components/CosmicSnapshot';
 import { HoroscopeCard } from '../components/HoroscopeCard';
 import { RetentionBar } from '../components/RetentionBar';
@@ -328,11 +329,13 @@ export function TodayScreen({
 
         <View style={styles.triadRow}>
           <View style={styles.triadChip}>
-            <Text style={styles.triadText}>☉ {sign.name}</Text>
+            <PlanetIcon planet="sun" size={14} />
+            <Text style={styles.triadText}>{sign.name}</Text>
           </View>
           {chartData ? (
             <View style={styles.triadChip}>
-              <Text style={styles.triadText}>☾ {chartData.natal.moon.sign}</Text>
+              <PlanetIcon planet="moon" size={14} />
+              <Text style={styles.triadText}>{chartData.natal.moon.sign}</Text>
             </View>
           ) : null}
           {rising ? (
@@ -462,6 +465,9 @@ const styles = StyleSheet.create({
     gap: 8,
   },
   triadChip: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 5,
     backgroundColor: COLORS.surface,
     borderWidth: 1,
     borderColor: COLORS.border,

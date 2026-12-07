@@ -1,9 +1,9 @@
-import { Ionicons } from '@expo/vector-icons';
 import React from 'react';
 import { StyleSheet, Text, View } from 'react-native';
 import Svg, { Line, Polygon, Rect, Text as SvgText } from 'react-native-svg';
 import { VedicHouse, VedicInsights } from '../api/vedicChartService';
 import { COLORS } from '../theme/colors';
+import { PlanetIcon, PlanetIconId } from './CosmicIcons';
 
 interface VedicKundliCardProps {
   insights: VedicInsights;
@@ -133,27 +133,27 @@ export function VedicKundliCard({ insights }: VedicKundliCardProps) {
 
       <View style={styles.card}>
         <Text style={styles.sectionTitle}>Health, Wealth & Obstacles</Text>
-        <InsightBlock icon="fitness-outline" title="Health & Vitality" text={insights.health} />
-        <InsightBlock icon="cash-outline" title="Wealth & Prosperity" text={insights.wealth} />
-        <InsightBlock icon="shield-outline" title="Obstacles & Guidance" text={insights.obstacles} />
+        <InsightBlock planet="mars" title="Health & Vitality" text={insights.health} />
+        <InsightBlock planet="jupiter" title="Wealth & Prosperity" text={insights.wealth} />
+        <InsightBlock planet="saturn" title="Obstacles & Future Shift" text={insights.obstacles} />
       </View>
     </View>
   );
 }
 
 function InsightBlock({
-  icon,
+  planet,
   title,
   text,
 }: {
-  icon: keyof typeof Ionicons.glyphMap;
+  planet: PlanetIconId;
   title: string;
   text: string;
 }) {
   return (
     <View style={styles.insightBlock}>
       <View style={styles.insightHeader}>
-        <Ionicons name={icon} size={16} color={COLORS.accent} />
+        <PlanetIcon planet={planet} size={18} />
         <Text style={styles.insightTitle}>{title}</Text>
       </View>
       <Text style={styles.insightText}>{text}</Text>

@@ -5,6 +5,7 @@ import { COLORS } from '../theme/colors';
 import { getBirthdayStats } from '../utils/date';
 import { getDestinyNumber, getLifePathNumber } from '../utils/numerology';
 import { ZodiacSignInfo } from '../utils/zodiac';
+import { ElementIcon, PlanetIcon, PlanetIconId } from './CosmicIcons';
 
 interface CosmicSnapshotProps {
   name: string;
@@ -30,11 +31,11 @@ export function CosmicSnapshot({ name, dob, sign, chartData }: CosmicSnapshotPro
           </View>
 
           <View style={styles.planetsRow}>
-            <PlanetChip label="Sun" sign={chartData.natal.sun.sign} deg={chartData.natal.sun.degrees_in_sign} />
-            <PlanetChip label="Moon" sign={chartData.natal.moon.sign} deg={chartData.natal.moon.degrees_in_sign} />
-            <PlanetChip label="Mercury" sign={chartData.natal.mercury.sign} deg={chartData.natal.mercury.degrees_in_sign} />
-            <PlanetChip label="Venus" sign={chartData.natal.venus.sign} deg={chartData.natal.venus.degrees_in_sign} />
-            <PlanetChip label="Mars" sign={chartData.natal.mars.sign} deg={chartData.natal.mars.degrees_in_sign} />
+            <PlanetChip planet="sun" label="Sun" sign={chartData.natal.sun.sign} deg={chartData.natal.sun.degrees_in_sign} />
+            <PlanetChip planet="moon" label="Moon" sign={chartData.natal.moon.sign} deg={chartData.natal.moon.degrees_in_sign} />
+            <PlanetChip planet="mercury" label="Mercury" sign={chartData.natal.mercury.sign} deg={chartData.natal.mercury.degrees_in_sign} />
+            <PlanetChip planet="venus" label="Venus" sign={chartData.natal.venus.sign} deg={chartData.natal.venus.degrees_in_sign} />
+            <PlanetChip planet="mars" label="Mars" sign={chartData.natal.mars.sign} deg={chartData.natal.mars.degrees_in_sign} />
           </View>
 
           {chartData.activeTransits.length > 0 ? (
@@ -60,7 +61,10 @@ export function CosmicSnapshot({ name, dob, sign, chartData }: CosmicSnapshotPro
       <View style={styles.grid}>
         <View style={styles.tile}>
           <Text style={styles.tileLabel}>Element</Text>
-          <Text style={styles.tileValue}>{sign.element}</Text>
+          <View style={styles.tileValueRow}>
+            <ElementIcon element={sign.element} size={18} />
+            <Text style={styles.tileValue}>{sign.element}</Text>
+          </View>
         </View>
         <View style={styles.tile}>
           <Text style={styles.tileLabel}>Ruling Planet</Text>
@@ -105,13 +109,26 @@ export function CosmicSnapshot({ name, dob, sign, chartData }: CosmicSnapshotPro
   );
 }
 
-function PlanetChip({ label, sign, deg }: { label: string; sign: string; deg: number }) {
+function PlanetChip({
+  planet,
+  label,
+  sign,
+  deg,
+}: {
+  planet: PlanetIconId;
+  label: string;
+  sign: string;
+  deg: number;
+}) {
   return (
     <View style={styles.planetChip}>
-      <Text style={styles.planetLabel}>{label}</Text>
-      <Text style={styles.planetValue}>
-        {sign} {deg.toFixed(0)}°
-      </Text>
+      <PlanetIcon planet={planet} size={22} />
+      <View>
+        <Text style={styles.planetLabel}>{label}</Text>
+        <Text style={styles.planetValue}>
+          {sign} {deg.toFixed(0)}°
+        </Text>
+      </View>
     </View>
   );
 }
@@ -159,13 +176,15 @@ const styles = StyleSheet.create({
     gap: 8,
   },
   planetChip: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 8,
     backgroundColor: COLORS.surfaceAlt,
     borderWidth: 1,
     borderColor: COLORS.border,
     borderRadius: 10,
     paddingHorizontal: 10,
-    paddingVertical: 7,
-    gap: 2,
+    paddingVertical: 8,
   },
   planetLabel: {
     fontSize: 11,
@@ -222,6 +241,11 @@ const styles = StyleSheet.create({
     fontSize: 15,
     color: COLORS.textPrimary,
     fontWeight: '600',
+  },
+  tileValueRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 6,
   },
   numerologyCard: {
     backgroundColor: COLORS.surface,

@@ -88,6 +88,24 @@ function getHouseFromMoon(planetSign: string, moonSign: string): number {
   return ((pIdx - mIdx + 12) % 12) + 1;
 }
 
+function getNextSignName(currentSign: string): string {
+  const idx = signIndex(currentSign);
+  return VEDIC_SIGNS[(idx + 1) % 12];
+}
+
+function estimateSignShiftTimeline(
+  degreesInSign: number,
+  avgDegPerDay: number
+): string {
+  const remainingDeg = Math.max(0.5, 30 - degreesInSign);
+  const days = Math.round(remainingDeg / avgDegPerDay);
+  if (days >= 45) {
+    const months = Math.max(1, Math.round(days / 30));
+    return `~${months} month${months > 1 ? 's' : ''}`;
+  }
+  return `~${days} day${days > 1 ? 's' : ''}`;
+}
+
 function isKaalSarpPresent(bodies: Record<string, SiderealBody>): boolean {
   const rahu = bodies.rahu?.longitude;
   const ketu = bodies.ketu?.longitude;
@@ -239,18 +257,41 @@ export async function getVedicChartInsights(
   const venusHouse = getHouseFromMoon(venus.sign, moonSign);
   const skyJupiter = sky.bodies.jupiter;
   const skyJupiterHouse = getHouseFromMoon(skyJupiter.sign, moonSign);
+  const skyMars = sky.bodies.mars;
+  const skyMarsHouse = getHouseFromMoon(skyMars.sign, moonSign);
 
-  const health = `Your Chandra Rashi is ${moonSign} (${moon.nakshatra ?? 'Sidereal'} Pada ${
-    moon.pada ?? 1
-  }) with Natal Sun in ${sun.sign}. Today’s Moon in ${
-    sky.bodies.moon.sign
-  } shapes your physical stamina and sleep rhythm—prioritize steady hydration and rest.`;
+  const saturnNextSign = getNextSignName(skySaturn.sign);
+  const saturnNextHouse = getHouseFromMoon(saturnNextSign, moonSign);
+  const saturnShiftEta = estimateSignShiftTimeline(skySaturn.degrees_in_sign, 0.033);
 
-  const wealth = `Natal Jupiter (Guru) in ${jupiter.sign} (House ${jupiterHouse}) and Venus (Shukra) in ${venus.sign} (House ${venusHouse}) anchor your prosperity pattern. Today’s Jupiter transit in ${skyJupiter.sign} (House ${skyJupiterHouse}) favors long-term value over impulse spending.`;
+  const jupiterNextSign = getNextSignName(skyJupiter.sign);
+  const jupiterNextHouse = getHouseFromMoon(jupiterNextSign, moonSign);
+  const jupiterShiftEta = estimateSignShiftTimeline(skyJupiter.degrees_in_sign, 0.083);
 
-  const obstacles = sadeSatiActive
-    ? `Saturn transiting House ${saturnTransitHouse} (${skySaturn.sign}) tests patience and structure. Avoid shortcuts, double-check commitments, and lean on disciplined routines.`
-    : `Natal Saturn in ${saturn.sign} and Rahu in ${rahu.sign} highlight where overthinking can slow momentum. Clear one pending task early to unlock smooth progress.`;
+  const marsNextSign = getNextSignName(skyMars.sign);
+  const marsShiftEta = estimateSignShiftTimeline(skyMars.degrees_in_sign, 0.52);
+
+  const health =
+    `Mars (Mangal) represents physical vitality, drive, and stamina, while your Moon (${moonSign}, ${
+      moon.nakshatra ?? 'Sidereal'
+    } Pada ${moon.pada ?? 1}) governs emotional balance and sleep. ` +
+    `Currently, transiting Mars is at ${skyMars.degrees_in_sign.toFixed(1)}° ${skyMars.sign} in House ${skyMarsHouse} from your Moon${
+      skyMars.retrograde ? ' (retrograde, urging you to pace yourself)' : ''
+    }, alongside Natal Sun in ${sun.sign}. ` +
+    `As Mars moves into ${marsNextSign} in ${marsShiftEta}, physical energy stabilizes and tension eases.`;
+
+  const wealth =
+    `Jupiter (Guru) represents growth, wisdom, and long-term prosperity, while Venus (Shukra) governs comfort and cash flow. ` +
+    `Your natal Jupiter sits in ${jupiter.sign} (House ${jupiterHouse}) and Venus in ${venus.sign} (House ${venusHouse}). ` +
+    `Today, transiting Jupiter at ${skyJupiter.degrees_in_sign.toFixed(1)}° ${skyJupiter.sign} activates House ${skyJupiterHouse} from your Moon, favoring steady saving and skill-building. ` +
+    `When Jupiter shifts into ${jupiterNextSign} (House ${jupiterNextHouse}) in ${jupiterShiftEta}, new financial momentum and opportunities open up.`;
+
+  const obstacles =
+    `Saturn (Shani) represents karma, discipline, and delays that test your foundation. ` +
+    `Currently, Saturn is at ${skySaturn.degrees_in_sign.toFixed(1)}° ${skySaturn.sign} in your House ${saturnTransitHouse} from Moon` +
+    `${skySaturn.retrograde ? ' (retrograde, bringing old pending tasks back for review)' : ''}` +
+    `${sadeSatiActive ? ' — an active Sade Sati phase that rewards patience and careful planning.' : '.'} ` +
+    `Saturn will move into ${saturnNextSign} (House ${saturnNextHouse}) in ${saturnShiftEta}, resolving this slow-moving friction and clearing the path ahead.`;
 
   return {
     timeKnown,
