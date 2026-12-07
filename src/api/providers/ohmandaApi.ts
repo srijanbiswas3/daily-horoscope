@@ -1,3 +1,4 @@
+import { fetchWithTimeout } from '../../utils/fetchWithTimeout';
 import { HoroscopeProvider, HoroscopeReading, HoroscopeRequest } from '../types';
 
 const BASE_URL = 'https://ohmanda.com/api/horoscope';
@@ -22,36 +23,30 @@ export const ohmandaApiProvider: HoroscopeProvider = {
     }
 
     const url = `${BASE_URL}/${request.sign.toLowerCase()}`;
-    const controller = new AbortController();
-    const timer = setTimeout(() => controller.abort(), REQUEST_TIMEOUT_MS);
+    const response = await fetchWithTimeout(
+      url,
+      { method: 'GET', headers: { Accept: 'application/json' } },
+      REQUEST_TIMEOUT_MS,
+      'Request to Ohmanda API timed out'
+    );
 
-    try {
-      const response = await fetch(url, {
-        method: 'GET',
-        headers: { Accept: 'application/json' },
-        signal: controller.signal,
-      });
-
-      if (!response.ok) {
-        throw new Error(`Ohmanda API returned HTTP ${response.status}`);
-      }
-
-      const json = (await response.json()) as OhmandaPayload;
-      if (!json.horoscope || typeof json.horoscope !== 'string' || !json.horoscope.trim()) {
-        throw new Error('Ohmanda API returned an empty reading');
-      }
-
-      return {
-        sign: request.sign,
-        period: 'daily',
-        day: 'today',
-        dateLabel: json.date ?? 'Today',
-        text: json.horoscope.trim(),
-        providerName: this.name,
-        fetchedAt: new Date().toISOString(),
-      };
-    } finally {
-      clearTimeout(timer);
+    if (!response.ok) {
+      throw new Error(`Ohmanda API returned HTTP ${response.status}`);
     }
+
+    const json = (await response.json()) as OhmandaPayload;
+    if (!json.horoscope || typeof json.horoscope !== 'string' || !json.horoscope.trim()) {
+      throw new Error('Ohmanda API returned an empty reading');
+    }
+
+    return {
+      sign: request.sign,
+      period: 'daily',
+      day: 'today',
+      dateLabel: json.date ?? 'Today',
+      text: json.horoscope.trim(),
+      providerName: this.name,
+      fetchedAt: new Date().toISOString(),
+    };
   },
 };

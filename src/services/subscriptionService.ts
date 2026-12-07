@@ -5,11 +5,20 @@ export type PlanTier = 'free' | 'premium';
 
 const PLAN_STORAGE_KEY = 'daily_horoscope_plan_tier_v1';
 const TOKENS_STORAGE_KEY = 'daily_horoscope_tokens_balance_v1';
+const UNLOCKS_STORAGE_KEY = 'daily_horoscope_token_unlocks_v1';
 const DEFAULT_STARTER_TOKENS = 15;
 export const TOKEN_COST_PER_QUESTION = 5;
 
+export type TokenUnlockFeature =
+  | 'ai_question'
+  | 'compatibility_match'
+  | 'dosha_reveal'
+  | 'theme';
+
 export function isDevMode(): boolean {
-  return typeof __DEV__ !== 'undefined' && __DEV__;
+  const devFlag =
+    process.env.EXPO_PUBLIC_ENABLE_DEV_TOOLS?.trim().toLowerCase() === 'true';
+  return (typeof __DEV__ !== 'undefined' && __DEV__) || devFlag;
 }
 
 export function getConfiguredCouponCode(): string | null {
@@ -98,15 +107,166 @@ async function persistTokenBalance(nextBalance: number, userId?: string | null):
   return clamped;
 }
 
+interface LocalUnlockEntry {
+  key: string;
+  unlockedAt: number;
+}
+
+async function recordLocalUnlock(
+  feature: TokenUnlockFeature,
+  targetKey: string
+): Promise<void> {
+  if (!targetKey || feature === 'ai_question') return;
+  try {
+    const raw = await AsyncStorage.getItem(UNLOCKS_STORAGE_KEY);
+    const parsed = raw ? (JSON.parse(raw) as Record<string, (string | LocalUnlockEntry)[]>) : {};
+    const list = Array.isArray(parsed[feature]) ? parsed[feature] : [];
+    const filtered = list.filter(
+      (item) => (typeof item === 'string' ? item : item.key) !== targetKey
+    );
+    filtered.push({ key: targetKey, unlockedAt: Date.now() });
+    parsed[feature] = filtered;
+    await AsyncStorage.setItem(UNLOCKS_STORAGE_KEY, JSON.stringify(parsed));
+  } catch {
+    // Ignore cache write errors
+  }
+}
+
+export async function loadUnlockedTargets(
+  feature: TokenUnlockFeature,
+  userId?: string | null,
+  maxAgeHours?: number
+): Promise<string[]> {
+  const cutoffMs =
+    typeof maxAgeHours === 'number' && maxAgeHours > 0
+      ? Date.now() - maxAgeHours * 60 * 60 * 1000
+      : 0;
+
+  let localEntries: LocalUnlockEntry[] = [];
+  try {
+    const raw = await AsyncStorage.getItem(UNLOCKS_STORAGE_KEY);
+    const parsed = raw ? (JSON.parse(raw) as Record<string, (string | LocalUnlockEntry)[]>) : {};
+    if (Array.isArray(parsed[feature])) {
+      localEntries = parsed[feature]
+        .map((item) =>
+          typeof item === 'string'
+            ? { key: item, unlockedAt: cutoffMs > 0 ? 0 : Date.now() }
+            : item
+        )
+        .filter((entry) => entry && typeof entry.key === 'string' && entry.unlockedAt >= cutoffMs);
+    }
+  } catch {
+    localEntries = [];
+  }
+
+  const localKeys = localEntries.map((e) => e.key);
+
+  if (userId) {
+    const supabase = getSupabaseClient();
+    if (supabase) {
+      let query = supabase
+        .from('token_unlocks')
+        .select('target_key, created_at')
+        .eq('user_id', userId)
+        .eq('feature', feature);
+
+      if (cutoffMs > 0) {
+        query = query.gte('created_at', new Date(cutoffMs).toISOString());
+      }
+
+      const { data, error } = await query;
+
+      if (!error && Array.isArray(data)) {
+        const cloudEntries: LocalUnlockEntry[] = data
+          .filter((row) => typeof row.target_key === 'string' && row.target_key.length > 0)
+          .map((row) => ({
+            key: row.target_key as string,
+            unlockedAt: row.created_at ? new Date(row.created_at).getTime() : Date.now(),
+          }));
+
+        const mergedMap = new Map<string, number>();
+        for (const e of [...localEntries, ...cloudEntries]) {
+          const prev = mergedMap.get(e.key) ?? 0;
+          if (e.unlockedAt >= prev) mergedMap.set(e.key, e.unlockedAt);
+        }
+        const mergedEntries: LocalUnlockEntry[] = Array.from(mergedMap.entries()).map(
+          ([key, unlockedAt]) => ({ key, unlockedAt })
+        );
+
+        try {
+          const raw = await AsyncStorage.getItem(UNLOCKS_STORAGE_KEY);
+          const parsed = raw ? (JSON.parse(raw) as Record<string, (string | LocalUnlockEntry)[]>) : {};
+          parsed[feature] = mergedEntries;
+          await AsyncStorage.setItem(UNLOCKS_STORAGE_KEY, JSON.stringify(parsed));
+        } catch {
+          // Ignore cache write errors
+        }
+        return mergedEntries.map((e) => e.key);
+      }
+    }
+  }
+
+  return Array.from(new Set(localKeys));
+}
+
 export async function spendCosmicToken(
   userId?: string | null,
-  cost: number = TOKEN_COST_PER_QUESTION
+  cost: number = TOKEN_COST_PER_QUESTION,
+  feature: TokenUnlockFeature = 'ai_question',
+  targetKey: string = ''
 ): Promise<{ ok: boolean; remaining: number }> {
-  const current = await loadTokenBalance(userId);
+  if (userId) {
+    const supabase = getSupabaseClient();
+    if (supabase) {
+      const { data, error } = await supabase.rpc('spend_cosmic_tokens', {
+        p_cost: cost,
+        p_feature: feature,
+        p_target_key: targetKey,
+      });
+
+      if (!error && data && typeof data === 'object') {
+        const result = data as { ok?: boolean; remaining?: number };
+        const remaining =
+          typeof result.remaining === 'number'
+            ? result.remaining
+            : await loadTokenBalance(userId);
+        await AsyncStorage.setItem(TOKENS_STORAGE_KEY, String(remaining));
+        if (result.ok) {
+          await recordLocalUnlock(feature, targetKey);
+          return { ok: true, remaining };
+        }
+        return { ok: false, remaining };
+      }
+
+      // If RPC isn't deployed yet, verify balance server-side before deducting
+      const { data: profileRow } = await supabase
+        .from('profiles')
+        .select('tokens_balance')
+        .eq('id', userId)
+        .maybeSingle();
+
+      const serverBalance =
+        typeof profileRow?.tokens_balance === 'number'
+          ? profileRow.tokens_balance
+          : await loadTokenBalance(userId);
+
+      if (serverBalance < cost) {
+        await AsyncStorage.setItem(TOKENS_STORAGE_KEY, String(serverBalance));
+        return { ok: false, remaining: serverBalance };
+      }
+
+      const remaining = await persistTokenBalance(serverBalance - cost, userId);
+      await recordLocalUnlock(feature, targetKey);
+      return { ok: true, remaining };
+    }
+  }
+
+  const current = await loadTokenBalance(null);
   if (current < cost) {
     return { ok: false, remaining: current };
   }
-  const remaining = await persistTokenBalance(current - cost, userId);
+  const remaining = await persistTokenBalance(current - cost, null);
+  await recordLocalUnlock(feature, targetKey);
   return { ok: true, remaining };
 }
 

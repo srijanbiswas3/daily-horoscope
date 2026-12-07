@@ -1,6 +1,7 @@
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { toBirthUtcIso } from '../utils/birthTime';
 import { toLocalIsoDate } from '../utils/date';
+import { fetchWithTimeout } from '../utils/fetchWithTimeout';
 import { getCachedOrFetchNatal } from './natalChartService';
 
 const PLANETARY_URL = 'https://freehoroscopeapi.com/api/v1/planetary-positions';
@@ -134,26 +135,14 @@ async function fetchSidereal(datetimeIso?: string): Promise<SiderealResponse> {
   const params = new URLSearchParams({ zodiac: 'sidereal' });
   if (datetimeIso) params.set('datetime', datetimeIso);
 
-  const controller = new AbortController();
-  let timedOut = false;
-  const timer = setTimeout(() => {
-    timedOut = true;
-    controller.abort();
-  }, TIMEOUT_MS);
-
-  try {
-    const res = await fetch(`${PLANETARY_URL}?${params.toString()}`, {
-      headers: { Accept: 'application/json' },
-      signal: controller.signal,
-    });
-    if (!res.ok) throw new Error(`Vedic planetary API error (${res.status})`);
-    return (await res.json()) as SiderealResponse;
-  } catch (err) {
-    if (timedOut) throw new Error('Vedic chart request timed out');
-    throw err;
-  } finally {
-    clearTimeout(timer);
-  }
+  const res = await fetchWithTimeout(
+    `${PLANETARY_URL}?${params.toString()}`,
+    { headers: { Accept: 'application/json' } },
+    TIMEOUT_MS,
+    'Vedic chart request timed out'
+  );
+  if (!res.ok) throw new Error(`Vedic planetary API error (${res.status})`);
+  return (await res.json()) as SiderealResponse;
 }
 
 async function getCachedNatalSidereal(isoUtc: string): Promise<SiderealResponse> {

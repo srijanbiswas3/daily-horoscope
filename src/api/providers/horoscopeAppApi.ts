@@ -1,3 +1,4 @@
+import { fetchWithTimeout } from '../../utils/fetchWithTimeout';
 import { HoroscopeProvider, HoroscopeReading, HoroscopeRequest } from '../types';
 
 const BASE_URL = 'https://horoscope-app-api.vercel.app/api/v1/get-horoscope';
@@ -37,58 +38,43 @@ export const horoscopeAppApiProvider: HoroscopeProvider = {
     }
 
     const url = `${BASE_URL}/${request.period}?${params.toString()}`;
-    const controller = new AbortController();
-    let timedOut = false;
-    const timer = setTimeout(() => {
-      timedOut = true;
-      controller.abort();
-    }, REQUEST_TIMEOUT_MS);
+    const response = await fetchWithTimeout(
+      url,
+      { method: 'GET', headers: { Accept: 'application/json' } },
+      REQUEST_TIMEOUT_MS,
+      'Request to Horoscope App API timed out'
+    );
 
-    try {
-      const response = await fetch(url, {
-        method: 'GET',
-        headers: { Accept: 'application/json' },
-        signal: controller.signal,
-      });
-
-      if (!response.ok) {
-        throw new Error(`Horoscope App API returned HTTP ${response.status}`);
-      }
-
-      const json = (await response.json()) as HoroscopeAppApiPayload;
-      const text =
-        json.data?.horoscope_data ??
-        json.data?.horoscope ??
-        json.horoscope_data ??
-        json.horoscope;
-
-      if (!text || typeof text !== 'string' || !text.trim()) {
-        throw new Error('Horoscope App API returned an empty reading');
-      }
-
-      const dateLabel =
-        json.data?.date ??
-        json.data?.week ??
-        json.data?.month ??
-        json.date ??
-        (request.period === 'daily' ? request.day ?? 'today' : request.period);
-
-      return {
-        sign: request.sign,
-        period: request.period,
-        day: request.period === 'daily' ? request.day ?? 'today' : undefined,
-        dateLabel: String(dateLabel),
-        text: text.trim(),
-        providerName: this.name,
-        fetchedAt: new Date().toISOString(),
-      };
-    } catch (err) {
-      if (timedOut) {
-        throw new Error('Request to Horoscope App API timed out');
-      }
-      throw err;
-    } finally {
-      clearTimeout(timer);
+    if (!response.ok) {
+      throw new Error(`Horoscope App API returned HTTP ${response.status}`);
     }
+
+    const json = (await response.json()) as HoroscopeAppApiPayload;
+    const text =
+      json.data?.horoscope_data ??
+      json.data?.horoscope ??
+      json.horoscope_data ??
+      json.horoscope;
+
+    if (!text || typeof text !== 'string' || !text.trim()) {
+      throw new Error('Horoscope App API returned an empty reading');
+    }
+
+    const dateLabel =
+      json.data?.date ??
+      json.data?.week ??
+      json.data?.month ??
+      json.date ??
+      (request.period === 'daily' ? request.day ?? 'today' : request.period);
+
+    return {
+      sign: request.sign,
+      period: request.period,
+      day: request.period === 'daily' ? request.day ?? 'today' : undefined,
+      dateLabel: String(dateLabel),
+      text: text.trim(),
+      providerName: this.name,
+      fetchedAt: new Date().toISOString(),
+    };
   },
 };

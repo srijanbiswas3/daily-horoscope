@@ -2,6 +2,7 @@ import AsyncStorage from '@react-native-async-storage/async-storage';
 import { Platform } from 'react-native';
 import { getSupabaseClient } from '../lib/supabase';
 import { toLocalIsoDate } from '../utils/date';
+import { fetchWithTimeout } from '../utils/fetchWithTimeout';
 import { HoroscopePeriod } from './types';
 
 export interface AiHoroscopeInsight {
@@ -84,11 +85,16 @@ export async function fetchAiHoroscope(
     }
   }
 
-  const response = await fetch(getApiEndpoint(), {
-    method: 'POST',
-    headers,
-    body: JSON.stringify(params),
-  });
+  const response = await fetchWithTimeout(
+    getApiEndpoint(),
+    {
+      method: 'POST',
+      headers,
+      body: JSON.stringify(params),
+    },
+    12000,
+    'Cosmic translator timed out'
+  );
 
   if (!response.ok) {
     throw new Error('Unable to reach the cosmic translator right now.');

@@ -43,6 +43,7 @@ import {
   PlanTier,
   savePlanTier,
   spendCosmicToken,
+  TokenUnlockFeature,
 } from './src/services/subscriptionService';
 import {
   hasSeenWelcome,
@@ -191,8 +192,12 @@ export default function App() {
     setShowOnboardingModal(false);
   };
 
-  const handleSpendToken = async (cost?: number): Promise<boolean> => {
-    const res = await spendCosmicToken(userId, cost);
+  const handleSpendToken = async (
+    cost?: number,
+    feature: TokenUnlockFeature = 'ai_question',
+    targetKey: string = ''
+  ): Promise<boolean> => {
+    const res = await spendCosmicToken(userId, cost, feature, targetKey);
     setTokensBalance(res.remaining);
     return res.ok;
   };
@@ -258,6 +263,7 @@ export default function App() {
                   {activeTab === 'vedic' && (
                     <VedicScreen
                       profile={profile}
+                      userId={userId}
                       isPremium={isPremium}
                       tokensBalance={tokensBalance}
                       onSpendToken={handleSpendToken}
@@ -267,6 +273,8 @@ export default function App() {
                   )}
                   {activeTab === 'explore' && (
                     <ExploreScreen
+                      userId={userId}
+                      userDob={profile?.dob}
                       isPremium={isPremium}
                       tokensBalance={tokensBalance}
                       onSpendToken={handleSpendToken}

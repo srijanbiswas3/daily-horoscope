@@ -32,6 +32,45 @@ export function reduceNumerologyNumber(value: number): number {
   return current;
 }
 
+const MULANK_PLANETS: Record<number, string> = {
+  1: 'Sun (Surya)',
+  2: 'Moon (Chandra)',
+  3: 'Jupiter (Guru)',
+  4: 'Rahu',
+  5: 'Mercury (Budha)',
+  6: 'Venus (Shukra)',
+  7: 'Ketu',
+  8: 'Saturn (Shani)',
+  9: 'Mars (Mangal)',
+};
+
+/**
+ * Calculates the Vedic Mulank (Birth Day Number, 1-9) from YYYY-MM-DD.
+ * Mulank always reduces the day of the month to a single digit (1-9).
+ */
+export function getMulankNumber(dobIso: string): {
+  number: number;
+  planet: string;
+  title: string;
+  summary: string;
+} {
+  const dob = parseLocalIsoDate(dobIso);
+  let current = Math.max(1, dob.getDate());
+  while (current > 9) {
+    let sum = 0;
+    for (const ch of String(current)) {
+      sum += Number(ch);
+    }
+    current = sum;
+  }
+  const meaning = NUMBER_MEANINGS[current];
+  return {
+    number: current,
+    planet: MULANK_PLANETS[current] ?? 'Sun (Surya)',
+    ...meaning,
+  };
+}
+
 /**
  * Calculates the Pythagorean Life Path Number from a YYYY-MM-DD date of birth.
  */

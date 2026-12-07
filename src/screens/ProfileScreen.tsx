@@ -25,14 +25,18 @@ import {
   hasRedeemedReferral,
   redeemReferralCode,
 } from '../services/referralService';
-import { PlanTier } from '../services/subscriptionService';
+import {
+  loadUnlockedTargets,
+  PlanTier,
+  TokenUnlockFeature,
+} from '../services/subscriptionService';
 import { loadWidgetTeaser, WidgetTeaserData } from '../services/widgetService';
 import {
   clearHoroscopeCache,
   ProfileExtraFields,
   UserProfile,
 } from '../storage/profileStorage';
-import { COLORS } from '../theme/colors';
+import { COLORS, CosmicThemeId } from '../theme/colors';
 import { FONTS } from '../theme/fonts';
 import { useCosmicTheme } from '../theme/ThemeContext';
 import { calculateRisingSign } from '../utils/astronomy';
@@ -44,7 +48,11 @@ interface ProfileScreenProps {
   userEmail?: string | null;
   planTier: PlanTier;
   tokensBalance: number;
-  onSpendToken?: (cost?: number) => Promise<boolean>;
+  onSpendToken?: (
+    cost?: number,
+    feature?: TokenUnlockFeature,
+    targetKey?: string
+  ) => Promise<boolean>;
   onTokensUpdated: () => void;
   onOpenStore: () => void;
   onJumpToToday: () => void;
@@ -96,7 +104,14 @@ export function ProfileScreen({
     loadWidgetTeaser().then(setWidgetTeaser);
     getOrCreateReferralCode(userId).then(setMyReferralCode);
     hasRedeemedReferral().then(setAlreadyRedeemedRef);
-  }, [userId]);
+    loadUnlockedTargets('theme', userId)
+      .then((keys) => {
+        keys.forEach((k) => {
+          unlockTheme(k as CosmicThemeId);
+        });
+      })
+      .catch(() => {});
+  }, [userId, unlockTheme]);
 
   const supabaseEnabled = isSupabaseConfigured();
   const hasValidDob = /^\d{4}-\d{2}-\d{2}$/.test(dob);
@@ -446,7 +461,7 @@ export function ProfileScreen({
                       onOpenStore();
                       return;
                     }
-                    const ok = await onSpendToken(25);
+                    const ok = await onSpendToken(25, 'theme', targetTheme.id);
                     if (ok) {
                       unlockTheme(targetTheme.id);
                       setThemeId(targetTheme.id);
@@ -930,10 +945,12 @@ const styles = StyleSheet.create({
   themeGrid: {
     flexDirection: 'row',
     flexWrap: 'wrap',
+    justifyContent: 'space-between',
     gap: 10,
   },
   themeOption: {
-    width: '48.3%',
+    width: '47%',
+    flexGrow: 1,
     backgroundColor: COLORS.surfaceAlt,
     borderWidth: 1,
     borderColor: COLORS.border,

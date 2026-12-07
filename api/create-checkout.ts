@@ -1,17 +1,15 @@
-// Vercel Serverless Function: Stripe Payment Gateway Checkout Session
+// Vercel Serverless Function: Hardened Stripe Payment Gateway Checkout Session
 // Set STRIPE_SECRET_KEY in Vercel Environment Variables to enable live checkout.
 
-interface ReqLike {
-  method?: string;
-  body?: unknown;
-}
-
-interface ResLike {
-  status: (code: number) => ResLike;
-  setHeader: (name: string, value: string) => void;
-  json: (data: unknown) => void;
-  end: () => void;
-}
+import {
+  ApiReqLike,
+  ApiResLike,
+  applySecurityCors,
+  checkRateLimit,
+  getClientIp,
+  isAllowedReturnUrl,
+  verifySupabaseBearerUser,
+} from './_security';
 
 interface CheckoutRequest {
   productId?: string;
@@ -36,10 +34,31 @@ const PRODUCT_CATALOG: Record<
   pack_100: { title: '100 Cosmic Tokens', amountCents: 1299, mode: 'payment' },
 };
 
-export default async function handler(req: ReqLike, res: ResLike) {
-  res.setHeader('Access-Control-Allow-Origin', '*');
-  res.setHeader('Access-Control-Allow-Methods', 'POST, OPTIONS');
-  res.setHeader('Access-Control-Allow-Headers', 'Content-Type, Authorization');
+async function fetchVerifiedStreakDays(userId: string): Promise<number> {
+  const supabaseUrl = process.env.EXPO_PUBLIC_SUPABASE_URL?.trim();
+  const serviceRoleKey = process.env.SUPABASE_SERVICE_ROLE_KEY?.trim();
+  if (!supabaseUrl || !serviceRoleKey) return 0;
+
+  try {
+    const res = await fetch(
+      `${supabaseUrl}/rest/v1/profiles?id=eq.${encodeURIComponent(userId)}&select=current_streak`,
+      {
+        headers: {
+          apikey: serviceRoleKey,
+          Authorization: `Bearer ${serviceRoleKey}`,
+        },
+      }
+    );
+    if (!res.ok) return 0;
+    const rows = (await res.json()) as Array<{ current_streak?: number }>;
+    return typeof rows[0]?.current_streak === 'number' ? rows[0].current_streak : 0;
+  } catch {
+    return 0;
+  }
+}
+
+export default async function handler(req: ApiReqLike, res: ApiResLike) {
+  applySecurityCors(req, res, 'POST, OPTIONS');
 
   if (req.method === 'OPTIONS') {
     res.status(204).end();
@@ -51,33 +70,62 @@ export default async function handler(req: ReqLike, res: ResLike) {
     return;
   }
 
+  const ip = getClientIp(req);
+  const limit = checkRateLimit(`checkout:${ip}`, 10, 60_000);
+  if (!limit.allowed) {
+    res.setHeader('Retry-After', String(limit.retryAfterSec));
+    res.status(429).json({ gatewayConfigured: true, error: 'Too many checkout attempts. Please wait a minute.' });
+    return;
+  }
+
   const stripeKey = process.env.STRIPE_SECRET_KEY?.trim();
   if (!stripeKey) {
     res.status(200).json({ gatewayConfigured: false });
     return;
   }
 
-  const body = (typeof req.body === 'string' ? JSON.parse(req.body) : req.body ?? {}) as CheckoutRequest;
+  const auth = await verifySupabaseBearerUser(req);
+  if (auth.configured && !auth.userId) {
+    res.status(401).json({ gatewayConfigured: true, error: 'Please sign in before checkout.' });
+    return;
+  }
+
+  let body: CheckoutRequest;
+  try {
+    body = (typeof req.body === 'string' ? JSON.parse(req.body) : req.body ?? {}) as CheckoutRequest;
+  } catch {
+    res.status(400).json({ gatewayConfigured: true, error: 'Invalid JSON request body' });
+    return;
+  }
+
   const item = body.productId ? PRODUCT_CATALOG[body.productId] : undefined;
   if (!item) {
     res.status(400).json({ gatewayConfigured: true, error: 'Invalid productId' });
     return;
   }
 
+  // Always verify 20-day streak loyalty eligibility from the database on the server
+  const verifiedStreak = auth.userId ? await fetchVerifiedStreakDays(auth.userId) : 0;
   const isLoyaltyEligible =
-    typeof body.streakDays === 'number' &&
-    body.streakDays >= 20 &&
-    body.productId?.startsWith('combo_');
+    verifiedStreak >= 20 && Boolean(body.productId?.startsWith('combo_'));
   const finalAmountCents = isLoyaltyEligible
     ? Math.round(item.amountCents * 0.75) // 25% loyalty discount at 20-day streak
     : item.amountCents;
 
-  const origin = body.returnUrl?.trim() || 'https://daily-horoscope-sigma.vercel.app';
+  const origin = isAllowedReturnUrl(body.returnUrl);
   const form = new URLSearchParams();
   form.set('mode', item.mode);
   form.set('success_url', `${origin}?checkout=success&product=${encodeURIComponent(body.productId!)}`);
   form.set('cancel_url', `${origin}?checkout=canceled`);
   form.set('allow_promotion_codes', 'true');
+  if (auth.userId) {
+    form.set('client_reference_id', auth.userId);
+    form.set('metadata[user_id]', auth.userId);
+  }
+  if (auth.email) {
+    form.set('customer_email', auth.email);
+  }
+  form.set('metadata[product_id]', body.productId!);
   form.set('line_items[0][quantity]', '1');
   form.set('line_items[0][price_data][currency]', 'usd');
   form.set('line_items[0][price_data][unit_amount]', String(finalAmountCents));

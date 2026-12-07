@@ -3,7 +3,7 @@ import { StyleSheet, Text, View } from 'react-native';
 import { PersonalizedChartData } from '../api/natalChartService';
 import { COLORS } from '../theme/colors';
 import { getBirthdayStats } from '../utils/date';
-import { getDestinyNumber, getLifePathNumber } from '../utils/numerology';
+import { getDestinyNumber, getLifePathNumber, getMulankNumber } from '../utils/numerology';
 import { ZodiacSignInfo } from '../utils/zodiac';
 import { ElementIcon, PlanetIcon, PlanetIconId } from './CosmicIcons';
 import { PremiumGateCard } from './PremiumGateCard';
@@ -25,6 +25,7 @@ export function CosmicSnapshot({
   isPremium = false,
   onUnlockPress,
 }: CosmicSnapshotProps) {
+  const mulank = getMulankNumber(dob);
   const lifePath = getLifePathNumber(dob);
   const destiny = getDestinyNumber(name);
   const { age, daysUntilBirthday, isBirthdayToday } = getBirthdayStats(dob);
@@ -103,10 +104,26 @@ export function CosmicSnapshot({
       <View style={styles.numerologyCard}>
         <View style={styles.numRow}>
           <View style={styles.numCircle}>
+            <Text style={styles.numDigit}>{mulank.number}</Text>
+          </View>
+          <View style={styles.numContent}>
+            <Text style={styles.numTitle}>
+              Mulank (Birth No.) · {mulank.planet}
+            </Text>
+            <Text style={styles.numDesc}>
+              {mulank.title}: {mulank.summary}
+            </Text>
+          </View>
+        </View>
+
+        <View style={styles.divider} />
+
+        <View style={styles.numRow}>
+          <View style={styles.numCircle}>
             <Text style={styles.numDigit}>{lifePath.number}</Text>
           </View>
           <View style={styles.numContent}>
-            <Text style={styles.numTitle}>Life Path · {lifePath.title}</Text>
+            <Text style={styles.numTitle}>Life Path (Bhagyank) · {lifePath.title}</Text>
             <Text style={styles.numDesc}>{lifePath.summary}</Text>
           </View>
         </View>

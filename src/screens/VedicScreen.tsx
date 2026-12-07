@@ -11,23 +11,34 @@ import {
 } from 'react-native';
 import { getVedicChartInsights, VedicInsights } from '../api/vedicChartService';
 import { VedicKundliCard } from '../components/VedicKundliCard';
+import {
+  loadUnlockedTargets,
+  TokenUnlockFeature,
+} from '../services/subscriptionService';
 import { UserProfile } from '../storage/profileStorage';
 import { COLORS } from '../theme/colors';
 import { FONTS } from '../theme/fonts';
 import { useCosmicTheme } from '../theme/ThemeContext';
 import { getMoonPhase } from '../utils/astronomy';
+import { toLocalIsoDate } from '../utils/date';
 
 interface VedicScreenProps {
   profile: UserProfile | null;
+  userId?: string | null;
   isPremium?: boolean;
   tokensBalance?: number;
-  onSpendToken?: (cost?: number) => Promise<boolean>;
+  onSpendToken?: (
+    cost?: number,
+    feature?: TokenUnlockFeature,
+    targetKey?: string
+  ) => Promise<boolean>;
   onOpenUpgrade: () => void;
   onRequestPersonalize: () => void;
 }
 
 export function VedicScreen({
   profile,
+  userId,
   isPremium = false,
   tokensBalance = 0,
   onSpendToken,
@@ -37,6 +48,18 @@ export function VedicScreen({
   const { theme } = useCosmicTheme();
   const [insights, setInsights] = useState<VedicInsights | null>(null);
   const [doshaPeekUnlocked, setDoshaPeekUnlocked] = useState(false);
+  const todayIso = toLocalIsoDate(new Date());
+
+  useEffect(() => {
+    if (isPremium) return;
+    loadUnlockedTargets('dosha_reveal', userId)
+      .then((list) => {
+        if (list.includes(todayIso)) {
+          setDoshaPeekUnlocked(true);
+        }
+      })
+      .catch(() => { });
+  }, [userId, isPremium, todayIso]);
   const [loading, setLoading] = useState(Boolean(profile));
   const [refreshing, setRefreshing] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -72,7 +95,7 @@ export function VedicScreen({
       onOpenUpgrade();
       return;
     }
-    const ok = await onSpendToken(5);
+    const ok = await onSpendToken(5, 'dosha_reveal', todayIso);
     if (ok) {
       setDoshaPeekUnlocked(true);
     } else {
@@ -156,6 +179,7 @@ export function VedicScreen({
         <VedicKundliCard
           insights={insights}
           isPremium={isPremium}
+          missingPlace={typeof profile.birthLat !== 'number'}
           doshaPeekUnlocked={doshaPeekUnlocked}
           tokensBalance={tokensBalance}
           onPeekDoshaWithTokens={handlePeekDoshaWithTokens}

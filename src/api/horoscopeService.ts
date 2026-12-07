@@ -9,13 +9,13 @@ export const CACHE_PREFIX = 'horoscope_cache_v1:';
 
 const DEFAULT_PROVIDERS: readonly HoroscopeProvider[] = [
   freeHoroscopeApiProvider,
-  horoscopeAppApiProvider,
   ohmandaApiProvider,
+  horoscopeAppApiProvider,
 ];
 
-function buildCacheKey(request: HoroscopeRequest, localDate: string): string {
+function buildLastKnownKey(request: HoroscopeRequest): string {
   const dayKey = request.period === 'daily' ? request.day ?? 'today' : 'none';
-  return `${CACHE_PREFIX}${request.sign}:${request.period}:${dayKey}:${localDate}`;
+  return `${CACHE_PREFIX}last:${request.sign}:${request.period}:${dayKey}`;
 }
 
 export interface GetHoroscopeOptions {
@@ -32,7 +32,9 @@ export async function getHoroscopeReading(
   options: GetHoroscopeOptions = {}
 ): Promise<HoroscopeReading> {
   const localDate = toLocalIsoDate(new Date());
-  const cacheKey = buildCacheKey(request, localDate);
+  const dayKey = request.period === 'daily' ? request.day ?? 'today' : 'none';
+  const cacheKey = `${CACHE_PREFIX}${request.sign}:${request.period}:${dayKey}:${localDate}`;
+  const lastKnownKey = buildLastKnownKey(request);
 
   if (!options.forceRefresh) {
     try {
@@ -67,7 +69,9 @@ export async function getHoroscopeReading(
     try {
       const liveReading = await provider.fetchHoroscope(request);
       try {
-        await AsyncStorage.setItem(cacheKey, JSON.stringify(liveReading));
+        const serialized = JSON.stringify(liveReading);
+        await AsyncStorage.setItem(cacheKey, serialized);
+        await AsyncStorage.setItem(lastKnownKey, serialized);
       } catch {
         // Cache write failure should not block displaying live data
       }
@@ -76,6 +80,19 @@ export async function getHoroscopeReading(
       const message = err instanceof Error ? err.message : 'Unknown error';
       errors.push(`${provider.name}: ${message}`);
     }
+  }
+
+  // Fallback to most recent saved reading for this sign/period if offline
+  try {
+    const fallback = await AsyncStorage.getItem(lastKnownKey);
+    if (fallback) {
+      const parsed = JSON.parse(fallback) as Omit<HoroscopeReading, 'fromCache'>;
+      if (parsed && typeof parsed.text === 'string' && parsed.text.trim()) {
+        return { ...parsed, fromCache: true };
+      }
+    }
+  } catch {
+    // Ignore corrupt fallback
   }
 
   throw new Error(

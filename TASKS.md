@@ -46,4 +46,9 @@ Generated from [horoscope-app-product-review-and-roadmap.md](./horoscope-app-pro
 - [x] **T18a — Free vs. Plus Block Gating (Client API Gating + Server JWT/RLS Subscription Verification), Combo Bundles Store (`PaywallModal.tsx`), 15 Starter Cosmic Tokens (5/question), Coupon Checkout & Profile Membership Card**
 - [x] **T17b — Daily Morning Push Notifications (`expo-notifications`), Home-Screen Widget Teaser Payload & Deep Link, +1 Daily Login Token & Streak Milestone Bonuses (3, 5, 7, 10, 15, 20...)**
 - [x] **T18b — Payment Gateway Checkout API (`/api/create-checkout.ts` Stripe Checkout) & Coupon Support**
+- [x] **T20 — 3-Slide Welcome Tour (`WelcomeScreen.tsx`), Sign-In-Before-Checkout Gate & Missing Time/Place Accuracy Notes**
+- [x] **T21 — 4 Cosmic Nebula Themes (`ThemeContext.tsx`), Floating SVG Constellations, `ZodiacGlyph`, `Cinzel` + `Plus Jakarta Sans` Fonts, Astrolabe Icons & Dark Android Nav/Splash**
+- [x] **T22 — Vedic/Western Chart Switch, Pictorial Planet Symbols Toggle, 5 Life Areas & Real-Data FOMO Dosha Teaser**
+- [x] **T23 — Expanded Token Economy (24h Sign Compatibility Per-Pair Check + Plus Gender Polarity, 5-Token Dosha Reveal, 25-Token Theme Unlock, Dynamic Per-Sign Q&A Prompts)**
+- [x] **T24 — Server-First Security (`api/_security.ts` Rate Limiting & CORS, `api/stripe-webhook.ts` HMAC, Postgres Anti-Tampering Trigger & Atomic RPCs, `vercel.json` Security Headers, `fetchWithTimeout` & 3-Tier Geocoding)**
 - [ ] **T19 — Google Play Console 14-day Closed Test (12+ testers) & Android 16 (API 36) `.aab` release**

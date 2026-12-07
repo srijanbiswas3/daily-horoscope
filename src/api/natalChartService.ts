@@ -1,6 +1,7 @@
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { toBirthUtcIso } from '../utils/birthTime';
 import { toLocalIsoDate } from '../utils/date';
+import { fetchWithTimeout } from '../utils/fetchWithTimeout';
 
 const PLANETARY_URL = 'https://freehoroscopeapi.com/api/v1/planetary-positions';
 const NATAL_CACHE_PREFIX = 'natal_positions_v1:';
@@ -104,30 +105,16 @@ async function fetchPositions(datetimeIso?: string): Promise<PlanetaryPositionsR
     params.set('datetime', datetimeIso);
   }
 
-  const controller = new AbortController();
-  let timedOut = false;
-  const timer = setTimeout(() => {
-    timedOut = true;
-    controller.abort();
-  }, TIMEOUT_MS);
-
-  try {
-    const res = await fetch(`${PLANETARY_URL}?${params.toString()}`, {
-      headers: { Accept: 'application/json' },
-      signal: controller.signal,
-    });
-    if (!res.ok) {
-      throw new Error(`Planetary API error (${res.status})`);
-    }
-    return (await res.json()) as PlanetaryPositionsResponse;
-  } catch (err) {
-    if (timedOut) {
-      throw new Error('Planetary positions request timed out');
-    }
-    throw err;
-  } finally {
-    clearTimeout(timer);
+  const res = await fetchWithTimeout(
+    `${PLANETARY_URL}?${params.toString()}`,
+    { headers: { Accept: 'application/json' } },
+    TIMEOUT_MS,
+    'Planetary positions request timed out'
+  );
+  if (!res.ok) {
+    throw new Error(`Planetary API error (${res.status})`);
   }
+  return (await res.json()) as PlanetaryPositionsResponse;
 }
 
 export async function getCachedOrFetchNatal(birthIsoUtc: string): Promise<PlanetaryPositionsResponse> {

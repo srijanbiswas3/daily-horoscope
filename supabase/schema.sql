@@ -133,3 +133,199 @@ begin
   delete from auth.users where id = auth.uid();
 end;
 $$;
+
+-- 5. Verified Token Unlocks & Atomic Server-Side Token Spend RPC
+create table if not exists public.token_unlocks (
+  id uuid primary key default gen_random_uuid(),
+  user_id uuid not null references auth.users (id) on delete cascade,
+  feature text not null check (feature in ('ai_question', 'compatibility_match', 'dosha_reveal', 'theme')),
+  target_key text not null,
+  cost integer not null check (cost > 0),
+  created_at timestamptz not null default now()
+);
+
+create index if not exists idx_token_unlocks_user_feature
+  on public.token_unlocks (user_id, feature, target_key);
+
+alter table public.token_unlocks enable row level security;
+
+create policy "Users can view their own token unlocks"
+  on public.token_unlocks for select
+  using (auth.uid() = user_id);
+
+create or replace function public.spend_cosmic_tokens(
+  p_cost integer,
+  p_feature text default 'ai_question',
+  p_target_key text default ''
+)
+returns jsonb
+language plpgsql
+security definer
+set search_path = public
+as $$
+declare
+  v_me uuid := auth.uid();
+  v_remaining integer;
+begin
+  if v_me is null then
+    return jsonb_build_object('ok', false, 'error', 'Sign in required.');
+  end if;
+
+  if p_cost is null or p_cost <= 0 then
+    return jsonb_build_object('ok', false, 'error', 'Invalid token cost.');
+  end if;
+
+  update public.profiles
+  set tokens_balance = tokens_balance - p_cost,
+      updated_at = now()
+  where id = v_me
+    and tokens_balance >= p_cost
+  returning tokens_balance into v_remaining;
+
+  if v_remaining is null then
+    select tokens_balance into v_remaining from public.profiles where id = v_me;
+    return jsonb_build_object(
+      'ok', false,
+      'remaining', coalesce(v_remaining, 0),
+      'error', 'Insufficient Cosmic Tokens.'
+    );
+  end if;
+
+  insert into public.token_unlocks (user_id, feature, target_key, cost)
+  values (v_me, p_feature, coalesce(p_target_key, ''), p_cost);
+
+  return jsonb_build_object('ok', true, 'remaining', v_remaining);
+end;
+$$;
+
+-- 6. Anti-Tampering Protection: Prevent clients from directly editing tokens, streaks, or referral counts
+create or replace function public.protect_sensitive_profile_columns()
+returns trigger
+language plpgsql
+as $$
+begin
+  -- Only block direct client-role updates; SECURITY DEFINER RPCs and service_role bypass this check
+  if current_setting('role', true) = 'authenticated' then
+    new.tokens_balance := old.tokens_balance;
+    new.current_streak := old.current_streak;
+    new.longest_streak := old.longest_streak;
+    new.last_checkin_date := old.last_checkin_date;
+    new.referrals_count := old.referrals_count;
+    new.referred_by := old.referred_by;
+  end if;
+  return new;
+end;
+$$;
+
+drop trigger if exists trg_protect_sensitive_profile_columns on public.profiles;
+create trigger trg_protect_sensitive_profile_columns
+  before update on public.profiles
+  for each row
+  execute function public.protect_sensitive_profile_columns();
+
+-- 7. Server-Only Token Grant (callable ONLY by service_role / Stripe Webhook)
+create or replace function public.grant_cosmic_tokens(
+  p_user_id uuid,
+  p_amount integer
+)
+returns integer
+language plpgsql
+security definer
+set search_path = public
+as $$
+declare
+  v_balance integer;
+begin
+  if p_amount is null or p_amount <= 0 then
+    raise exception 'Invalid grant amount';
+  end if;
+
+  update public.profiles
+  set tokens_balance = tokens_balance + p_amount,
+      updated_at = now()
+  where id = p_user_id
+  returning tokens_balance into v_balance;
+
+  return coalesce(v_balance, 0);
+end;
+$$;
+
+revoke all on function public.grant_cosmic_tokens(uuid, integer) from public, anon, authenticated;
+
+-- 8. Server-Side Daily Check-In & Streak Bonus RPC (prevents client clock/streak spoofing)
+create or replace function public.record_daily_checkin()
+returns jsonb
+language plpgsql
+security definer
+set search_path = public
+as $$
+declare
+  v_me uuid := auth.uid();
+  v_today date := current_date;
+  v_last date;
+  v_streak integer;
+  v_longest integer;
+  v_bonus integer := 0;
+  v_awarded integer := 0;
+  v_new_balance integer;
+begin
+  if v_me is null then
+    return jsonb_build_object('ok', false, 'error', 'Sign in required.');
+  end if;
+
+  select last_checkin_date, current_streak, longest_streak, tokens_balance
+  into v_last, v_streak, v_longest, v_new_balance
+  from public.profiles
+  where id = v_me
+  for update;
+
+  if not found then
+    return jsonb_build_object('ok', false, 'error', 'Profile not found.');
+  end if;
+
+  if v_last = v_today then
+    return jsonb_build_object(
+      'ok', true,
+      'alreadyCheckedIn', true,
+      'currentStreak', v_streak,
+      'longestStreak', v_longest,
+      'tokensBalance', v_new_balance,
+      'awarded', 0
+    );
+  end if;
+
+  if v_last = v_today - 1 then
+    v_streak := v_streak + 1;
+  else
+    v_streak := 1;
+  end if;
+
+  if v_streak > v_longest then
+    v_longest := v_streak;
+  end if;
+
+  if v_streak in (3, 5, 7, 10, 15, 20, 30) then
+    v_bonus := 1;
+  end if;
+  v_awarded := 1 + v_bonus;
+
+  update public.profiles
+  set last_checkin_date = v_today,
+      current_streak = v_streak,
+      longest_streak = v_longest,
+      total_readings_count = total_readings_count + 1,
+      tokens_balance = tokens_balance + v_awarded,
+      updated_at = now()
+  where id = v_me
+  returning tokens_balance into v_new_balance;
+
+  return jsonb_build_object(
+    'ok', true,
+    'alreadyCheckedIn', false,
+    'currentStreak', v_streak,
+    'longestStreak', v_longest,
+    'tokensBalance', v_new_balance,
+    'awarded', v_awarded
+  );
+end;
+$$;

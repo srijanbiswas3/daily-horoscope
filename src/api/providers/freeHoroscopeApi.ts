@@ -1,3 +1,4 @@
+import { fetchWithTimeout } from '../../utils/fetchWithTimeout';
 import { HoroscopeProvider, HoroscopeReading, HoroscopeRequest } from '../types';
 
 const BASE_URL = 'https://freehoroscopeapi.com/api/v1/get-horoscope';
@@ -25,46 +26,31 @@ export const freeHoroscopeApiProvider: HoroscopeProvider = {
     }
 
     const url = `${BASE_URL}/${request.period}?sign=${encodeURIComponent(request.sign.toLowerCase())}`;
-    const controller = new AbortController();
-    let timedOut = false;
-    const timer = setTimeout(() => {
-      timedOut = true;
-      controller.abort();
-    }, REQUEST_TIMEOUT_MS);
+    const response = await fetchWithTimeout(
+      url,
+      { method: 'GET', headers: { Accept: 'application/json' } },
+      REQUEST_TIMEOUT_MS,
+      'Request to FreeHoroscopeAPI timed out'
+    );
 
-    try {
-      const response = await fetch(url, {
-        method: 'GET',
-        headers: { Accept: 'application/json' },
-        signal: controller.signal,
-      });
-
-      if (!response.ok) {
-        throw new Error(`FreeHoroscopeAPI returned HTTP ${response.status}`);
-      }
-
-      const json = (await response.json()) as FreeHoroscopeApiPayload;
-      const text = json.data?.horoscope;
-      if (!text || typeof text !== 'string' || !text.trim()) {
-        throw new Error('FreeHoroscopeAPI returned an empty reading');
-      }
-
-      return {
-        sign: request.sign,
-        period: request.period,
-        day: request.period === 'daily' ? 'today' : undefined,
-        dateLabel: json.data?.date ?? request.period,
-        text: text.trim(),
-        providerName: this.name,
-        fetchedAt: new Date().toISOString(),
-      };
-    } catch (err) {
-      if (timedOut) {
-        throw new Error('Request to FreeHoroscopeAPI timed out');
-      }
-      throw err;
-    } finally {
-      clearTimeout(timer);
+    if (!response.ok) {
+      throw new Error(`FreeHoroscopeAPI returned HTTP ${response.status}`);
     }
+
+    const json = (await response.json()) as FreeHoroscopeApiPayload;
+    const text = json.data?.horoscope;
+    if (!text || typeof text !== 'string' || !text.trim()) {
+      throw new Error('FreeHoroscopeAPI returned an empty reading');
+    }
+
+    return {
+      sign: request.sign,
+      period: request.period,
+      day: request.period === 'daily' ? 'today' : undefined,
+      dateLabel: json.data?.date ?? request.period,
+      text: text.trim(),
+      providerName: this.name,
+      fetchedAt: new Date().toISOString(),
+    };
   },
 };

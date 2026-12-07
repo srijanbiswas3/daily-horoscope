@@ -381,6 +381,24 @@ export function TodayScreen({
             </Text>
           </View>
         </View>
+
+        {!profile.birthTime || typeof profile.birthLat !== 'number' ? (
+          <Pressable
+            accessibilityRole="button"
+            accessibilityLabel="Add birth time and city for exact Rising sign"
+            style={[styles.accuracyNoteBtn, { borderColor: theme.accentBorder, backgroundColor: theme.accentSoft }]}
+            onPress={onRequestPersonalize}
+          >
+            <Ionicons name="time-outline" size={14} color={theme.accent} />
+            <Text style={[styles.accuracyNoteText, { color: theme.accent }]}>
+              {!profile.birthTime && typeof profile.birthLat !== 'number'
+                ? 'Add birth time & city for your exact Rising sign & houses.'
+                : !profile.birthTime
+                ? 'Add birth time for exact Rising sign & Moon degree.'
+                : 'Add birth city for exact Rising sign coordinates.'}
+            </Text>
+          </Pressable>
+        ) : null}
       </View>
 
       <ZodiacConstellation
@@ -555,6 +573,21 @@ const styles = StyleSheet.create({
     fontSize: 12,
     fontWeight: '600',
     color: COLORS.textSecondary,
+  },
+  accuracyNoteBtn: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 6,
+    borderWidth: 1,
+    borderRadius: 12,
+    paddingHorizontal: 10,
+    paddingVertical: 7,
+  },
+  accuracyNoteText: {
+    flex: 1,
+    fontFamily: FONTS.bodyMedium,
+    fontSize: 12,
+    lineHeight: 16,
   },
   timeframeRow: {
     flexDirection: 'row',

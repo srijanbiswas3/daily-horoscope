@@ -1,4 +1,6 @@
 import { Linking, Platform } from 'react-native';
+import { getSupabaseClient } from '../lib/supabase';
+import { fetchWithTimeout } from '../utils/fetchWithTimeout';
 
 export interface CheckoutSessionResult {
   gatewayConfigured: boolean;
@@ -30,16 +32,31 @@ export async function startPaymentGatewayCheckout(params: {
       ? window.location.origin
       : 'https://daily-horoscope-sigma.vercel.app';
 
-  const response = await fetch(getCheckoutEndpoint(), {
-    method: 'POST',
-    headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify({
-      productId: params.productId,
-      couponCode: params.couponCode,
-      streakDays: params.streakDays,
-      returnUrl,
-    }),
-  });
+  let accessToken: string | undefined;
+  const supabase = getSupabaseClient();
+  if (supabase) {
+    const { data } = await supabase.auth.getSession();
+    accessToken = data.session?.access_token;
+  }
+
+  const response = await fetchWithTimeout(
+    getCheckoutEndpoint(),
+    {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        ...(accessToken ? { Authorization: `Bearer ${accessToken}` } : {}),
+      },
+      body: JSON.stringify({
+        productId: params.productId,
+        couponCode: params.couponCode,
+        streakDays: params.streakDays,
+        returnUrl,
+      }),
+    },
+    10000,
+    'Payment gateway timed out'
+  );
 
   const contentType = response.headers.get('content-type') ?? '';
   if (!contentType.includes('application/json')) {

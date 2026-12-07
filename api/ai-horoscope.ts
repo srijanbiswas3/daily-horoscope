@@ -1,6 +1,8 @@
 // Vercel Serverless Function: Gen-Z Horoscope Interpreter & "Ask the Stars" Q&A
 // Runs on Vercel Node/Web runtime so AI API keys stay strictly on the server.
 
+import { applySecurityCors, checkRateLimit, getClientIp } from './_security';
+
 interface RequestBody {
   sign?: string;
   element?: string;
@@ -219,9 +221,7 @@ async function callGemini(apiKey: string, systemPrompt: string, userPrompt: stri
 }
 
 export default async function handler(req: ReqLike, res: ResLike) {
-  res.setHeader('Access-Control-Allow-Origin', '*');
-  res.setHeader('Access-Control-Allow-Methods', 'POST, OPTIONS');
-  res.setHeader('Access-Control-Allow-Headers', 'Content-Type, Authorization');
+  applySecurityCors(req, res, 'POST, OPTIONS');
 
   if (req.method === 'OPTIONS') {
     res.status(204).end();
@@ -233,10 +233,30 @@ export default async function handler(req: ReqLike, res: ResLike) {
     return;
   }
 
-  const body = (typeof req.body === 'string' ? JSON.parse(req.body) : req.body ?? {}) as RequestBody;
+  const ip = getClientIp(req);
+  const limit = checkRateLimit(`ai:${ip}`, 15, 60_000);
+  if (!limit.allowed) {
+    res.setHeader('Retry-After', String(limit.retryAfterSec));
+    res.status(429).json({ aiConfigured: true, error: 'Too many requests. Slow down and try again shortly.' });
+    return;
+  }
+
+  let body: RequestBody;
+  try {
+    body = (typeof req.body === 'string' ? JSON.parse(req.body) : req.body ?? {}) as RequestBody;
+  } catch {
+    res.status(400).json({ aiConfigured: true, error: 'Invalid JSON request body' });
+    return;
+  }
   if (!body.sign || !body.liveHoroscopeText) {
     res.status(400).json({ aiConfigured: true, error: 'Missing sign or liveHoroscopeText' });
     return;
+  }
+  if (body.question && body.question.length > 280) {
+    body.question = body.question.slice(0, 280);
+  }
+  if (body.liveHoroscopeText.length > 1500) {
+    body.liveHoroscopeText = body.liveHoroscopeText.slice(0, 1500);
   }
 
   const rawAuth = req.headers?.authorization ?? req.headers?.Authorization;

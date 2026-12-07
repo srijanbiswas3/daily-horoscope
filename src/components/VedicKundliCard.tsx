@@ -19,6 +19,7 @@ import { PremiumGateCard } from './PremiumGateCard';
 interface VedicKundliCardProps {
   insights: VedicInsights;
   isPremium?: boolean;
+  missingPlace?: boolean;
   doshaPeekUnlocked?: boolean;
   tokensBalance?: number;
   onPeekDoshaWithTokens?: () => void;
@@ -400,6 +401,7 @@ function WesternNatalWheelSvg({
 export function VedicKundliCard({
   insights,
   isPremium = false,
+  missingPlace = false,
   doshaPeekUnlocked = false,
   tokensBalance = 0,
   onPeekDoshaWithTokens,
@@ -429,6 +431,23 @@ export function VedicKundliCard({
             {insights.displayTime}
           </Text>
         </View>
+
+        {!insights.timeKnown || missingPlace ? (
+          <View
+            style={[
+              styles.accuracyNoteBox,
+              { backgroundColor: theme.accentSoft, borderColor: theme.accentBorder },
+            ]}
+          >
+            <Text style={[styles.accuracyNoteText, { color: theme.accent }]}>
+              {!insights.timeKnown && missingPlace
+                ? 'Note: Birth time & city not set — houses & Moon Pada use a 12:00 estimate. Add both in You → Settings for exact accuracy.'
+                : !insights.timeKnown
+                ? 'Note: Birth time not set — Moon Pada & house cusps use a 12:00 estimate. Add your birth time in You → Settings.'
+                : 'Note: Birth city not set — add your birth location in You → Settings for exact local coordinates.'}
+            </Text>
+          </View>
+        ) : null}
 
         <View style={styles.modeSwitchRow}>
           <Text style={styles.modeSwitchLabel}>Chart</Text>
@@ -809,5 +828,16 @@ const styles = StyleSheet.create({
     fontSize: 13,
     lineHeight: 20,
     color: COLORS.textSecondary,
+  },
+  accuracyNoteBox: {
+    borderWidth: 1,
+    borderRadius: 12,
+    paddingHorizontal: 10,
+    paddingVertical: 8,
+  },
+  accuracyNoteText: {
+    fontSize: 12,
+    lineHeight: 17,
+    fontWeight: '600',
   },
 });

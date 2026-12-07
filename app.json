@@ -29,6 +29,10 @@
       },
       "predictiveBackGestureEnabled": false
     },
+    "androidNavigationBar": {
+      "barStyle": "light-content",
+      "backgroundColor": "#09071A"
+    },
     "web": {
       "favicon": "./assets/favicon.png"
     },

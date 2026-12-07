@@ -1,5 +1,5 @@
 import { Ionicons } from '@expo/vector-icons';
-import React, { useCallback, useRef, useState } from 'react';
+import React, { useCallback, useEffect, useRef, useState } from 'react';
 import {
   Modal,
   Pressable,
@@ -10,45 +10,100 @@ import {
 } from 'react-native';
 import { getHoroscopeReading } from '../api/horoscopeService';
 import { HoroscopeReading } from '../api/types';
+import { DobField } from '../components/DobField';
 import { HoroscopeCard } from '../components/HoroscopeCard';
-import { PremiumGateCard } from '../components/PremiumGateCard';
 import { SignBadge } from '../components/SignBadge';
 import { ZodiacConstellation } from '../components/ZodiacConstellation';
 import { ZodiacGlyph } from '../components/ZodiacGlyph';
 import { trackEvent } from '../services/analyticsService';
+import {
+  loadUnlockedTargets,
+  TokenUnlockFeature,
+} from '../services/subscriptionService';
 import { COLORS } from '../theme/colors';
 import { FONTS } from '../theme/fonts';
 import { useCosmicTheme } from '../theme/ThemeContext';
 import { getMoonPhase } from '../utils/astronomy';
-import { getSignCompatibility } from '../utils/compatibility';
+import {
+  getMulankCompatibility,
+  getSignCompatibility,
+  SignGender,
+} from '../utils/compatibility';
+import { getMulankNumber } from '../utils/numerology';
 import { ORDERED_ZODIAC_SIGNS, ZodiacSignId, ZodiacSignInfo } from '../utils/zodiac';
 
 interface ExploreScreenProps {
+  userId?: string | null;
+  userDob?: string;
   isPremium?: boolean;
   tokensBalance?: number;
-  onSpendToken?: (cost?: number) => Promise<boolean>;
+  onSpendToken?: (
+    cost?: number,
+    feature?: TokenUnlockFeature,
+    targetKey?: string
+  ) => Promise<boolean>;
   onOpenUpgrade: () => void;
 }
 
 export function ExploreScreen({
+  userId,
+  userDob,
   isPremium = false,
   tokensBalance = 0,
   onSpendToken,
   onOpenUpgrade,
 }: ExploreScreenProps) {
   const { theme } = useCosmicTheme();
-  const [compatPeekUnlocked, setCompatPeekUnlocked] = useState(false);
+  const [unlockedPairs, setUnlockedPairs] = useState<string[]>([]);
+  const [checkingMatch, setCheckingMatch] = useState(false);
   const [selectedSign, setSelectedSign] = useState<ZodiacSignInfo | null>(null);
   const [reading, setReading] = useState<HoroscopeReading | null>(null);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [compatMode, setCompatMode] = useState<'zodiac' | 'mulank'>('zodiac');
   const [signA, setSignA] = useState<ZodiacSignId>('aries');
   const [signB, setSignB] = useState<ZodiacSignId>('leo');
+  const [dobA, setDobA] = useState<string>(userDob || '1998-05-15');
+  const [dobB, setDobB] = useState<string>('1999-08-24');
+  const [genderA, setGenderA] = useState<SignGender>('male');
+  const [genderB, setGenderB] = useState<SignGender>('female');
   const [pickingSlot, setPickingSlot] = useState<'A' | 'B' | null>(null);
   const modalScrollRef = useRef<React.ComponentRef<typeof ScrollView>>(null);
 
+  useEffect(() => {
+    if (userDob) setDobA(userDob);
+  }, [userDob]);
+
+  const mulankAInfo = getMulankNumber(dobA);
+  const mulankBInfo = getMulankNumber(dobB);
+
   const moonPhase = getMoonPhase();
-  const compatibility = getSignCompatibility(signA, signB);
+  const compatibility =
+    compatMode === 'zodiac'
+      ? getSignCompatibility(
+        signA,
+        signB,
+        isPremium ? genderA : undefined,
+        isPremium ? genderB : undefined
+      )
+      : getMulankCompatibility(
+        mulankAInfo.number,
+        mulankBInfo.number,
+        isPremium ? genderA : undefined,
+        isPremium ? genderB : undefined
+      );
+  const currentPairKey =
+    compatMode === 'zodiac'
+      ? `${signA}|${signB}`
+      : `mulank:${mulankAInfo.number}|${mulankBInfo.number}`;
+  const isCurrentPairUnlocked = isPremium || unlockedPairs.includes(currentPairKey);
+
+  useEffect(() => {
+    if (isPremium) return;
+    loadUnlockedTargets('compatibility_match', userId, 24)
+      .then((list) => setUnlockedPairs(list))
+      .catch(() => { });
+  }, [userId, isPremium]);
 
   const openSign = useCallback(async (sign: ZodiacSignInfo, forceRefresh = false) => {
     trackEvent('sign_explored', { sign: sign.id });
@@ -102,10 +157,12 @@ export function ExploreScreen({
           </View>
         </View>
 
-        {isPremium || compatPeekUnlocked ? (
-          <View style={styles.compatCard}>
-            <View style={styles.compatHeader}>
-              <Text style={styles.compatTitle}>Sign Compatibility</Text>
+        <View style={styles.compatCard}>
+          <View style={styles.compatHeader}>
+            <Text style={styles.compatTitle}>
+              {compatMode === 'zodiac' ? 'Sign Compatibility' : 'Mulank Compatibility'}
+            </Text>
+            {isCurrentPairUnlocked ? (
               <Text
                 style={[
                   styles.compatScore,
@@ -114,8 +171,64 @@ export function ExploreScreen({
               >
                 {compatibility.score}% Match
               </Text>
-            </View>
+            ) : (
+              <Text
+                style={[
+                  styles.compatScore,
+                  { color: theme.accent, backgroundColor: theme.accentSoft },
+                ]}
+              >
+                5 🪙 / Check
+              </Text>
+            )}
+          </View>
 
+          <View style={styles.compatModeRow}>
+            <Pressable
+              accessibilityRole="button"
+              accessibilityLabel="Zodiac Sign Compatibility"
+              style={[
+                styles.compatModePill,
+                compatMode === 'zodiac' && { backgroundColor: theme.accent },
+              ]}
+              onPress={() => {
+                setCompatMode('zodiac');
+                setPickingSlot(null);
+              }}
+            >
+              <Text
+                style={[
+                  styles.compatModeText,
+                  compatMode === 'zodiac' && { color: theme.bg, fontWeight: '800' },
+                ]}
+              >
+                Zodiac
+              </Text>
+            </Pressable>
+            <Pressable
+              accessibilityRole="button"
+              accessibilityLabel="Vedic Mulank Compatibility"
+              style={[
+                styles.compatModePill,
+                compatMode === 'mulank' && { backgroundColor: theme.accent },
+              ]}
+              onPress={() => {
+                setCompatMode('mulank');
+                setPickingSlot(null);
+              }}
+            >
+              <Text
+                style={[
+                  styles.compatModeText,
+                  compatMode === 'mulank' && { color: theme.bg, fontWeight: '800' },
+                ]}
+              >
+                Mulank (1–9)
+              </Text>
+            </Pressable>
+          </View>
+
+          {compatMode === 'zodiac' ? (
             <View style={styles.compatPickers}>
               <Pressable
                 accessibilityRole="button"
@@ -165,77 +278,198 @@ export function ExploreScreen({
                 />
               </Pressable>
             </View>
+          ) : (
+            <View style={styles.mulankDobWrap}>
+              <DobField
+                label={`Person 1 Birthdate → Mulank ${mulankAInfo.number} (${mulankAInfo.planet})`}
+                valueIso={dobA}
+                onChangeIso={setDobA}
+              />
+              <DobField
+                label={`Person 2 Birthdate → Mulank ${mulankBInfo.number} (${mulankBInfo.planet})`}
+                valueIso={dobB}
+                onChangeIso={setDobB}
+              />
+            </View>
+          )}
 
-            {pickingSlot ? (
-              <View style={[styles.signDropdownGrid, { borderColor: theme.accentBorder }]}>
-                <Text style={[styles.signDropdownTitle, { color: theme.accent }]}>
-                  Choose {pickingSlot === 'A' ? 'First' : 'Second'} Sign
-                </Text>
-                <View style={styles.signDropdownWrap}>
-                  {ORDERED_ZODIAC_SIGNS.map((item) => {
-                    const selected = item.id === activeSlotSign;
-                    return (
-                      <Pressable
-                        key={item.id}
-                        accessibilityRole="button"
-                        accessibilityLabel={`Select ${item.name}`}
+          {isPremium ? (
+            <View style={styles.genderRow}>
+              <View style={styles.genderGroup}>
+                {(['male', 'female', 'nonbinary'] as const).map((g) => {
+                  const active = genderA === g;
+                  return (
+                    <Pressable
+                      key={`ga-${g}`}
+                      accessibilityRole="button"
+                      accessibilityLabel={`First sign gender ${g}`}
+                      style={[
+                        styles.genderPill,
+                        active && { backgroundColor: theme.accent, borderColor: theme.accent },
+                      ]}
+                      onPress={() => setGenderA(g)}
+                    >
+                      <Text
                         style={[
-                          styles.signDropdownChip,
-                          selected && {
-                            backgroundColor: theme.accent,
-                            borderColor: theme.accent,
-                          },
+                          styles.genderPillText,
+                          active && { color: theme.bg, fontWeight: '800' },
                         ]}
-                        onPress={() => handleSelectCompatibilitySign(item.id)}
                       >
-                        <ZodiacGlyph
-                          signId={item.id}
-                          size={13}
-                          color={selected ? theme.bg : theme.accent}
-                        />
-                        <Text
-                          style={[
-                            styles.signDropdownChipText,
-                            selected && { color: theme.bg, fontWeight: '800' },
-                          ]}
-                        >
-                          {item.name}
-                        </Text>
-                      </Pressable>
-                    );
-                  })}
-                </View>
+                        {g === 'male' ? 'M' : g === 'female' ? 'F' : 'NB'}
+                      </Text>
+                    </Pressable>
+                  );
+                })}
               </View>
-            ) : null}
 
-            <Text style={styles.compatHeadline}>{compatibility.headline}</Text>
-            <Text style={styles.compatBody}>{compatibility.strengths}</Text>
-            <Text style={styles.compatWatch}>Watch out: {compatibility.watchOut}</Text>
-          </View>
-        ) : (
-          <PremiumGateCard
-            title="Sign Compatibility"
-            description="Compare any two zodiac signs for elemental harmony, strengths, and friction points."
-            onUnlockPress={onOpenUpgrade}
-            tokenCtaLabel={
-              tokensBalance >= 5
-                ? 'Peek Sign Compatibility (5 Tokens)'
-                : 'Need 5 Tokens to Peek — Get Tokens'
-            }
-            onTokenUnlockPress={async () => {
-              if (!onSpendToken || tokensBalance < 5) {
-                onOpenUpgrade();
-                return;
-              }
-              const ok = await onSpendToken(5);
-              if (ok) {
-                setCompatPeekUnlocked(true);
-              } else {
-                onOpenUpgrade();
-              }
-            }}
-          />
-        )}
+              <View style={styles.genderSpacer} />
+
+              <View style={styles.genderGroup}>
+                {(['male', 'female', 'nonbinary'] as const).map((g) => {
+                  const active = genderB === g;
+                  return (
+                    <Pressable
+                      key={`gb-${g}`}
+                      accessibilityRole="button"
+                      accessibilityLabel={`Second sign gender ${g}`}
+                      style={[
+                        styles.genderPill,
+                        active && { backgroundColor: theme.accent, borderColor: theme.accent },
+                      ]}
+                      onPress={() => setGenderB(g)}
+                    >
+                      <Text
+                        style={[
+                          styles.genderPillText,
+                          active && { color: theme.bg, fontWeight: '800' },
+                        ]}
+                      >
+                        {g === 'male' ? 'M' : g === 'female' ? 'F' : 'NB'}
+                      </Text>
+                    </Pressable>
+                  );
+                })}
+              </View>
+            </View>
+          ) : (
+            <Pressable
+              accessibilityRole="button"
+              accessibilityLabel="Unlock gender compatibility matching with Plus"
+              style={[styles.genderLockedBar, { borderColor: theme.accentBorder, backgroundColor: theme.accentSoft }]}
+              onPress={onOpenUpgrade}
+            >
+              <Ionicons name="lock-closed" size={12} color={theme.accent} />
+              <Text style={[styles.genderLockedText, { color: theme.accent }]}>
+                Gender Polarity (M / F / NB) · Unlock with Plus
+              </Text>
+            </Pressable>
+          )}
+
+          {compatMode === 'zodiac' && pickingSlot ? (
+            <View style={[styles.signDropdownGrid, { borderColor: theme.accentBorder }]}>
+              <Text style={[styles.signDropdownTitle, { color: theme.accent }]}>
+                Choose {pickingSlot === 'A' ? 'First' : 'Second'} Sign
+              </Text>
+              <View style={styles.signDropdownWrap}>
+                {ORDERED_ZODIAC_SIGNS.map((item) => {
+                  const selected = item.id === activeSlotSign;
+                  return (
+                    <Pressable
+                      key={item.id}
+                      accessibilityRole="button"
+                      accessibilityLabel={`Select ${item.name}`}
+                      style={[
+                        styles.signDropdownChip,
+                        selected && {
+                          backgroundColor: theme.accent,
+                          borderColor: theme.accent,
+                        },
+                      ]}
+                      onPress={() => handleSelectCompatibilitySign(item.id)}
+                    >
+                      <ZodiacGlyph
+                        signId={item.id}
+                        size={13}
+                        color={selected ? theme.bg : theme.accent}
+                      />
+                      <Text
+                        style={[
+                          styles.signDropdownChipText,
+                          selected && { color: theme.bg, fontWeight: '800' },
+                        ]}
+                      >
+                        {item.name}
+                      </Text>
+                    </Pressable>
+                  );
+                })}
+              </View>
+            </View>
+          ) : null}
+
+          {isCurrentPairUnlocked ? (
+            <>
+              <Text style={styles.compatHeadline}>{compatibility.headline}</Text>
+              <Text style={styles.compatBody}>{compatibility.strengths}</Text>
+              {compatibility.genderDynamic ? (
+                <Text style={styles.compatBody}>{compatibility.genderDynamic}</Text>
+              ) : null}
+              <Text style={styles.compatWatch}>Watch out: {compatibility.watchOut}</Text>
+            </>
+          ) : (
+            <View style={styles.compatGateActions}>
+              <Text style={styles.compatGateHint}>
+                Pick any two signs above, then unlock their match for 24 hours using 5 Cosmic Tokens (unlimited with Plus).
+              </Text>
+              <Pressable
+                accessibilityRole="button"
+                accessibilityLabel="Check compatibility match for 5 tokens"
+                style={[styles.checkMatchBtn, { backgroundColor: theme.accent }]}
+                disabled={checkingMatch}
+                onPress={async () => {
+                  if (!onSpendToken || tokensBalance < 5) {
+                    onOpenUpgrade();
+                    return;
+                  }
+                  setCheckingMatch(true);
+                  try {
+                    const ok = await onSpendToken(5, 'compatibility_match', currentPairKey);
+                    if (ok) {
+                      setUnlockedPairs((prev) =>
+                        prev.includes(currentPairKey) ? prev : [...prev, currentPairKey]
+                      );
+                    } else {
+                      onOpenUpgrade();
+                    }
+                  } finally {
+                    setCheckingMatch(false);
+                  }
+                }}
+              >
+                <Text style={[styles.checkMatchBtnText, { color: theme.bg }]}>
+                  {checkingMatch
+                    ? 'Verifying tokens...'
+                    : tokensBalance >= 5
+                      ? 'Check Match (5 🪙)'
+                      : 'Need 5 🪙 — Get Tokens'}
+                </Text>
+              </Pressable>
+              <Pressable
+                accessibilityRole="button"
+                accessibilityLabel="Unlock unlimited compatibility with Plus"
+                style={[
+                  styles.plusMatchBtn,
+                  { backgroundColor: theme.accentSoft, borderColor: theme.accentBorder },
+                ]}
+                onPress={onOpenUpgrade}
+              >
+                <Text style={[styles.plusMatchBtnText, { color: theme.accent }]}>
+                  Unlock Unlimited with Plus
+                </Text>
+              </Pressable>
+            </View>
+          )}
+        </View>
 
         <Text style={styles.sectionHeading}>All 12 Zodiac Signs</Text>
         <View style={styles.grid}>
@@ -454,6 +688,108 @@ const styles = StyleSheet.create({
     fontSize: 12,
     fontWeight: '600',
     color: COLORS.textPrimary,
+  },
+  compatGateActions: {
+    gap: 8,
+    marginTop: 4,
+  },
+  compatGateHint: {
+    fontFamily: FONTS.body,
+    fontSize: 13,
+    lineHeight: 19,
+    color: COLORS.textSecondary,
+  },
+  checkMatchBtn: {
+    minHeight: 44,
+    borderRadius: 12,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  checkMatchBtnText: {
+    fontFamily: FONTS.bodyBold,
+    fontSize: 14,
+    fontWeight: '700',
+  },
+  plusMatchBtn: {
+    minHeight: 42,
+    borderRadius: 12,
+    borderWidth: 1,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  plusMatchBtnText: {
+    fontFamily: FONTS.bodyBold,
+    fontSize: 13,
+    fontWeight: '700',
+  },
+  genderRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 8,
+  },
+  genderGroup: {
+    flex: 1,
+    flexDirection: 'row',
+    gap: 6,
+  },
+  genderSpacer: {
+    width: 14,
+  },
+  genderPill: {
+    flex: 1,
+    minHeight: 32,
+    borderRadius: 8,
+    backgroundColor: COLORS.surfaceAlt,
+    borderWidth: 1,
+    borderColor: COLORS.border,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  genderPillText: {
+    fontFamily: FONTS.bodySemiBold,
+    fontSize: 12,
+    fontWeight: '600',
+    color: COLORS.textSecondary,
+  },
+  genderLockedBar: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: 6,
+    borderWidth: 1,
+    borderRadius: 10,
+    paddingVertical: 7,
+    paddingHorizontal: 10,
+  },
+  genderLockedText: {
+    fontFamily: FONTS.bodySemiBold,
+    fontSize: 12,
+    fontWeight: '600',
+  },
+  compatModeRow: {
+    flexDirection: 'row',
+    backgroundColor: COLORS.surfaceAlt,
+    borderWidth: 1,
+    borderColor: COLORS.border,
+    borderRadius: 999,
+    padding: 3,
+    gap: 4,
+  },
+  compatModePill: {
+    flex: 1,
+    paddingVertical: 6,
+    borderRadius: 999,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  compatModeText: {
+    fontFamily: FONTS.bodySemiBold,
+    fontSize: 12,
+    fontWeight: '600',
+    color: COLORS.textSecondary,
+  },
+  mulankDobWrap: {
+    gap: 10,
   },
   compatHeadline: {
     fontSize: 14,

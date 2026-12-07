@@ -1,5 +1,5 @@
 import { Ionicons } from '@expo/vector-icons';
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import {
   ActivityIndicator,
   Pressable,
@@ -46,6 +46,10 @@ export function BirthPlaceField({
   );
   const [results, setResults] = useState<GeocodedPlace[]>([]);
   const [searching, setSearching] = useState(false);
+  const [searchNotice, setSearchNotice] = useState<string | null>(null);
+  const debounceTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const abortRef = useRef<AbortController | null>(null);
+  const requestSeqRef = useRef(0);
 
   useEffect(() => {
     setQuery(value);
@@ -59,35 +63,72 @@ export function BirthPlaceField({
     setLngText(typeof longitude === 'number' ? String(longitude) : '');
   }, [longitude]);
 
-  const handleSearch = async (text: string) => {
+  useEffect(() => {
+    return () => {
+      if (debounceTimerRef.current) clearTimeout(debounceTimerRef.current);
+      abortRef.current?.abort();
+    };
+  }, []);
+
+  const handleSearch = (text: string) => {
     setQuery(text);
+    setSearchNotice(null);
     onSelectPlace({
       label: text,
       latitude: parseCoord(latText, -90, 90),
       longitude: parseCoord(lngText, -180, 180),
     });
-    if (text.trim().length < 2) {
+
+    if (debounceTimerRef.current) {
+      clearTimeout(debounceTimerRef.current);
+    }
+    abortRef.current?.abort();
+
+    const trimmed = text.trim();
+    if (trimmed.length < 2) {
+      requestSeqRef.current += 1;
+      setSearching(false);
       setResults([]);
       return;
     }
 
+    const seq = ++requestSeqRef.current;
     setSearching(true);
-    try {
-      const found = await searchBirthPlaces(text);
-      setResults(found);
-    } catch {
-      setResults([]);
-    } finally {
-      setSearching(false);
-    }
+
+    debounceTimerRef.current = setTimeout(async () => {
+      const controller = new AbortController();
+      abortRef.current = controller;
+      try {
+        const found = await searchBirthPlaces(trimmed, controller.signal);
+        if (seq !== requestSeqRef.current) return;
+        setResults(found);
+        if (found.length === 0) {
+          setSearchNotice('No matching cities found — try another spelling or enter coordinates.');
+        }
+      } catch (err) {
+        if (seq !== requestSeqRef.current) return;
+        if (err instanceof Error && err.name === 'AbortError') return;
+        setResults([]);
+        setSearchNotice('City search timed out — check your internet or enter coordinates below.');
+      } finally {
+        if (seq === requestSeqRef.current) {
+          setSearching(false);
+        }
+      }
+    }, 350);
   };
 
   const pickPlace = (item: GeocodedPlace) => {
+    if (debounceTimerRef.current) clearTimeout(debounceTimerRef.current);
+    abortRef.current?.abort();
+    requestSeqRef.current += 1;
     const latRounded = Number(item.latitude.toFixed(4));
     const lngRounded = Number(item.longitude.toFixed(4));
     setQuery(item.label);
     setLatText(String(latRounded));
     setLngText(String(lngRounded));
+    setSearching(false);
+    setSearchNotice(null);
     setResults([]);
     onSelectPlace({
       label: item.label,
@@ -145,6 +186,8 @@ export function BirthPlaceField({
             </Pressable>
           ))}
         </View>
+      ) : searchNotice ? (
+        <Text style={styles.noticeText}>{searchNotice}</Text>
       ) : null}
 
       <View style={styles.coordsRow}>
@@ -222,6 +265,11 @@ const styles = StyleSheet.create({
   optionText: {
     fontSize: 14,
     color: COLORS.textPrimary,
+  },
+  noticeText: {
+    fontSize: 12,
+    color: COLORS.textMuted,
+    paddingHorizontal: 4,
   },
   coordsRow: {
     flexDirection: 'row',
