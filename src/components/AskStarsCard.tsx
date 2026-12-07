@@ -11,6 +11,7 @@ import {
 import { AiHoroscopeInsight, fetchAiHoroscope } from '../api/aiHoroscopeClient';
 import { HoroscopePeriod } from '../api/types';
 import { TOKEN_COST_PER_QUESTION } from '../services/subscriptionService';
+import { getCosmicLoadingPun } from '../utils/loadingPuns';
 import { COLORS } from '../theme/colors';
 import { FONTS } from '../theme/fonts';
 import { useCosmicTheme } from '../theme/ThemeContext';
@@ -275,6 +276,10 @@ export function AskStarsCard({
         </Pressable>
       </View>
 
+      {loading ? (
+        <Text style={styles.loadingPunText}>{getCosmicLoadingPun(2)}</Text>
+      ) : null}
+
       {error ? <Text style={styles.errorText}>{error}</Text> : null}
 
       {reply && !reply.aiConfigured ? (
@@ -417,6 +422,11 @@ const styles = StyleSheet.create({
   replyMuted: {
     fontSize: 13,
     lineHeight: 19,
+    color: COLORS.textSecondary,
+  },
+  loadingPunText: {
+    fontSize: 12,
+    fontStyle: 'italic',
     color: COLORS.textSecondary,
   },
 });

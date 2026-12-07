@@ -170,6 +170,11 @@ export function TodayScreen({
         setReading(result);
         setLoading(false);
         setRefreshing(false);
+        updateWidgetTeaser({
+          signName: sign.name,
+          streak: stats.currentStreak,
+          readingText: result.text,
+        }).catch(() => { });
         trackEvent('reading_viewed', { period: activeTimeframe.period, sign: sign.id });
 
         const checkIn = await recordDailyReadingCheckIn(userId);

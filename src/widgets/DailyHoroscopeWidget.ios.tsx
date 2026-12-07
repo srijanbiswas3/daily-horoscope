@@ -20,6 +20,24 @@ const DailyHoroscopeWidget = createWidget<DailyHoroscopeWidgetProps>(
       props?.teaserLine || 'Tap to view today’s horoscope...';
     const deepLinkUrl = props?.deepLinkUrl || 'dailyhoroscope://today?from=widget';
     const isSmall = environment.widgetFamily === 'systemSmall';
+    const isAccessory = environment.widgetFamily === 'accessoryRectangular';
+
+    if (isAccessory) {
+      return (
+        <VStack
+          alignment="leading"
+          spacing={2}
+          modifiers={[widgetURL(deepLinkUrl)]}
+        >
+          <Text modifiers={[font({ size: 13, weight: 'bold' }), lineLimit(1)]}>
+            {`${signName} · 🔥 ${streak}d`}
+          </Text>
+          <Text modifiers={[font({ size: 12, weight: 'medium' }), lineLimit(1)]}>
+            {teaserLine}
+          </Text>
+        </VStack>
+      );
+    }
 
     return (
       <VStack

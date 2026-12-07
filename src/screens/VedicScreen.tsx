@@ -17,6 +17,7 @@ import {
 } from '../services/subscriptionService';
 import { UserProfile } from '../storage/profileStorage';
 import { useAstrologySystem } from '../context/AstrologyContext';
+import { getCosmicLoadingPun } from '../utils/loadingPuns';
 import { COLORS } from '../theme/colors';
 import { FONTS } from '../theme/fonts';
 import { useCosmicTheme } from '../theme/ThemeContext';
@@ -166,7 +167,7 @@ export function VedicScreen({
       {loading && !insights ? (
         <View style={styles.centerBox}>
           <ActivityIndicator size="large" color={COLORS.accent} />
-          <Text style={styles.loadingText}>Calculating Sidereal Kundli...</Text>
+          <Text style={styles.loadingText}>{getCosmicLoadingPun(3)}</Text>
         </View>
       ) : error && !insights ? (
         <View style={styles.errorCard}>

@@ -15,6 +15,7 @@ import { StatusBar } from 'expo-status-bar';
 import React, { useCallback, useEffect, useState } from 'react';
 import {
   ActivityIndicator,
+  AppState,
   Linking,
   Modal,
   Platform,
@@ -56,6 +57,7 @@ import {
   saveUserProfile,
   UserProfile,
 } from './src/storage/profileStorage';
+import { getCosmicLoadingPun } from './src/utils/loadingPuns';
 import { COLORS } from './src/theme/colors';
 import { ThemeProvider, useCosmicTheme } from './src/theme/ThemeContext';
 
@@ -84,6 +86,12 @@ export default function App() {
 
   useEffect(() => {
     syncNativeWidgetFromStorage().catch(() => {});
+    const sub = AppState.addEventListener('change', (nextState) => {
+      if (nextState === 'active') {
+        syncNativeWidgetFromStorage().catch(() => {});
+      }
+    });
+    return () => sub.remove();
   }, []);
 
   const handleSelectTab = useCallback((tab: TabKey) => {
@@ -247,6 +255,7 @@ export default function App() {
             {initializing || !fontsLoaded ? (
               <View style={styles.splash}>
                 <ActivityIndicator size="large" color={COLORS.accent} />
+                <Text style={styles.splashPunText}>{getCosmicLoadingPun(0)}</Text>
               </View>
             ) : showWelcome ? (
               <View style={styles.appShell}>
@@ -499,6 +508,14 @@ const styles = StyleSheet.create({
     flex: 1,
     alignItems: 'center',
     justifyContent: 'center',
+    gap: 12,
+    paddingHorizontal: 24,
+  },
+  splashPunText: {
+    fontSize: 13,
+    color: COLORS.textSecondary,
+    textAlign: 'center',
+    fontStyle: 'italic',
   },
   appShell: {
     flex: 1,

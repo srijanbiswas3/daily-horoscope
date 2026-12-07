@@ -52,12 +52,14 @@
               "description": "Shows your cosmic streak, moon phase, and daily reading teaser.",
               "supportedFamilies": [
                 "systemSmall",
-                "systemMedium"
+                "systemMedium",
+                "accessoryRectangular"
               ],
               "ios": {
                 "supportedFamilies": [
                   "systemSmall",
-                  "systemMedium"
+                  "systemMedium",
+                  "accessoryRectangular"
                 ],
                 "initialLayout": "./src/widgets/DailyHoroscopeWidget.ios.tsx"
               },
@@ -68,6 +70,32 @@
                 "targetCellHeight": 2,
                 "resizeMode": "both",
                 "initialLayout": "./src/widgets/DailyHoroscopeWidget.android.tsx"
+              }
+            },
+            {
+              "name": "MoonPhaseWidget",
+              "displayName": "Moon Phase & Streak",
+              "description": "Shows tonight’s lunar phase, illumination, and your daily streak.",
+              "supportedFamilies": [
+                "systemSmall",
+                "systemMedium",
+                "accessoryRectangular"
+              ],
+              "ios": {
+                "supportedFamilies": [
+                  "systemSmall",
+                  "systemMedium",
+                  "accessoryRectangular"
+                ],
+                "initialLayout": "./src/widgets/MoonPhaseWidget.ios.tsx"
+              },
+              "android": {
+                "minWidth": 140,
+                "minHeight": 100,
+                "targetCellWidth": 2,
+                "targetCellHeight": 2,
+                "resizeMode": "both",
+                "initialLayout": "./src/widgets/MoonPhaseWidget.android.tsx"
               }
             }
           ]

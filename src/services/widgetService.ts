@@ -2,6 +2,7 @@ import AsyncStorage from '@react-native-async-storage/async-storage';
 import { Platform } from 'react-native';
 import { getMoonPhase } from '../utils/astronomy';
 import DailyHoroscopeWidget from '../widgets/DailyHoroscopeWidget';
+import MoonPhaseWidget from '../widgets/MoonPhaseWidget';
 
 const WIDGET_PAYLOAD_KEY = 'daily_horoscope_widget_teaser_v1';
 
@@ -27,6 +28,7 @@ function formatOneLineSnippet(readingText?: string): string {
 }
 
 function pushToNativeWidget(payload: WidgetTeaserData): void {
+  const moon = getMoonPhase();
   try {
     const props = {
       signName: payload.signName,
@@ -34,6 +36,15 @@ function pushToNativeWidget(payload: WidgetTeaserData): void {
       moonSummary: payload.moonSummary,
       teaserLine: payload.teaserLine,
       deepLinkUrl: payload.deepLinkUrl,
+    };
+
+    const moonProps = {
+      moonEmoji: moon.emoji,
+      moonName: moon.name,
+      illuminationPct: moon.illuminationPct,
+      streak: payload.streak,
+      signName: payload.signName,
+      deepLinkUrl: 'dailyhoroscope://today?from=moon_widget',
     };
 
     if (
@@ -57,10 +68,12 @@ function pushToNativeWidget(payload: WidgetTeaserData): void {
           },
         },
       ]);
+      MoonPhaseWidget.updateSnapshot(moonProps);
       return;
     }
 
     DailyHoroscopeWidget.updateSnapshot(props);
+    MoonPhaseWidget.updateSnapshot(moonProps);
   } catch {
     // Ignore when native widget module isn't available (e.g., Expo Go or Web).
   }

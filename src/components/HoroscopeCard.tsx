@@ -3,6 +3,7 @@ import React, { useEffect, useRef } from 'react';
 import { Animated, Easing, Pressable, StyleSheet, Text, View } from 'react-native';
 import { AiHoroscopeInsight } from '../api/aiHoroscopeClient';
 import { HoroscopeReading } from '../api/types';
+import { getCosmicLoadingPun } from '../utils/loadingPuns';
 import { COLORS } from '../theme/colors';
 import { FONTS } from '../theme/fonts';
 import { formatHumanPeriodLabel } from '../utils/date';
@@ -54,6 +55,7 @@ export function HoroscopeCard({
   if (loading && !reading) {
     return (
       <View style={styles.card} accessibilityLabel="Loading horoscope reading">
+        <Text style={styles.loadingPunText}>{getCosmicLoadingPun(1)}</Text>
         <SkeletonBar widthPct="42%" />
         <SkeletonBar widthPct="100%" />
         <SkeletonBar widthPct="94%" />
@@ -325,6 +327,12 @@ const styles = StyleSheet.create({
     fontSize: 16,
     fontWeight: '600',
     color: COLORS.textPrimary,
+  },
+  loadingPunText: {
+    fontSize: 12.5,
+    fontStyle: 'italic',
+    color: COLORS.textSecondary,
+    marginBottom: 4,
   },
   errorMessage: {
     fontSize: 14,

@@ -1,4 +1,4 @@
-import { Column, Row, Spacer, Text } from '@expo/ui/jetpack-compose';
+import { Button, Column, Row, Spacer, Text } from '@expo/ui/jetpack-compose';
 import {
   background,
   cornerRadius,
@@ -20,42 +20,48 @@ const DailyHoroscopeWidget = createWidget<DailyHoroscopeWidgetProps>(
       props?.teaserLine || 'Tap to view today’s horoscope...';
 
     return (
-      <Column
-        modifiers={[
-          fillMaxSize(),
-          cornerRadius(20),
-          background('#09071A'),
-          paddingAll(14),
-        ]}
-        verticalArrangement="spaceBetween"
+      <Button
+        modifiers={[fillMaxSize(), cornerRadius(20)]}
+        colors={{ containerColor: '#09071A' }}
+        onClick={() => {}}
       >
-        <Row modifiers={[fillMaxWidth()]} verticalAlignment="center">
-          <Text
-            color="#E8C97A"
-            maxLines={1}
-            style={{ fontSize: 13, fontWeight: '700' }}
-          >
-            {`${signName.toUpperCase()} · TODAY`}
-          </Text>
-          <Spacer modifiers={[weight(1)]} />
+        <Column
+          modifiers={[
+            fillMaxSize(),
+            cornerRadius(20),
+            background('#09071A'),
+            paddingAll(14),
+          ]}
+          verticalArrangement="spaceBetween"
+        >
+          <Row modifiers={[fillMaxWidth()]} verticalAlignment="center">
+            <Text
+              color="#E8C97A"
+              maxLines={1}
+              style={{ fontSize: 13, fontWeight: '700' }}
+            >
+              {`${signName.toUpperCase()} · TODAY`}
+            </Text>
+            <Spacer modifiers={[weight(1)]} />
+            <Text
+              color="#F5EFE6"
+              maxLines={1}
+              style={{ fontSize: 12, fontWeight: '600' }}
+            >
+              {`🔥 ${streak}d`}
+            </Text>
+          </Row>
+
           <Text
             color="#F5EFE6"
             maxLines={1}
-            style={{ fontSize: 12, fontWeight: '600' }}
+            overflow="ellipsis"
+            style={{ fontSize: 13, fontWeight: '500', lineHeight: 18 }}
           >
-            {`🔥 ${streak}d`}
+            {teaserLine}
           </Text>
-        </Row>
-
-        <Text
-          color="#F5EFE6"
-          maxLines={1}
-          overflow="ellipsis"
-          style={{ fontSize: 13, fontWeight: '500', lineHeight: 18 }}
-        >
-          {teaserLine}
-        </Text>
-      </Column>
+        </Column>
+      </Button>
     );
   },
   {
