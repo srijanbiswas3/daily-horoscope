@@ -1,7 +1,7 @@
 import { Ionicons } from '@expo/vector-icons';
 import { StatusBar } from 'expo-status-bar';
 import React, { useCallback, useEffect, useState } from 'react';
-import { ActivityIndicator, Pressable, StyleSheet, Text, View } from 'react-native';
+import { ActivityIndicator, Modal, Pressable, StyleSheet, Text, View } from 'react-native';
 import { SafeAreaProvider, SafeAreaView } from 'react-native-safe-area-context';
 import { getSupabaseClient, isSupabaseConfigured } from './src/lib/supabase';
 import { AuthScreen } from './src/screens/AuthScreen';
@@ -25,7 +25,8 @@ export default function App() {
   const [profile, setProfile] = useState<UserProfile | null>(null);
   const [userId, setUserId] = useState<string | null>(null);
   const [userEmail, setUserEmail] = useState<string | null>(null);
-  const [localPreviewBypass, setLocalPreviewBypass] = useState(false);
+  const [showOnboardingModal, setShowOnboardingModal] = useState(false);
+  const [showAuthModal, setShowAuthModal] = useState(false);
   const [initializing, setInitializing] = useState(true);
   const [activeTab, setActiveTab] = useState<TabKey>('today');
 
@@ -83,9 +84,8 @@ export default function App() {
       });
     }
     setProfile(saved);
+    setShowOnboardingModal(false);
   };
-
-  const requiresAuth = supabaseEnabled && !userId && !localPreviewBypass;
 
   return (
     <SafeAreaProvider>
@@ -96,20 +96,24 @@ export default function App() {
             <View style={styles.splash}>
               <ActivityIndicator size="large" color={COLORS.accent} />
             </View>
-          ) : requiresAuth ? (
-            <AuthScreen
-              onAuthenticated={syncSessionAndProfile}
-              onContinueLocal={!supabaseEnabled ? () => setLocalPreviewBypass(true) : undefined}
-            />
-          ) : !profile ? (
-            <OnboardingScreen onComplete={handleSaveProfile} />
           ) : (
             <View style={styles.appShell}>
               <View style={styles.screenArea}>
                 {activeTab === 'today' && (
-                  <TodayScreen profile={profile} userId={userId} />
+                  <TodayScreen
+                    profile={profile}
+                    userId={userId}
+                    onRequestPersonalize={() => setShowOnboardingModal(true)}
+                    onRequestAuth={supabaseEnabled ? () => setShowAuthModal(true) : undefined}
+                    onOpenExplore={() => setActiveTab('explore')}
+                  />
                 )}
-                {activeTab === 'vedic' && <VedicScreen profile={profile} />}
+                {activeTab === 'vedic' && (
+                  <VedicScreen
+                    profile={profile}
+                    onRequestPersonalize={() => setShowOnboardingModal(true)}
+                  />
+                )}
                 {activeTab === 'explore' && <ExploreScreen />}
                 {activeTab === 'profile' && (
                   <ProfileScreen
@@ -117,6 +121,7 @@ export default function App() {
                     userEmail={userEmail}
                     onSaveProfile={handleSaveProfile}
                     onAuthChanged={syncSessionAndProfile}
+                    onOpenAuthModal={supabaseEnabled ? () => setShowAuthModal(true) : undefined}
                   />
                 )}
               </View>
@@ -154,6 +159,51 @@ export default function App() {
             </View>
           )}
         </View>
+
+        <Modal
+          visible={showOnboardingModal}
+          animationType="slide"
+          onRequestClose={() => setShowOnboardingModal(false)}
+        >
+          <SafeAreaView style={styles.modalRoot} edges={['top', 'bottom']}>
+            <View style={styles.modalShell}>
+              <Pressable
+                accessibilityRole="button"
+                accessibilityLabel="Close birth details form"
+                style={styles.modalClose}
+                onPress={() => setShowOnboardingModal(false)}
+              >
+                <Ionicons name="close" size={22} color={COLORS.textPrimary} />
+              </Pressable>
+              <OnboardingScreen onComplete={handleSaveProfile} />
+            </View>
+          </SafeAreaView>
+        </Modal>
+
+        <Modal
+          visible={showAuthModal}
+          animationType="slide"
+          onRequestClose={() => setShowAuthModal(false)}
+        >
+          <SafeAreaView style={styles.modalRoot} edges={['top', 'bottom']}>
+            <View style={styles.modalShell}>
+              <Pressable
+                accessibilityRole="button"
+                accessibilityLabel="Close sign in"
+                style={styles.modalClose}
+                onPress={() => setShowAuthModal(false)}
+              >
+                <Ionicons name="close" size={22} color={COLORS.textPrimary} />
+              </Pressable>
+              <AuthScreen
+                onAuthenticated={() => {
+                  setShowAuthModal(false);
+                  syncSessionAndProfile();
+                }}
+              />
+            </View>
+          </SafeAreaView>
+        </Modal>
       </SafeAreaView>
     </SafeAreaProvider>
   );
@@ -231,5 +281,25 @@ const styles = StyleSheet.create({
   },
   tabLabelActive: {
     color: COLORS.accent,
+  },
+  modalRoot: {
+    flex: 1,
+    backgroundColor: COLORS.bg,
+    alignItems: 'center',
+  },
+  modalShell: {
+    flex: 1,
+    width: '100%',
+    maxWidth: 520,
+  },
+  modalClose: {
+    alignSelf: 'flex-end',
+    margin: 12,
+    width: 44,
+    height: 44,
+    borderRadius: 22,
+    backgroundColor: COLORS.surface,
+    alignItems: 'center',
+    justifyContent: 'center',
   },
 });

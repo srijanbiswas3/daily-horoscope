@@ -13,19 +13,26 @@ import { getVedicChartInsights, VedicInsights } from '../api/vedicChartService';
 import { VedicKundliCard } from '../components/VedicKundliCard';
 import { UserProfile } from '../storage/profileStorage';
 import { COLORS } from '../theme/colors';
+import { getMoonPhase } from '../utils/astronomy';
 
 interface VedicScreenProps {
-  profile: UserProfile;
+  profile: UserProfile | null;
+  onRequestPersonalize: () => void;
 }
 
-export function VedicScreen({ profile }: VedicScreenProps) {
+export function VedicScreen({ profile, onRequestPersonalize }: VedicScreenProps) {
   const [insights, setInsights] = useState<VedicInsights | null>(null);
-  const [loading, setLoading] = useState(true);
+  const [loading, setLoading] = useState(Boolean(profile));
   const [refreshing, setRefreshing] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const moonPhase = getMoonPhase();
 
   const loadVedic = useCallback(
     async (isRefresh = false) => {
+      if (!profile) {
+        setLoading(false);
+        return;
+      }
       if (isRefresh) setRefreshing(true);
       else setLoading(true);
       setError(null);
@@ -40,12 +47,42 @@ export function VedicScreen({ profile }: VedicScreenProps) {
         setRefreshing(false);
       }
     },
-    [profile.dob, profile.birthTime]
+    [profile?.dob, profile?.birthTime]
   );
 
   useEffect(() => {
     loadVedic(false);
   }, [loadVedic]);
+
+  if (!profile) {
+    return (
+      <ScrollView style={styles.scroll} contentContainerStyle={styles.container}>
+        <View style={styles.header}>
+          <Text style={styles.title}>Vedic Chart & Doshas</Text>
+          <Text style={styles.subtitle}>
+            Sidereal (Lahiri) Chandra Kundli, Mangal/Kaal Sarp/Sade Sati checks, and Health, Wealth & Obstacles.
+          </Text>
+        </View>
+
+        <View style={styles.guestCard}>
+          <Text style={styles.moonText}>
+            {moonPhase.emoji} Current Moon: {moonPhase.name} ({moonPhase.illuminationPct}%)
+          </Text>
+          <Text style={styles.guestBody}>
+            Add your birth date and time to generate your 12-house Chandra Kundli and personal dosha analysis.
+          </Text>
+          <Pressable
+            accessibilityRole="button"
+            accessibilityLabel="Enter birth details for Vedic chart"
+            style={styles.retryBtn}
+            onPress={onRequestPersonalize}
+          >
+            <Text style={styles.retryText}>Enter Birth Details</Text>
+          </Pressable>
+        </View>
+      </ScrollView>
+    );
+  }
 
   return (
     <ScrollView
@@ -116,6 +153,26 @@ const styles = StyleSheet.create({
     color: COLORS.textSecondary,
     lineHeight: 20,
   },
+  guestCard: {
+    backgroundColor: COLORS.surface,
+    borderWidth: 1,
+    borderColor: COLORS.border,
+    borderRadius: 18,
+    padding: 20,
+    gap: 12,
+    alignItems: 'center',
+  },
+  moonText: {
+    fontSize: 15,
+    fontWeight: '700',
+    color: COLORS.accent,
+  },
+  guestBody: {
+    fontSize: 14,
+    lineHeight: 21,
+    color: COLORS.textSecondary,
+    textAlign: 'center',
+  },
   centerBox: {
     backgroundColor: COLORS.surface,
     borderWidth: 1,
@@ -156,11 +213,5 @@ const styles = StyleSheet.create({
     fontSize: 14,
     fontWeight: '700',
     color: COLORS.bg,
-  },
-  disclaimer: {
-    fontSize: 12,
-    color: COLORS.textMuted,
-    textAlign: 'center',
-    lineHeight: 18,
   },
 });

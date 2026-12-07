@@ -22,10 +22,11 @@ import { calculateRisingSign } from '../utils/astronomy';
 import { getZodiacSignFromDob } from '../utils/zodiac';
 
 interface ProfileScreenProps {
-  profile: UserProfile;
+  profile: UserProfile | null;
   userEmail?: string | null;
   onSaveProfile: (name: string, dob: string, extra?: ProfileExtraFields) => Promise<void>;
   onAuthChanged: () => void;
+  onOpenAuthModal?: () => void;
 }
 
 export function ProfileScreen({
@@ -33,15 +34,16 @@ export function ProfileScreen({
   userEmail,
   onSaveProfile,
   onAuthChanged,
+  onOpenAuthModal,
 }: ProfileScreenProps) {
-  const [name, setName] = useState(profile.name);
-  const [dob, setDob] = useState(profile.dob);
-  const [birthTime, setBirthTime] = useState(profile.birthTime ?? '');
-  const [birthPlace, setBirthPlace] = useState(profile.birthPlace ?? '');
-  const [birthLat, setBirthLat] = useState<number | undefined>(profile.birthLat);
-  const [birthLng, setBirthLng] = useState<number | undefined>(profile.birthLng);
+  const [name, setName] = useState(profile?.name ?? '');
+  const [dob, setDob] = useState(profile?.dob ?? '');
+  const [birthTime, setBirthTime] = useState(profile?.birthTime ?? '');
+  const [birthPlace, setBirthPlace] = useState(profile?.birthPlace ?? '');
+  const [birthLat, setBirthLat] = useState<number | undefined>(profile?.birthLat);
+  const [birthLng, setBirthLng] = useState<number | undefined>(profile?.birthLng);
   const [birthTimezone, setBirthTimezone] = useState<string | undefined>(
-    profile.birthTimezone
+    profile?.birthTimezone
   );
   const [saving, setSaving] = useState(false);
 
@@ -52,24 +54,31 @@ export function ProfileScreen({
   const [statusMessage, setStatusMessage] = useState<string | null>(null);
 
   const supabaseEnabled = isSupabaseConfigured();
-  const previewSign = getZodiacSignFromDob(dob);
-  const previewRising = calculateRisingSign({
-    dobIso: dob,
-    birthTime,
-    lat: birthLat,
-    lng: birthLng,
-  });
+  const hasValidDob = /^\d{4}-\d{2}-\d{2}$/.test(dob);
+  const previewSign = hasValidDob ? getZodiacSignFromDob(dob) : null;
+  const previewRising = hasValidDob
+    ? calculateRisingSign({
+        dobIso: dob,
+        birthTime,
+        lat: birthLat,
+        lng: birthLng,
+      })
+    : null;
   const hasChanges =
-    name.trim() !== profile.name ||
-    dob !== profile.dob ||
-    birthTime.trim() !== (profile.birthTime ?? '') ||
-    birthPlace.trim() !== (profile.birthPlace ?? '') ||
-    birthLat !== profile.birthLat;
+    name.trim() !== (profile?.name ?? '') ||
+    dob !== (profile?.dob ?? '') ||
+    birthTime.trim() !== (profile?.birthTime ?? '') ||
+    birthPlace.trim() !== (profile?.birthPlace ?? '') ||
+    birthLat !== profile?.birthLat;
 
   const handleSave = async () => {
     const trimmed = name.trim();
     if (!trimmed) {
       setStatusMessage('Name cannot be empty.');
+      return;
+    }
+    if (!hasValidDob) {
+      setStatusMessage('Please select your date of birth.');
       return;
     }
 
@@ -208,10 +217,12 @@ export function ProfileScreen({
           }}
         />
 
-        <View style={styles.signRow}>
-          <Text style={styles.signLabel}>Sun Sign</Text>
-          <SignBadge sign={previewSign} compact />
-        </View>
+        {previewSign ? (
+          <View style={styles.signRow}>
+            <Text style={styles.signLabel}>Sun Sign</Text>
+            <SignBadge sign={previewSign} compact />
+          </View>
+        ) : null}
 
         {previewRising ? (
           <View style={styles.signRow}>
@@ -220,6 +231,17 @@ export function ProfileScreen({
               {previewRising.sign} ({previewRising.degree}°)
             </Text>
           </View>
+        ) : null}
+
+        {supabaseEnabled && !userEmail && onOpenAuthModal ? (
+          <Pressable
+            accessibilityRole="button"
+            accessibilityLabel="Sign in with Google or Email"
+            style={styles.secondaryBtn}
+            onPress={onOpenAuthModal}
+          >
+            <Text style={styles.secondaryBtnText}>Sign In with Google or Email</Text>
+          </Pressable>
         ) : null}
 
         <Pressable

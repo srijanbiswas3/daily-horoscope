@@ -37,8 +37,11 @@ import { getDestinyNumber, getLifePathNumber } from '../utils/numerology';
 import { getZodiacSignFromDob } from '../utils/zodiac';
 
 interface TodayScreenProps {
-  profile: UserProfile;
+  profile: UserProfile | null;
   userId?: string | null;
+  onRequestPersonalize: () => void;
+  onRequestAuth?: () => void;
+  onOpenExplore: () => void;
 }
 
 interface TimeframeOption {
@@ -53,13 +56,19 @@ const TIMEFRAMES: readonly TimeframeOption[] = [
   { key: 'monthly', label: 'Monthly', period: 'monthly' },
 ];
 
-export function TodayScreen({ profile, userId }: TodayScreenProps) {
+export function TodayScreen({
+  profile,
+  userId,
+  onRequestPersonalize,
+  onRequestAuth,
+  onOpenExplore,
+}: TodayScreenProps) {
   const [selectedKey, setSelectedKey] = useState<string>('today');
   const [reading, setReading] = useState<HoroscopeReading | null>(null);
   const [chartData, setChartData] = useState<PersonalizedChartData | null>(null);
   const [aiInsight, setAiInsight] = useState<AiHoroscopeInsight | null>(null);
   const [aiLoading, setAiLoading] = useState<boolean>(false);
-  const [loading, setLoading] = useState<boolean>(true);
+  const [loading, setLoading] = useState<boolean>(Boolean(profile));
   const [refreshing, setRefreshing] = useState<boolean>(false);
   const [error, setError] = useState<string | null>(null);
   const [copiedNotice, setCopiedNotice] = useState(false);
@@ -72,18 +81,25 @@ export function TodayScreen({ profile, userId }: TodayScreenProps) {
   });
   const [vote, setVote] = useState<AccuracyVote | null>(null);
 
-  const sign = getZodiacSignFromDob(profile.dob);
-  const rising = calculateRisingSign({
-    dobIso: profile.dob,
-    birthTime: profile.birthTime,
-    lat: profile.birthLat,
-    lng: profile.birthLng,
-  });
+  const sign = profile ? getZodiacSignFromDob(profile.dob) : null;
+  const rising = profile
+    ? calculateRisingSign({
+        dobIso: profile.dob,
+        birthTime: profile.birthTime,
+        lat: profile.birthLat,
+        lng: profile.birthLng,
+      })
+    : null;
   const moonPhase = getMoonPhase();
   const activeTimeframe = TIMEFRAMES.find((t) => t.key === selectedKey) ?? TIMEFRAMES[0];
 
   const loadReading = useCallback(
     async (forceRefresh = false) => {
+      if (!profile || !sign) {
+        setLoading(false);
+        return;
+      }
+
       if (forceRefresh) {
         setRefreshing(true);
       } else {
@@ -119,8 +135,9 @@ export function TodayScreen({ profile, userId }: TodayScreenProps) {
           const lifePath = getLifePathNumber(profile.dob);
           const destiny = getDestinyNumber(profile.name);
           const natalSummary = chart
-            ? `Sun ${chart.natal.sun.sign}, Moon ${chart.natal.moon.sign}, Mercury ${chart.natal.mercury.sign}, Venus ${chart.natal.venus.sign}, Mars ${chart.natal.mars.sign}${rising ? `, Rising ${rising.sign}` : ''
-            }`
+            ? `Sun ${chart.natal.sun.sign}, Moon ${chart.natal.moon.sign}, Mercury ${chart.natal.mercury.sign}, Venus ${chart.natal.venus.sign}, Mars ${chart.natal.mars.sign}${
+                rising ? `, Rising ${rising.sign}` : ''
+              }`
             : undefined;
           const activeTransits = chart
             ? chart.activeTransits.map((t) => t.summary)
@@ -157,30 +174,30 @@ export function TodayScreen({ profile, userId }: TodayScreenProps) {
       }
     },
     [
-      sign.id,
-      sign.name,
-      sign.element,
-      sign.rulingPlanet,
-      sign.quality,
+      profile,
+      sign?.id,
+      sign?.name,
+      sign?.element,
+      sign?.rulingPlanet,
+      sign?.quality,
       activeTimeframe.period,
-      profile.dob,
-      profile.birthTime,
-      profile.birthPlace,
-      profile.name,
       rising?.sign,
       userId,
     ]
   );
 
   useEffect(() => {
-    loadUserStats(userId).then(setStats);
-  }, [userId]);
+    if (profile) {
+      loadUserStats(userId).then(setStats);
+    }
+  }, [profile, userId]);
 
   useEffect(() => {
     loadReading(false);
   }, [loadReading]);
 
   const handleVote = async (nextVote: AccuracyVote) => {
+    if (!sign) return;
     setVote(nextVote);
     trackEvent('reading_feedback', { accurate: nextVote, sign: sign.id });
     await saveReadingFeedback({
@@ -192,13 +209,14 @@ export function TodayScreen({ profile, userId }: TodayScreenProps) {
   };
 
   const handleQuestionAsked = async () => {
+    if (!sign) return;
     trackEvent('ai_question_asked', { sign: sign.id });
     const next = await incrementAiQuestionCount(userId);
     setStats(next);
   };
 
   const handleShare = async () => {
-    if (!reading) return;
+    if (!reading || !sign) return;
     trackEvent('share_tapped', { sign: sign.id, period: activeTimeframe.period });
 
     const bodyText =
@@ -219,8 +237,69 @@ export function TodayScreen({ profile, userId }: TodayScreenProps) {
       }
     }
 
-    await Share.share({ message: shareMessage }).catch(() => { });
+    await Share.share({ message: shareMessage }).catch(() => {});
   };
+
+  if (!profile || !sign) {
+    return (
+      <ScrollView style={styles.scroll} contentContainerStyle={styles.container}>
+        <View style={styles.header}>
+          <Text style={styles.greeting}>{getTimeGreeting()}</Text>
+          <Text style={styles.todayDate}>{formatDisplayDate(new Date())}</Text>
+          <View style={styles.triadRow}>
+            <View style={styles.triadChip}>
+              <Text style={styles.triadText}>
+                {moonPhase.emoji} {moonPhase.name} ({moonPhase.illuminationPct}%)
+              </Text>
+            </View>
+          </View>
+        </View>
+
+        <View style={styles.guestCard}>
+          <Ionicons name="sparkles-outline" size={28} color={COLORS.accent} />
+          <Text style={styles.guestTitle}>Unlock Your Personal Chart</Text>
+          <Text style={styles.guestBody}>
+            Enter your name and birth details—or sign in to save your profile—to see your daily reading, natal placements, Vedic Kundli, and streak.
+          </Text>
+
+          <Pressable
+            accessibilityRole="button"
+            accessibilityLabel="Personalize your horoscope"
+            style={styles.guestPrimaryBtn}
+            onPress={onRequestPersonalize}
+          >
+            <Text style={styles.guestPrimaryText}>Enter Birth Details</Text>
+          </Pressable>
+
+          {onRequestAuth ? (
+            <Pressable
+              accessibilityRole="button"
+              accessibilityLabel="Sign in or register"
+              style={styles.guestSecondaryBtn}
+              onPress={onRequestAuth}
+            >
+              <Text style={styles.guestSecondaryText}>Sign In / Register</Text>
+            </Pressable>
+          ) : null}
+        </View>
+
+        <Pressable
+          accessibilityRole="button"
+          accessibilityLabel="Browse all 12 zodiac signs"
+          style={styles.exploreLinkCard}
+          onPress={onOpenExplore}
+        >
+          <View style={styles.exploreLinkText}>
+            <Text style={styles.exploreLinkTitle}>Browse All 12 Signs & Compatibility</Text>
+            <Text style={styles.exploreLinkSub}>
+              Read today’s horoscope for any sign without signing in.
+            </Text>
+          </View>
+          <Ionicons name="arrow-forward" size={18} color={COLORS.accent} />
+        </Pressable>
+      </ScrollView>
+    );
+  }
 
   return (
     <ScrollView
@@ -432,5 +511,78 @@ const styles = StyleSheet.create({
     fontSize: 13,
     fontWeight: '600',
     color: COLORS.accent,
+  },
+  guestCard: {
+    backgroundColor: COLORS.surface,
+    borderWidth: 1,
+    borderColor: COLORS.border,
+    borderRadius: 18,
+    padding: 20,
+    alignItems: 'center',
+    gap: 12,
+  },
+  guestTitle: {
+    fontSize: 18,
+    fontWeight: '700',
+    color: COLORS.textPrimary,
+    textAlign: 'center',
+  },
+  guestBody: {
+    fontSize: 14,
+    lineHeight: 21,
+    color: COLORS.textSecondary,
+    textAlign: 'center',
+  },
+  guestPrimaryBtn: {
+    width: '100%',
+    minHeight: 48,
+    backgroundColor: COLORS.accent,
+    borderRadius: 12,
+    alignItems: 'center',
+    justifyContent: 'center',
+    marginTop: 4,
+  },
+  guestPrimaryText: {
+    fontSize: 15,
+    fontWeight: '700',
+    color: COLORS.bg,
+  },
+  guestSecondaryBtn: {
+    width: '100%',
+    minHeight: 46,
+    backgroundColor: COLORS.surfaceAlt,
+    borderWidth: 1,
+    borderColor: COLORS.border,
+    borderRadius: 12,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  guestSecondaryText: {
+    fontSize: 14,
+    fontWeight: '600',
+    color: COLORS.textPrimary,
+  },
+  exploreLinkCard: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 12,
+    backgroundColor: COLORS.surface,
+    borderWidth: 1,
+    borderColor: COLORS.border,
+    borderRadius: 16,
+    padding: 16,
+  },
+  exploreLinkText: {
+    flex: 1,
+    gap: 2,
+  },
+  exploreLinkTitle: {
+    fontSize: 15,
+    fontWeight: '700',
+    color: COLORS.textPrimary,
+  },
+  exploreLinkSub: {
+    fontSize: 13,
+    color: COLORS.textSecondary,
   },
 });
