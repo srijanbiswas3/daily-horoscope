@@ -1,5 +1,3 @@
-'widget';
-
 import { Column, Row, Spacer, Text } from '@expo/ui/jetpack-compose';
 import {
   background,
@@ -15,6 +13,7 @@ import type { DailyHoroscopeWidgetProps } from './DailyHoroscopeWidget.types';
 const DailyHoroscopeWidget = createWidget<DailyHoroscopeWidgetProps>(
   'DailyHoroscopeWidget',
   (props) => {
+    'widget';
     const signName = props?.signName || 'Daily Horoscope';
     const streak = props?.streak ?? 0;
     const teaserLine =

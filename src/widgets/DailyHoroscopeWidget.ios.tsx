@@ -1,5 +1,3 @@
-'widget';
-
 import { HStack, Spacer, Text, VStack } from '@expo/ui/swift-ui';
 import {
   containerBackground,
@@ -15,6 +13,7 @@ import type { DailyHoroscopeWidgetProps } from './DailyHoroscopeWidget.types';
 const DailyHoroscopeWidget = createWidget<DailyHoroscopeWidgetProps>(
   'DailyHoroscopeWidget',
   (props, environment: WidgetEnvironment) => {
+    'widget';
     const signName = props?.signName || 'Daily Horoscope';
     const streak = props?.streak ?? 0;
     const teaserLine =
