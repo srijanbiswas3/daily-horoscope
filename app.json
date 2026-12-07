@@ -7,12 +7,20 @@
     "orientation": "portrait",
     "icon": "./assets/icon.png",
     "userInterfaceStyle": "dark",
+    "splash": {
+      "image": "./assets/splash-icon.png",
+      "resizeMode": "contain",
+      "backgroundColor": "#0B0E1E"
+    },
     "ios": {
       "supportsTablet": true,
-      "bundleIdentifier": "com.dailyhoroscope.app"
+      "bundleIdentifier": "com.dailyhoroscope.app",
+      "buildNumber": "1"
     },
     "android": {
       "package": "com.dailyhoroscope.app",
+      "versionCode": 1,
+      "edgeToEdgeEnabled": true,
       "adaptiveIcon": {
         "backgroundColor": "#0D1025",
         "foregroundImage": "./assets/android-icon-foreground.png",

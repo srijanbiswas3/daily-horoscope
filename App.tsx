@@ -1,7 +1,16 @@
 import { Ionicons } from '@expo/vector-icons';
 import { StatusBar } from 'expo-status-bar';
 import React, { useCallback, useEffect, useState } from 'react';
-import { ActivityIndicator, Modal, Pressable, StyleSheet, Text, View } from 'react-native';
+import {
+  ActivityIndicator,
+  Linking,
+  Modal,
+  Platform,
+  Pressable,
+  StyleSheet,
+  Text,
+  View,
+} from 'react-native';
 import { SafeAreaProvider, SafeAreaView } from 'react-native-safe-area-context';
 import { getSupabaseClient, isSupabaseConfigured } from './src/lib/supabase';
 import { AuthScreen } from './src/screens/AuthScreen';
@@ -62,9 +71,29 @@ export default function App() {
       syncSessionAndProfile();
     });
 
+    const handleDeepLink = async (url: string | null | undefined) => {
+      if (!url || !supabase || Platform.OS === 'web') return;
+      const hashPart = url.split('#')[1] ?? url.split('?')[1];
+      if (!hashPart) return;
+      const params = new URLSearchParams(hashPart);
+      const access_token = params.get('access_token');
+      const refresh_token = params.get('refresh_token');
+      if (access_token && refresh_token) {
+        await supabase.auth.setSession({ access_token, refresh_token });
+        setShowAuthModal(false);
+        syncSessionAndProfile();
+      }
+    };
+
+    Linking.getInitialURL().then(handleDeepLink).catch(() => {});
+    const linkSub = Linking.addEventListener('url', (event) => {
+      handleDeepLink(event.url);
+    });
+
     return () => {
       mounted = false;
       subscription?.data.subscription.unsubscribe();
+      linkSub.remove();
     };
   }, [syncSessionAndProfile]);
 
