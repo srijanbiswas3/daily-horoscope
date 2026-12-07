@@ -1,0 +1,725 @@
+import { Ionicons } from '@expo/vector-icons';
+import React, { useState } from 'react';
+import {
+  Modal,
+  Pressable,
+  ScrollView,
+  StyleSheet,
+  Text,
+  TextInput,
+  View,
+} from 'react-native';
+import { startPaymentGatewayCheckout } from '../services/paymentService';
+import { getConfiguredCouponCode, isDevMode, PlanTier } from '../services/subscriptionService';
+import { COLORS } from '../theme/colors';
+import { CosmicBackdrop } from './CosmicBackdrop';
+
+interface PaywallModalProps {
+  visible: boolean;
+  currentPlan: PlanTier;
+  tokensBalance: number;
+  currentStreak: number;
+  isSignedIn?: boolean;
+  onRequestAuth?: () => void;
+  onClose: () => void;
+  onRedeemSuccess: (result: { activatePlus: boolean; bonusTokens: number }) => Promise<void>;
+}
+
+interface PendingCheckout {
+  productId: string;
+  kind: 'combo' | 'tokens';
+  title: string;
+  price: string;
+  activatePlus: boolean;
+  bonusTokens: number;
+}
+
+const COMBO_BUNDLES = [
+  {
+    id: 'combo_annual',
+    title: 'Cosmic Annual Bundle',
+    badge: 'BEST VALUE',
+    price: '$59.99 / yr',
+    loyaltyPrice: '$44.99 / yr',
+    bonusTokens: 50,
+    subtitle: 'All Plus features + 50 Cosmic Tokens + 3-day free trial',
+  },
+  {
+    id: 'combo_starter',
+    title: 'Starter Launch Pack',
+    badge: '1-TIME COMBO',
+    price: '$14.99',
+    loyaltyPrice: '$11.24',
+    bonusTokens: 40,
+    subtitle: '1 Month Plus access + 40 Cosmic Tokens',
+  },
+  {
+    id: 'combo_monthly',
+    title: 'Plus Monthly Pass',
+    badge: 'FLEXIBLE',
+    price: '$9.99 / mo',
+    loyaltyPrice: '$7.49 / mo',
+    bonusTokens: 15,
+    subtitle: 'All Plus features + 15 Cosmic Tokens every month',
+  },
+] as const;
+
+const TOKEN_PACKS = [
+  { id: 'pack_10', tokens: 10, price: '$1.99', tag: 'Pocket' },
+  { id: 'pack_30', tokens: 30, price: '$4.99', tag: 'Popular' },
+  { id: 'pack_100', tokens: 100, price: '$12.99', tag: 'Mega Vault' },
+] as const;
+
+export function PaywallModal({
+  visible,
+  currentPlan,
+  tokensBalance,
+  currentStreak,
+  isSignedIn = false,
+  onRequestAuth,
+  onClose,
+  onRedeemSuccess,
+}: PaywallModalProps) {
+  const [selectedCombo, setSelectedCombo] = useState<string>('combo_annual');
+  const [selectedPack, setSelectedPack] = useState<string>('pack_30');
+  const [checkout, setCheckout] = useState<PendingCheckout | null>(null);
+  const [showCouponInput, setShowCouponInput] = useState(false);
+  const [couponCode, setCouponCode] = useState('');
+  const [couponError, setCouponError] = useState<string | null>(null);
+  const [gatewayNotice, setGatewayNotice] = useState<string | null>(null);
+
+  const hasLoyaltyDiscount = currentStreak >= 20;
+  const activeCombo =
+    COMBO_BUNDLES.find((b) => b.id === selectedCombo) ?? COMBO_BUNDLES[0];
+  const activeComboDisplayPrice = hasLoyaltyDiscount
+    ? activeCombo.loyaltyPrice
+    : activeCombo.price;
+  const activePack =
+    TOKEN_PACKS.find((p) => p.id === selectedPack) ?? TOKEN_PACKS[1];
+
+  const startComboCheckout = () => {
+    setGatewayNotice(null);
+    setCouponError(null);
+    setCheckout({
+      productId: activeCombo.id,
+      kind: 'combo',
+      title: activeCombo.title,
+      price: activeComboDisplayPrice,
+      activatePlus: true,
+      bonusTokens: activeCombo.bonusTokens,
+    });
+  };
+
+  const startTokenCheckout = () => {
+    setGatewayNotice(null);
+    setCouponError(null);
+    setCheckout({
+      productId: activePack.id,
+      kind: 'tokens',
+      title: `${activePack.tokens} Cosmic Tokens`,
+      price: activePack.price,
+      activatePlus: false,
+      bonusTokens: activePack.tokens,
+    });
+  };
+
+  const handleApplyCoupon = async () => {
+    if (!checkout) return;
+    const trimmed = couponCode.trim().toUpperCase();
+    if (!trimmed) {
+      setCouponError('Please enter a coupon code.');
+      return;
+    }
+
+    const devCode = getConfiguredCouponCode();
+    if (devCode && trimmed === devCode) {
+      setCouponError(null);
+      await onRedeemSuccess({
+        activatePlus: checkout.activatePlus,
+        bonusTokens: checkout.bonusTokens,
+      });
+      setCheckout(null);
+      setCouponCode('');
+      setShowCouponInput(false);
+      onClose();
+      return;
+    }
+
+    setCouponError(null);
+    setGatewayNotice(
+      `Coupon "${trimmed}" will be validated and applied at the payment gateway.`
+    );
+  };
+
+  const handleClose = () => {
+    setCheckout(null);
+    setShowCouponInput(false);
+    setCouponCode('');
+    setCouponError(null);
+    setGatewayNotice(null);
+    onClose();
+  };
+
+  return (
+    <Modal visible={visible} animationType="slide" onRequestClose={handleClose}>
+      <CosmicBackdrop>
+        <View style={styles.root}>
+          <View style={styles.shell}>
+            <View style={styles.topBar}>
+              <Text style={styles.topTitle}>
+                {checkout ? 'Checkout' : 'Cosmic Store & Plans'}
+              </Text>
+              <Pressable
+                accessibilityRole="button"
+                accessibilityLabel="Close store modal"
+                style={styles.closeBtn}
+                onPress={handleClose}
+              >
+                <Ionicons name="close" size={22} color={COLORS.textPrimary} />
+              </Pressable>
+            </View>
+
+            <ScrollView contentContainerStyle={styles.scrollContent}>
+              {checkout ? (
+                <View style={styles.plusCard}>
+                  <Text style={styles.plusTitle}>{checkout.title}</Text>
+                  <Text style={styles.comboPrice}>Total: {checkout.price}</Text>
+                  <Text style={styles.currentMeta}>
+                    {checkout.activatePlus
+                      ? `Includes Plus Membership + ${checkout.bonusTokens} Cosmic Tokens`
+                      : `Includes ${checkout.bonusTokens} Cosmic Tokens`}
+                  </Text>
+
+                  <Pressable
+                    accessibilityRole="button"
+                    accessibilityLabel="Have a coupon?"
+                    style={styles.couponToggle}
+                    onPress={() => {
+                      setShowCouponInput((prev) => !prev);
+                      setCouponError(null);
+                    }}
+                  >
+                    <Ionicons name="pricetag-outline" size={16} color={COLORS.accent} />
+                    <Text style={styles.couponToggleText}>Have a coupon?</Text>
+                  </Pressable>
+
+                  {showCouponInput ? (
+                    <View style={styles.couponBox}>
+                      <TextInput
+                        style={styles.couponInput}
+                        accessibilityLabel="Enter coupon code"
+                        placeholder="Enter coupon code"
+                        placeholderTextColor={COLORS.textMuted}
+                        autoCapitalize="characters"
+                        value={couponCode}
+                        onChangeText={(text) => {
+                          setCouponCode(text);
+                          if (couponError) setCouponError(null);
+                        }}
+                      />
+                      {couponError ? <Text style={styles.errorText}>{couponError}</Text> : null}
+                      <Pressable
+                        accessibilityRole="button"
+                        accessibilityLabel="Apply coupon code"
+                        style={styles.primaryBtn}
+                        onPress={handleApplyCoupon}
+                      >
+                        <Text style={styles.primaryBtnText}>Apply Coupon</Text>
+                      </Pressable>
+                    </View>
+                  ) : null}
+
+                  {!isSignedIn && onRequestAuth ? (
+                    <>
+                      <View style={styles.noticeBox}>
+                        <Text style={styles.noticeText}>
+                          Sign in before payment so your Plus plan & Cosmic Tokens stay synced to your account across devices.
+                        </Text>
+                      </View>
+                      <Pressable
+                        accessibilityRole="button"
+                        accessibilityLabel="Sign in to checkout"
+                        style={styles.primaryBtn}
+                        onPress={onRequestAuth}
+                      >
+                        <Ionicons name="log-in-outline" size={18} color={COLORS.bg} />
+                        <Text style={styles.primaryBtnText}>Sign In to Checkout</Text>
+                      </Pressable>
+                    </>
+                  ) : (
+                    <Pressable
+                      accessibilityRole="button"
+                      accessibilityLabel="Proceed to payment gateway"
+                      style={styles.primaryBtn}
+                      onPress={async () => {
+                        setGatewayNotice('Connecting to payment gateway...');
+                        try {
+                          const res = await startPaymentGatewayCheckout({
+                            productId: checkout.productId,
+                            couponCode: couponCode.trim() || undefined,
+                            streakDays: currentStreak,
+                          });
+                          if (!res.gatewayConfigured) {
+                            setGatewayNotice(
+                              res.error ||
+                                `Payment gateway ready for ${checkout.title} (${checkout.price}). Add STRIPE_SECRET_KEY in Vercel to enable live card/UPI checkout.`
+                            );
+                          } else if (res.error) {
+                            setGatewayNotice(res.error);
+                          }
+                        } catch {
+                          setGatewayNotice('Unable to reach payment gateway right now.');
+                        }
+                      }}
+                    >
+                      <Ionicons name="card-outline" size={18} color={COLORS.bg} />
+                      <Text style={styles.primaryBtnText}>Continue to Payment Gateway</Text>
+                    </Pressable>
+                  )}
+
+                  {gatewayNotice ? (
+                    <View style={styles.noticeBox}>
+                      <Text style={styles.noticeText}>{gatewayNotice}</Text>
+                    </View>
+                  ) : null}
+
+                  {isDevMode() ? (
+                    <Pressable
+                      accessibilityRole="button"
+                      accessibilityLabel="Claim directly in development mode"
+                      style={styles.devClaimBtn}
+                      onPress={async () => {
+                        await onRedeemSuccess({
+                          activatePlus: checkout.activatePlus,
+                          bonusTokens: checkout.bonusTokens,
+                        });
+                        setCheckout(null);
+                        setGatewayNotice(null);
+                        onClose();
+                      }}
+                    >
+                      <Text style={styles.devClaimText}>Claim Directly (Dev Mode)</Text>
+                    </Pressable>
+                  ) : null}
+
+                  <Pressable
+                    accessibilityRole="button"
+                    accessibilityLabel="Back to plans"
+                    style={styles.secondaryBtn}
+                    onPress={() => {
+                      setCheckout(null);
+                      setGatewayNotice(null);
+                      setCouponError(null);
+                    }}
+                  >
+                    <Text style={styles.secondaryBtnText}>Back to Plans</Text>
+                  </Pressable>
+                </View>
+              ) : (
+                <>
+                  <View style={styles.currentCard}>
+                    <View style={styles.rowBetween}>
+                      <Text style={styles.currentLabel}>Current Plan</Text>
+                      <View style={styles.currentBadge}>
+                        <Text style={styles.currentBadgeText}>
+                          {currentPlan === 'premium' ? 'PLUS ACTIVE' : 'FREE'}
+                        </Text>
+                      </View>
+                    </View>
+                    <Text style={styles.currentMeta}>
+                      Cosmic Tokens: 🪙 {tokensBalance} (each Ask the Stars question uses 5 tokens)
+                    </Text>
+                  </View>
+
+                  <View style={styles.plusCard}>
+                    <Text style={styles.plusTitle}>Combo Bundles (Plus + Tokens)</Text>
+                    <View style={styles.loyaltyBanner}>
+                      <Text style={styles.loyaltyText}>
+                        {hasLoyaltyDiscount
+                          ? `🔥 20-Day Streak Unlocked: 25% Loyalty Discount applied!`
+                          : `🔥 Streak: ${currentStreak}/20 days — reach 20 days for 25% OFF Plus!`}
+                      </Text>
+                    </View>
+                    <View style={styles.featuresList}>
+                      <FeatureLine text="Natal Placements (5 planets) & Active Sky Transits" />
+                      <FeatureLine text="Vedic Dosha & Sade Sati + Future Shift Timelines" />
+                      <FeatureLine text="Sign Compatibility + Bonus Cosmic Tokens" />
+                    </View>
+
+                    <View style={styles.comboList}>
+                      {COMBO_BUNDLES.map((bundle) => {
+                        const active = selectedCombo === bundle.id;
+                        const displayPrice = hasLoyaltyDiscount
+                          ? bundle.loyaltyPrice
+                          : bundle.price;
+                        return (
+                          <Pressable
+                            key={bundle.id}
+                            accessibilityRole="button"
+                            accessibilityLabel={`Select ${bundle.title} for ${displayPrice}`}
+                            style={[styles.comboTile, active && styles.comboTileActive]}
+                            onPress={() => setSelectedCombo(bundle.id)}
+                          >
+                            <View style={styles.rowBetween}>
+                              <View style={styles.comboLeft}>
+                                <Text style={styles.comboBadge}>{bundle.badge}</Text>
+                                <Text style={styles.comboName}>{bundle.title}</Text>
+                              </View>
+                              <Text style={styles.comboPrice}>{displayPrice}</Text>
+                            </View>
+                            <Text style={styles.comboSub}>{bundle.subtitle}</Text>
+                          </Pressable>
+                        );
+                      })}
+                    </View>
+
+                    <Pressable
+                      accessibilityRole="button"
+                      accessibilityLabel="Proceed to combo checkout"
+                      style={styles.primaryBtn}
+                      onPress={startComboCheckout}
+                    >
+                      <Ionicons name="card-outline" size={18} color={COLORS.bg} />
+                      <Text style={styles.primaryBtnText}>
+                        Proceed to Payment ({activeComboDisplayPrice})
+                      </Text>
+                    </Pressable>
+                  </View>
+
+                  <View style={styles.plusCard}>
+                    <Text style={styles.plusTitle}>Cosmic Token Vault</Text>
+                    <Text style={styles.currentMeta}>
+                      Top up tokens anytime without needing a subscription.
+                    </Text>
+
+                    <View style={styles.packsRow}>
+                      {TOKEN_PACKS.map((pack) => {
+                        const active = selectedPack === pack.id;
+                        return (
+                          <Pressable
+                            key={pack.id}
+                            accessibilityRole="button"
+                            accessibilityLabel={`Select ${pack.tokens} tokens for ${pack.price}`}
+                            style={[styles.packTile, active && styles.packTileActive]}
+                            onPress={() => setSelectedPack(pack.id)}
+                          >
+                            <Text style={styles.packTag}>{pack.tag}</Text>
+                            <Text style={styles.packCount}>{pack.tokens}</Text>
+                            <Text style={styles.packLabel}>Tokens</Text>
+                            <Text style={styles.packPrice}>{pack.price}</Text>
+                          </Pressable>
+                        );
+                      })}
+                    </View>
+
+                    <Pressable
+                      accessibilityRole="button"
+                      accessibilityLabel="Proceed to token payment"
+                      style={styles.secondaryBtn}
+                      onPress={startTokenCheckout}
+                    >
+                      <Text style={styles.secondaryBtnText}>
+                        Proceed to Payment ({activePack.price})
+                      </Text>
+                    </Pressable>
+                  </View>
+                </>
+              )}
+            </ScrollView>
+          </View>
+        </View>
+      </CosmicBackdrop>
+    </Modal>
+  );
+}
+
+function FeatureLine({ text }: { text: string }) {
+  return (
+    <View style={styles.featureRow}>
+      <Ionicons name="checkmark-circle" size={16} color={COLORS.accent} />
+      <Text style={styles.featureText}>{text}</Text>
+    </View>
+  );
+}
+
+const styles = StyleSheet.create({
+  root: {
+    flex: 1,
+    alignItems: 'center',
+  },
+  shell: {
+    flex: 1,
+    width: '100%',
+    maxWidth: 520,
+  },
+  topBar: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    paddingHorizontal: 20,
+    paddingTop: 16,
+    paddingBottom: 10,
+  },
+  topTitle: {
+    fontSize: 20,
+    fontWeight: '700',
+    color: COLORS.textPrimary,
+  },
+  closeBtn: {
+    width: 44,
+    height: 44,
+    borderRadius: 22,
+    backgroundColor: COLORS.surface,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  scrollContent: {
+    padding: 20,
+    paddingBottom: 36,
+    gap: 16,
+  },
+  currentCard: {
+    backgroundColor: COLORS.surface,
+    borderWidth: 1,
+    borderColor: COLORS.border,
+    borderRadius: 16,
+    padding: 14,
+    gap: 6,
+  },
+  rowBetween: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    gap: 8,
+  },
+  currentLabel: {
+    fontSize: 14,
+    fontWeight: '700',
+    color: COLORS.textPrimary,
+  },
+  currentBadge: {
+    backgroundColor: COLORS.accentSoft,
+    paddingHorizontal: 10,
+    paddingVertical: 4,
+    borderRadius: 999,
+  },
+  currentBadgeText: {
+    fontSize: 11,
+    fontWeight: '700',
+    color: COLORS.accent,
+  },
+  currentMeta: {
+    fontSize: 13,
+    color: COLORS.textSecondary,
+    lineHeight: 18,
+  },
+  plusCard: {
+    backgroundColor: COLORS.surface,
+    borderWidth: 1,
+    borderColor: 'rgba(245, 196, 81, 0.3)',
+    borderRadius: 18,
+    padding: 16,
+    gap: 12,
+  },
+  plusTitle: {
+    fontSize: 17,
+    fontWeight: '700',
+    color: COLORS.textPrimary,
+  },
+  loyaltyBanner: {
+    backgroundColor: COLORS.accentSoft,
+    borderWidth: 1,
+    borderColor: 'rgba(245, 196, 81, 0.35)',
+    borderRadius: 10,
+    paddingHorizontal: 10,
+    paddingVertical: 7,
+  },
+  loyaltyText: {
+    fontSize: 12,
+    fontWeight: '700',
+    color: COLORS.accent,
+  },
+  featuresList: {
+    gap: 6,
+  },
+  featureRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 8,
+  },
+  featureText: {
+    flex: 1,
+    fontSize: 13,
+    color: COLORS.textSecondary,
+    lineHeight: 18,
+  },
+  comboList: {
+    gap: 8,
+  },
+  comboTile: {
+    backgroundColor: COLORS.surfaceAlt,
+    borderWidth: 1,
+    borderColor: COLORS.border,
+    borderRadius: 12,
+    padding: 12,
+    gap: 4,
+  },
+  comboTileActive: {
+    borderColor: COLORS.accent,
+    backgroundColor: COLORS.accentSoft,
+  },
+  comboLeft: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 8,
+    flex: 1,
+  },
+  comboBadge: {
+    fontSize: 10,
+    fontWeight: '800',
+    color: COLORS.bg,
+    backgroundColor: COLORS.accent,
+    paddingHorizontal: 7,
+    paddingVertical: 2,
+    borderRadius: 999,
+  },
+  comboName: {
+    fontSize: 14,
+    fontWeight: '700',
+    color: COLORS.textPrimary,
+    flexShrink: 1,
+  },
+  comboPrice: {
+    fontSize: 14,
+    fontWeight: '700',
+    color: COLORS.accent,
+  },
+  comboSub: {
+    fontSize: 12,
+    color: COLORS.textSecondary,
+  },
+  couponToggle: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 6,
+    alignSelf: 'flex-start',
+    paddingVertical: 6,
+  },
+  couponToggleText: {
+    fontSize: 13,
+    fontWeight: '600',
+    color: COLORS.accent,
+    textDecorationLine: 'underline',
+  },
+  couponBox: {
+    gap: 10,
+  },
+  couponInput: {
+    minHeight: 46,
+    backgroundColor: COLORS.surfaceAlt,
+    borderWidth: 1,
+    borderColor: COLORS.border,
+    borderRadius: 12,
+    paddingHorizontal: 14,
+    fontSize: 15,
+    color: COLORS.textPrimary,
+  },
+  errorText: {
+    fontSize: 13,
+    color: COLORS.error,
+  },
+  primaryBtn: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: 8,
+    minHeight: 48,
+    backgroundColor: COLORS.accent,
+    borderRadius: 12,
+    paddingHorizontal: 14,
+  },
+  primaryBtnText: {
+    fontSize: 14,
+    fontWeight: '700',
+    color: COLORS.bg,
+  },
+  packsRow: {
+    flexDirection: 'row',
+    gap: 8,
+  },
+  packTile: {
+    flex: 1,
+    backgroundColor: COLORS.surfaceAlt,
+    borderWidth: 1,
+    borderColor: COLORS.border,
+    borderRadius: 12,
+    padding: 10,
+    alignItems: 'center',
+    gap: 2,
+  },
+  packTileActive: {
+    borderColor: COLORS.accent,
+    backgroundColor: COLORS.accentSoft,
+  },
+  packTag: {
+    fontSize: 10,
+    fontWeight: '700',
+    color: COLORS.accent,
+    textTransform: 'uppercase',
+  },
+  packCount: {
+    fontSize: 20,
+    fontWeight: '800',
+    color: COLORS.textPrimary,
+  },
+  packLabel: {
+    fontSize: 11,
+    color: COLORS.textMuted,
+  },
+  packPrice: {
+    fontSize: 13,
+    fontWeight: '700',
+    color: COLORS.textPrimary,
+    marginTop: 2,
+  },
+  secondaryBtn: {
+    minHeight: 46,
+    backgroundColor: COLORS.surfaceAlt,
+    borderWidth: 1,
+    borderColor: COLORS.border,
+    borderRadius: 12,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  secondaryBtnText: {
+    fontSize: 14,
+    fontWeight: '600',
+    color: COLORS.textPrimary,
+  },
+  noticeBox: {
+    backgroundColor: COLORS.accentSoft,
+    borderWidth: 1,
+    borderColor: COLORS.accent,
+    borderRadius: 12,
+    padding: 12,
+  },
+  noticeText: {
+    fontSize: 13,
+    lineHeight: 19,
+    color: COLORS.textPrimary,
+  },
+  devClaimBtn: {
+    minHeight: 46,
+    backgroundColor: COLORS.accentSoft,
+    borderWidth: 1,
+    borderColor: COLORS.accent,
+    borderRadius: 12,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  devClaimText: {
+    fontSize: 14,
+    fontWeight: '700',
+    color: COLORS.accent,
+  },
+});

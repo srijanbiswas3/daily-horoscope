@@ -153,11 +153,12 @@ Based on [horoscope-app-product-review-and-roadmap.md](./horoscope-app-product-r
 - **Trust & Attribution:** Remove internal API names and raw exceptions from user-facing cards; show human freshness labels (`"Updated today"` / `"Last saved reading"`) and place `"Powered by FreeHoroscopeAPI"` in **About**.
 - **Web & Mobile Polish:** Center web content (`maxWidth: 520px`), fix Explore modal scroll/back behavior, start onboarding with an empty DOB field, improve muted text contrast to `>= 4.5:1` (WCAG AA), and add semantic `accessibilityRole`/`accessibilityLabel` attributes.
 
-### 6.2 Gen-Z AI Interpreter & Q&A (`/api/ai-horoscope`)
-- **Architecture:** Vercel Serverless Function (`/api/ai-horoscope.ts`) keeps LLM API keys off the client.
-- **Grounded Prompting:** Takes real live horoscope data + Sun Sign metadata (Element, Ruling Planet, Quality) + DOB Life Path + Name Destiny and outputs:
-  - **Vibe Check (Gen-Z summary)** + **Cosmic Pun**
-  - **The Receipts (Real Evidence):** Explains *why* the reading applies using actual sign, element, ruling planet, and numerology data (never inventing fake planetary transits).
-  - **Life Areas:** Love, Hustle/Career, Money, Wellness, and one concrete action.
-- **Interactive Q&A ("Ask the Stars"):** Users can ask a personal question and receive a Gen-Z answer grounded in their real profile and today's reading.
+### 6.2 AI Interpreter, Q&A & Monetization Architecture
+- **Serverless Proxy (`/api/ai-horoscope.ts`):** Keeps LLM API keys off the client and verifies Supabase JWT + `subscriptions` / `tokens_balance` when `SUPABASE_SERVICE_ROLE_KEY` is configured.
+- **Grounded Prompting:** Takes live horoscope data + Tropical/Sidereal planetary positions + Sun/Moon/Rising + Life Path & Name Destiny and outputs a witty summary, cosmic pun, **"The Receipts"** (real evidence), and life-area guidance—without generational labels.
+- **Cosmic Tokens & Store (`PaywallModal.tsx`):**
+  - Every user starts with **15 Cosmic Tokens** (**5 tokens per Ask the Stars question**), usable on any plan.
+  - **Free vs. Plus Gating:** Basic daily/weekly/monthly readings, Moon Phase, 12-house SVG Chandra Kundli, and 12-sign Explore are Free; Natal Placements & Active Transits, Doshas & Future Shift timelines, and Sign Compatibility are Plus-gated at both the UI and API layers.
+  - **Combo Bundles & Token Vault:** Plus + Token combo bundles, standalone token packs, and a `"Have a coupon?"` checkout step.
+- **Visual System (`CosmicBackdrop.tsx`, `ZodiacConstellation.tsx`, `CosmicIcons.tsx`):** Multi-stop starry night gradient with shooting stars, floating zodiac glyphs, 12 animated SVG constellations, SVG planet/element icons, and `EnragingSunFlare` on active Doshas.
 - **AI Cost:** **$0** to start on **Groq Free Tier** or **Google Gemini AI Studio Free Tier**; paid Gemini Flash-Lite scales at ~\$0.25–\$0.30 per 1M input tokens.

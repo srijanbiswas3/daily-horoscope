@@ -17,10 +17,17 @@ import { getMoonPhase } from '../utils/astronomy';
 
 interface VedicScreenProps {
   profile: UserProfile | null;
+  isPremium?: boolean;
+  onOpenUpgrade: () => void;
   onRequestPersonalize: () => void;
 }
 
-export function VedicScreen({ profile, onRequestPersonalize }: VedicScreenProps) {
+export function VedicScreen({
+  profile,
+  isPremium = false,
+  onOpenUpgrade,
+  onRequestPersonalize,
+}: VedicScreenProps) {
   const [insights, setInsights] = useState<VedicInsights | null>(null);
   const [loading, setLoading] = useState(Boolean(profile));
   const [refreshing, setRefreshing] = useState(false);
@@ -38,7 +45,9 @@ export function VedicScreen({ profile, onRequestPersonalize }: VedicScreenProps)
       setError(null);
 
       try {
-        const data = await getVedicChartInsights(profile.dob, profile.birthTime);
+        const data = await getVedicChartInsights(profile.dob, profile.birthTime, {
+          includePremiumInsights: isPremium,
+        });
         setInsights(data);
       } catch {
         setError('Couldn’t load your Vedic chart right now. Check your connection and try again.');
@@ -47,7 +56,7 @@ export function VedicScreen({ profile, onRequestPersonalize }: VedicScreenProps)
         setRefreshing(false);
       }
     },
-    [profile?.dob, profile?.birthTime]
+    [profile?.dob, profile?.birthTime, isPremium]
   );
 
   useEffect(() => {
@@ -60,7 +69,7 @@ export function VedicScreen({ profile, onRequestPersonalize }: VedicScreenProps)
         <View style={styles.header}>
           <Text style={styles.title}>Vedic Chart & Doshas</Text>
           <Text style={styles.subtitle}>
-            Sidereal (Lahiri) Chandra Kundli, Mangal/Kaal Sarp/Sade Sati checks, and Health, Wealth & Obstacles.
+            Sidereal (Lahiri) Chandra Kundli, Mangal/Kaal Sarp/Sade Sati checks, and Love, Career, Health, Wealth & Plot Twists.
           </Text>
         </View>
 
@@ -123,7 +132,11 @@ export function VedicScreen({ profile, onRequestPersonalize }: VedicScreenProps)
           </Pressable>
         </View>
       ) : insights ? (
-        <VedicKundliCard insights={insights} />
+        <VedicKundliCard
+          insights={insights}
+          isPremium={isPremium}
+          onUnlockPress={onOpenUpgrade}
+        />
       ) : null}
     </ScrollView>
   );

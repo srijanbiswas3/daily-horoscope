@@ -6,15 +6,25 @@ import { getBirthdayStats } from '../utils/date';
 import { getDestinyNumber, getLifePathNumber } from '../utils/numerology';
 import { ZodiacSignInfo } from '../utils/zodiac';
 import { ElementIcon, PlanetIcon, PlanetIconId } from './CosmicIcons';
+import { PremiumGateCard } from './PremiumGateCard';
 
 interface CosmicSnapshotProps {
   name: string;
   dob: string;
   sign: ZodiacSignInfo;
   chartData?: PersonalizedChartData | null;
+  isPremium?: boolean;
+  onUnlockPress?: () => void;
 }
 
-export function CosmicSnapshot({ name, dob, sign, chartData }: CosmicSnapshotProps) {
+export function CosmicSnapshot({
+  name,
+  dob,
+  sign,
+  chartData,
+  isPremium = false,
+  onUnlockPress,
+}: CosmicSnapshotProps) {
   const lifePath = getLifePathNumber(dob);
   const destiny = getDestinyNumber(name);
   const { age, daysUntilBirthday, isBirthdayToday } = getBirthdayStats(dob);
@@ -24,38 +34,46 @@ export function CosmicSnapshot({ name, dob, sign, chartData }: CosmicSnapshotPro
       <Text style={styles.sectionTitle}>Your Chart & Cosmic Profile</Text>
 
       {chartData ? (
-        <View style={styles.chartCard}>
-          <View style={styles.chartHeader}>
-            <Text style={styles.chartTitle}>Natal Placements</Text>
-            <Text style={styles.chartTag}>{chartData.displayTime}</Text>
-          </View>
-
-          <View style={styles.planetsRow}>
-            <PlanetChip planet="sun" label="Sun" sign={chartData.natal.sun.sign} deg={chartData.natal.sun.degrees_in_sign} />
-            <PlanetChip planet="moon" label="Moon" sign={chartData.natal.moon.sign} deg={chartData.natal.moon.degrees_in_sign} />
-            <PlanetChip planet="mercury" label="Mercury" sign={chartData.natal.mercury.sign} deg={chartData.natal.mercury.degrees_in_sign} />
-            <PlanetChip planet="venus" label="Venus" sign={chartData.natal.venus.sign} deg={chartData.natal.venus.degrees_in_sign} />
-            <PlanetChip planet="mars" label="Mars" sign={chartData.natal.mars.sign} deg={chartData.natal.mars.degrees_in_sign} />
-          </View>
-
-          {chartData.activeTransits.length > 0 ? (
-            <View style={styles.transitsBlock}>
-              <Text style={styles.transitsHeading}>Today’s Active Transits</Text>
-              {chartData.activeTransits.map((t, idx) => (
-                <Text key={`${t.transitPlanet}-${t.natalPlanet}-${idx}`} style={styles.transitItem}>
-                  • {t.summary} ({t.orb}° orb)
-                </Text>
-              ))}
+        isPremium ? (
+          <View style={styles.chartCard}>
+            <View style={styles.chartHeader}>
+              <Text style={styles.chartTitle}>Natal Placements & Transits</Text>
+              <Text style={styles.chartTag}>{chartData.displayTime}</Text>
             </View>
-          ) : null}
 
-          {chartData.todaySky.retrogrades.length > 0 ? (
-            <Text style={styles.retroText}>
-              Sky Today: Moon in {chartData.todaySky.moon.sign} · Retrograde:{' '}
-              {chartData.todaySky.retrogrades.join(', ')}
-            </Text>
-          ) : null}
-        </View>
+            <View style={styles.planetsRow}>
+              <PlanetChip planet="sun" label="Sun" sign={chartData.natal.sun.sign} deg={chartData.natal.sun.degrees_in_sign} />
+              <PlanetChip planet="moon" label="Moon" sign={chartData.natal.moon.sign} deg={chartData.natal.moon.degrees_in_sign} />
+              <PlanetChip planet="mercury" label="Mercury" sign={chartData.natal.mercury.sign} deg={chartData.natal.mercury.degrees_in_sign} />
+              <PlanetChip planet="venus" label="Venus" sign={chartData.natal.venus.sign} deg={chartData.natal.venus.degrees_in_sign} />
+              <PlanetChip planet="mars" label="Mars" sign={chartData.natal.mars.sign} deg={chartData.natal.mars.degrees_in_sign} />
+            </View>
+
+            {chartData.activeTransits.length > 0 ? (
+              <View style={styles.transitsBlock}>
+                <Text style={styles.transitsHeading}>Today’s Active Transits</Text>
+                {chartData.activeTransits.map((t, idx) => (
+                  <Text key={`${t.transitPlanet}-${t.natalPlanet}-${idx}`} style={styles.transitItem}>
+                    • {t.summary} ({t.orb}° orb)
+                  </Text>
+                ))}
+              </View>
+            ) : null}
+
+            {chartData.todaySky.retrogrades.length > 0 ? (
+              <Text style={styles.retroText}>
+                Sky Today: Moon in {chartData.todaySky.moon.sign} · Retrograde:{' '}
+                {chartData.todaySky.retrogrades.join(', ')}
+              </Text>
+            ) : null}
+          </View>
+        ) : (
+          <PremiumGateCard
+            title="Natal Placements & Active Transits"
+            description="Unlock your 5 personal planetary placements, exact degrees, retrogrades, and today’s live sky transits."
+            onUnlockPress={onUnlockPress}
+          />
+        )
       ) : null}
 
       <View style={styles.grid}>

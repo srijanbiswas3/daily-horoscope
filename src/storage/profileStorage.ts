@@ -3,6 +3,7 @@ import { CACHE_PREFIX } from '../api/horoscopeService';
 import { getSupabaseClient } from '../lib/supabase';
 
 const PROFILE_STORAGE_KEY = 'daily_horoscope_user_profile_v1';
+const WELCOME_SEEN_KEY = 'daily_horoscope_welcome_seen_v1';
 
 export interface UserProfile {
   name: string;
@@ -133,4 +134,21 @@ export async function clearHoroscopeCache(): Promise<number> {
     await AsyncStorage.multiRemove(cacheKeys);
   }
   return cacheKeys.length;
+}
+
+export async function hasSeenWelcome(): Promise<boolean> {
+  try {
+    const val = await AsyncStorage.getItem(WELCOME_SEEN_KEY);
+    return val === 'true';
+  } catch {
+    return false;
+  }
+}
+
+export async function markWelcomeSeen(): Promise<void> {
+  try {
+    await AsyncStorage.setItem(WELCOME_SEEN_KEY, 'true');
+  } catch {
+    // Ignore storage errors on non-critical onboarding flag
+  }
 }

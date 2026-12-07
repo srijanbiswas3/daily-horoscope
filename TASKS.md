@@ -41,6 +41,9 @@ Generated from [horoscope-app-product-review-and-roadmap.md](./horoscope-app-pro
 ## Milestone 4: Growth, Monetization & Google Play Launch
 
 - [x] **T16 — Analytics Funnel Event Logger (`analyticsService.ts` / PostHog-ready) & Shareable Daily Readings**
-- [ ] **T17b — Daily Push Notifications & Home Screen Widget**
-- [ ] **T18 — Subscriptions & Paywall (RevenueCat + Google Play Billing)**
+- [x] **T17a — Immersive Celestial UI: Glittering Starfield, Shooting Stars, Floating Glyphs, 12 Animated SVG Constellations, Expressive Planet/Element Icons & Active Dosha Solar Flare**
+- [x] **T17c — Non-Blocking Guest Launch, Android/iOS Native Config (`eas.json`, `app.json`, Deep-Link OAuth)**
+- [x] **T18a — Free vs. Plus Block Gating (Client API Gating + Server JWT/RLS Subscription Verification), Combo Bundles Store (`PaywallModal.tsx`), 15 Starter Cosmic Tokens (5/question), Coupon Checkout & Profile Membership Card**
+- [x] **T17b — Daily Morning Push Notifications (`expo-notifications`), Home-Screen Widget Teaser Payload & Deep Link, +1 Daily Login Token & Streak Milestone Bonuses (3, 5, 7, 10, 15, 20...)**
+- [x] **T18b — Payment Gateway Checkout API (`/api/create-checkout.ts` Stripe Checkout) & Coupon Support**
 - [ ] **T19 — Google Play Console 14-day Closed Test (12+ testers) & Android 16 (API 36) `.aab` release**

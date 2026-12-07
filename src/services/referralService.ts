@@ -1,0 +1,92 @@
+import AsyncStorage from '@react-native-async-storage/async-storage';
+import { getSupabaseClient } from '../lib/supabase';
+
+const REFERRAL_CODE_KEY = 'daily_horoscope_my_referral_code_v1';
+const REDEEMED_REF_KEY = 'daily_horoscope_redeemed_ref_v1';
+
+function generateCode(seed?: string | null): string {
+  if (seed && seed.length >= 6) {
+    return `COSMIC-${seed.replace(/[^a-zA-Z0-9]/g, '').slice(0, 6).toUpperCase()}`;
+  }
+  const chars = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
+  let suffix = '';
+  for (let i = 0; i < 6; i += 1) {
+    suffix += chars[Math.floor(Math.random() * chars.length)];
+  }
+  return `COSMIC-${suffix}`;
+}
+
+export async function getOrCreateReferralCode(userId?: string | null): Promise<string> {
+  if (userId) {
+    const supabase = getSupabaseClient();
+    if (supabase) {
+      const { data } = await supabase
+        .from('profiles')
+        .select('referral_code')
+        .eq('id', userId)
+        .maybeSingle();
+
+      if (data?.referral_code) {
+        await AsyncStorage.setItem(REFERRAL_CODE_KEY, data.referral_code);
+        return data.referral_code;
+      }
+
+      const freshCode = generateCode(userId);
+      await supabase
+        .from('profiles')
+        .update({ referral_code: freshCode })
+        .eq('id', userId);
+      await AsyncStorage.setItem(REFERRAL_CODE_KEY, freshCode);
+      return freshCode;
+    }
+  }
+
+  const existing = await AsyncStorage.getItem(REFERRAL_CODE_KEY);
+  if (existing) return existing;
+  const localCode = generateCode();
+  await AsyncStorage.setItem(REFERRAL_CODE_KEY, localCode);
+  return localCode;
+}
+
+export async function hasRedeemedReferral(): Promise<boolean> {
+  return (await AsyncStorage.getItem(REDEEMED_REF_KEY)) === 'true';
+}
+
+export async function redeemReferralCode(
+  code: string,
+  userId?: string | null
+): Promise<{ ok: boolean; message: string }> {
+  const trimmed = code.trim().toUpperCase();
+  if (!trimmed || !trimmed.startsWith('COSMIC-')) {
+    return { ok: false, message: 'Enter a valid referral code (e.g. COSMIC-XXXXXX).' };
+  }
+
+  const myCode = await getOrCreateReferralCode(userId);
+  if (trimmed === myCode) {
+    return { ok: false, message: 'You cannot redeem your own referral code.' };
+  }
+
+  const supabase = getSupabaseClient();
+  if (supabase && userId) {
+    const { data, error } = await supabase.rpc('redeem_referral_code', {
+      p_code: trimmed,
+    });
+    if (error) {
+      return { ok: false, message: error.message };
+    }
+    const result = data as { ok?: boolean; error?: string } | null;
+    if (!result?.ok) {
+      return { ok: false, message: result?.error ?? 'Could not redeem referral code.' };
+    }
+    await AsyncStorage.setItem(REDEEMED_REF_KEY, 'true');
+    return {
+      ok: true,
+      message: 'Referral applied! Both you and your friend received +5 Cosmic Tokens.',
+    };
+  }
+
+  return {
+    ok: false,
+    message: 'Sign in with Google or Email to redeem a friend’s referral code.',
+  };
+}

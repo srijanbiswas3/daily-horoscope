@@ -11,6 +11,7 @@ import {
 import { getHoroscopeReading } from '../api/horoscopeService';
 import { HoroscopeReading } from '../api/types';
 import { HoroscopeCard } from '../components/HoroscopeCard';
+import { PremiumGateCard } from '../components/PremiumGateCard';
 import { SignBadge } from '../components/SignBadge';
 import { ZodiacConstellation } from '../components/ZodiacConstellation';
 import { trackEvent } from '../services/analyticsService';
@@ -19,7 +20,12 @@ import { getMoonPhase } from '../utils/astronomy';
 import { getSignCompatibility } from '../utils/compatibility';
 import { ORDERED_ZODIAC_SIGNS, ZodiacSignId, ZodiacSignInfo } from '../utils/zodiac';
 
-export function ExploreScreen() {
+interface ExploreScreenProps {
+  isPremium?: boolean;
+  onOpenUpgrade: () => void;
+}
+
+export function ExploreScreen({ isPremium = false, onOpenUpgrade }: ExploreScreenProps) {
   const [selectedSign, setSelectedSign] = useState<ZodiacSignInfo | null>(null);
   const [reading, setReading] = useState<HoroscopeReading | null>(null);
   const [loading, setLoading] = useState(false);
@@ -78,46 +84,54 @@ export function ExploreScreen() {
           </View>
         </View>
 
-        <View style={styles.compatCard}>
-          <View style={styles.compatHeader}>
-            <Text style={styles.compatTitle}>Sign Compatibility</Text>
-            <Text style={styles.compatScore}>{compatibility.score}% Match</Text>
+        {isPremium ? (
+          <View style={styles.compatCard}>
+            <View style={styles.compatHeader}>
+              <Text style={styles.compatTitle}>Sign Compatibility</Text>
+              <Text style={styles.compatScore}>{compatibility.score}% Match</Text>
+            </View>
+
+            <View style={styles.compatPickers}>
+              <Pressable
+                accessibilityRole="button"
+                accessibilityLabel="Change first sign for compatibility"
+                style={styles.signPickerBtn}
+                onPress={() => cycleSign(signA, setSignA)}
+              >
+                <Text style={styles.signPickerText}>
+                  {ORDERED_ZODIAC_SIGNS.find((s) => s.id === signA)?.symbol}{' '}
+                  {ORDERED_ZODIAC_SIGNS.find((s) => s.id === signA)?.name}
+                </Text>
+                <Ionicons name="swap-vertical" size={14} color={COLORS.textMuted} />
+              </Pressable>
+
+              <Text style={styles.plusSign}>×</Text>
+
+              <Pressable
+                accessibilityRole="button"
+                accessibilityLabel="Change second sign for compatibility"
+                style={styles.signPickerBtn}
+                onPress={() => cycleSign(signB, setSignB)}
+              >
+                <Text style={styles.signPickerText}>
+                  {ORDERED_ZODIAC_SIGNS.find((s) => s.id === signB)?.symbol}{' '}
+                  {ORDERED_ZODIAC_SIGNS.find((s) => s.id === signB)?.name}
+                </Text>
+                <Ionicons name="swap-vertical" size={14} color={COLORS.textMuted} />
+              </Pressable>
+            </View>
+
+            <Text style={styles.compatHeadline}>{compatibility.headline}</Text>
+            <Text style={styles.compatBody}>{compatibility.strengths}</Text>
+            <Text style={styles.compatWatch}>Watch out: {compatibility.watchOut}</Text>
           </View>
-
-          <View style={styles.compatPickers}>
-            <Pressable
-              accessibilityRole="button"
-              accessibilityLabel="Change first sign for compatibility"
-              style={styles.signPickerBtn}
-              onPress={() => cycleSign(signA, setSignA)}
-            >
-              <Text style={styles.signPickerText}>
-                {ORDERED_ZODIAC_SIGNS.find((s) => s.id === signA)?.symbol}{' '}
-                {ORDERED_ZODIAC_SIGNS.find((s) => s.id === signA)?.name}
-              </Text>
-              <Ionicons name="swap-vertical" size={14} color={COLORS.textMuted} />
-            </Pressable>
-
-            <Text style={styles.plusSign}>×</Text>
-
-            <Pressable
-              accessibilityRole="button"
-              accessibilityLabel="Change second sign for compatibility"
-              style={styles.signPickerBtn}
-              onPress={() => cycleSign(signB, setSignB)}
-            >
-              <Text style={styles.signPickerText}>
-                {ORDERED_ZODIAC_SIGNS.find((s) => s.id === signB)?.symbol}{' '}
-                {ORDERED_ZODIAC_SIGNS.find((s) => s.id === signB)?.name}
-              </Text>
-              <Ionicons name="swap-vertical" size={14} color={COLORS.textMuted} />
-            </Pressable>
-          </View>
-
-          <Text style={styles.compatHeadline}>{compatibility.headline}</Text>
-          <Text style={styles.compatBody}>{compatibility.strengths}</Text>
-          <Text style={styles.compatWatch}>Watch out: {compatibility.watchOut}</Text>
-        </View>
+        ) : (
+          <PremiumGateCard
+            title="Sign Compatibility"
+            description="Compare any two zodiac signs for elemental harmony, strengths, and friction points."
+            onUnlockPress={onOpenUpgrade}
+          />
+        )}
 
         <Text style={styles.sectionHeading}>All 12 Zodiac Signs</Text>
         <View style={styles.grid}>

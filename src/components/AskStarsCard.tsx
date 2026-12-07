@@ -10,6 +10,7 @@ import {
 } from 'react-native';
 import { AiHoroscopeInsight, fetchAiHoroscope } from '../api/aiHoroscopeClient';
 import { HoroscopePeriod } from '../api/types';
+import { TOKEN_COST_PER_QUESTION } from '../services/subscriptionService';
 import { COLORS } from '../theme/colors';
 import { getDestinyNumber, getLifePathNumber } from '../utils/numerology';
 import { ZodiacSignInfo } from '../utils/zodiac';
@@ -22,6 +23,9 @@ interface AskStarsCardProps {
   sign: ZodiacSignInfo;
   period: HoroscopePeriod;
   liveHoroscopeText: string;
+  tokensBalance: number;
+  onSpendToken: () => Promise<boolean>;
+  onOpenBuyTokens: () => void;
   onQuestionAsked: () => void;
 }
 
@@ -39,6 +43,9 @@ export function AskStarsCard({
   sign,
   period,
   liveHoroscopeText,
+  tokensBalance,
+  onSpendToken,
+  onOpenBuyTokens,
   onQuestionAsked,
 }: AskStarsCardProps) {
   const [question, setQuestion] = useState('');
@@ -52,6 +59,11 @@ export function AskStarsCard({
   const submitQuestion = async (promptText: string) => {
     const trimmed = promptText.trim();
     if (!trimmed || loading) return;
+
+    if (tokensBalance < TOKEN_COST_PER_QUESTION) {
+      onOpenBuyTokens();
+      return;
+    }
 
     setQuestion(trimmed);
     setLoading(true);
@@ -74,6 +86,7 @@ export function AskStarsCard({
       });
       setReply(res);
       if (res.aiConfigured) {
+        await onSpendToken();
         onQuestionAsked();
       }
     } catch {
@@ -86,9 +99,23 @@ export function AskStarsCard({
   return (
     <View style={styles.card}>
       <View style={styles.headerRow}>
-        <Ionicons name="chatbubbles-outline" size={18} color={COLORS.accent} />
-        <Text style={styles.title}>Ask the Stars</Text>
+        <View style={styles.headerLeft}>
+          <Ionicons name="chatbubbles-outline" size={18} color={COLORS.accent} />
+          <Text style={styles.title}>Ask the Stars</Text>
+        </View>
+        <Pressable
+          accessibilityRole="button"
+          accessibilityLabel={`Cosmic tokens balance: ${tokensBalance}. Tap to buy more tokens`}
+          style={styles.tokenPill}
+          onPress={onOpenBuyTokens}
+        >
+          <Text style={styles.tokenText}>🪙 {tokensBalance} tokens</Text>
+        </Pressable>
       </View>
+
+      <Text style={styles.costNote}>
+        Each question uses {TOKEN_COST_PER_QUESTION} Cosmic Tokens.
+      </Text>
 
       <View style={styles.chipsRow}>
         {QUICK_PROMPTS.map((chip) => (
@@ -165,7 +192,30 @@ const styles = StyleSheet.create({
   headerRow: {
     flexDirection: 'row',
     alignItems: 'center',
+    justifyContent: 'space-between',
     gap: 8,
+  },
+  headerLeft: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 8,
+  },
+  tokenPill: {
+    backgroundColor: COLORS.accentSoft,
+    borderWidth: 1,
+    borderColor: 'rgba(245, 196, 81, 0.35)',
+    borderRadius: 999,
+    paddingHorizontal: 10,
+    paddingVertical: 4,
+  },
+  tokenText: {
+    fontSize: 12,
+    fontWeight: '700',
+    color: COLORS.accent,
+  },
+  costNote: {
+    fontSize: 12,
+    color: COLORS.textMuted,
   },
   title: {
     fontSize: 15,

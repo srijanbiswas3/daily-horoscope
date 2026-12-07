@@ -18,6 +18,7 @@ import { AskStarsCard } from '../components/AskStarsCard';
 import { PlanetIcon } from '../components/CosmicIcons';
 import { CosmicSnapshot } from '../components/CosmicSnapshot';
 import { HoroscopeCard } from '../components/HoroscopeCard';
+import { PremiumGateCard } from '../components/PremiumGateCard';
 import { RetentionBar } from '../components/RetentionBar';
 import { SignBadge } from '../components/SignBadge';
 import { ZodiacConstellation } from '../components/ZodiacConstellation';
@@ -31,6 +32,7 @@ import {
   saveReadingFeedback,
   UserStats,
 } from '../services/retentionService';
+import { updateWidgetTeaser } from '../services/widgetService';
 import { UserProfile } from '../storage/profileStorage';
 import { COLORS } from '../theme/colors';
 import { calculateRisingSign, getMoonPhase } from '../utils/astronomy';
@@ -41,6 +43,11 @@ import { getZodiacSignFromDob } from '../utils/zodiac';
 interface TodayScreenProps {
   profile: UserProfile | null;
   userId?: string | null;
+  isPremium?: boolean;
+  tokensBalance: number;
+  onTokensChanged: () => void;
+  onSpendToken: () => Promise<boolean>;
+  onOpenUpgrade: () => void;
   onRequestPersonalize: () => void;
   onRequestAuth?: () => void;
   onOpenExplore: () => void;
@@ -61,6 +68,11 @@ const TIMEFRAMES: readonly TimeframeOption[] = [
 export function TodayScreen({
   profile,
   userId,
+  isPremium = false,
+  tokensBalance,
+  onTokensChanged,
+  onSpendToken,
+  onOpenUpgrade,
   onRequestPersonalize,
   onRequestAuth,
   onOpenExplore,
@@ -73,6 +85,7 @@ export function TodayScreen({
   const [loading, setLoading] = useState<boolean>(Boolean(profile));
   const [refreshing, setRefreshing] = useState<boolean>(false);
   const [error, setError] = useState<string | null>(null);
+  const [rewardBanner, setRewardBanner] = useState<string | null>(null);
   const [copiedNotice, setCopiedNotice] = useState(false);
   const [stats, setStats] = useState<UserStats>({
     totalReadingsCount: 0,
@@ -120,52 +133,65 @@ export function TodayScreen({
             },
             { forceRefresh }
           ),
-          getPersonalizedChartData(profile.dob, profile.birthTime).catch(() => null),
+          isPremium
+            ? getPersonalizedChartData(profile.dob, profile.birthTime).catch(() => null)
+            : Promise.resolve(null),
         ]);
         setReading(result);
         setChartData(chart);
         trackEvent('reading_viewed', { period: activeTimeframe.period, sign: sign.id });
 
-        const nextStats = await recordDailyReadingCheckIn(userId);
-        setStats(nextStats);
+        const checkIn = await recordDailyReadingCheckIn(userId);
+        setStats(checkIn.stats);
+        updateWidgetTeaser({ signName: sign.name, streak: checkIn.stats.currentStreak }).catch(() => {});
+        if (checkIn.tokensEarned > 0) {
+          onTokensChanged();
+          setRewardBanner(
+            checkIn.milestoneBonus
+              ? `🔥 ${checkIn.stats.currentStreak}-Day Streak Milestone! +1 daily token + 1 bonus token!`
+              : `☀️ Daily check-in complete: +1 Cosmic Token earned!`
+          );
+        }
 
         const existingVote = await loadTodayFeedback(sign.id, activeTimeframe.period);
         setVote(existingVote);
 
-        setAiLoading(true);
-        try {
-          const lifePath = getLifePathNumber(profile.dob);
-          const destiny = getDestinyNumber(profile.name);
-          const natalSummary = chart
-            ? `Sun ${chart.natal.sun.sign}, Moon ${chart.natal.moon.sign}, Mercury ${chart.natal.mercury.sign}, Venus ${chart.natal.venus.sign}, Mars ${chart.natal.mars.sign}${
-                rising ? `, Rising ${rising.sign}` : ''
-              }`
-            : undefined;
-          const activeTransits = chart
-            ? chart.activeTransits.map((t) => t.summary)
-            : undefined;
+        if (isPremium) {
+          setAiLoading(true);
+          try {
+            const lifePath = getLifePathNumber(profile.dob);
+            const destiny = getDestinyNumber(profile.name);
+            const natalSummary = chart
+              ? `Sun ${chart.natal.sun.sign}, Moon ${chart.natal.moon.sign}, Mercury ${chart.natal.mercury.sign}, Venus ${chart.natal.venus.sign}, Mars ${chart.natal.mars.sign}${
+                  rising ? `, Rising ${rising.sign}` : ''
+                }`
+              : undefined;
+            const activeTransits = chart
+              ? chart.activeTransits.map((t) => t.summary)
+              : undefined;
 
-          const aiData = await fetchAiHoroscope({
-            sign: sign.name,
-            element: sign.element,
-            rulingPlanet: sign.rulingPlanet,
-            quality: sign.quality,
-            period: activeTimeframe.period,
-            name: profile.name,
-            bday: profile.dob,
-            time: profile.birthTime,
-            birthPlace: profile.birthPlace,
-            lifePath: lifePath.number,
-            destinyNumber: destiny.number,
-            liveHoroscopeText: result.text,
-            natalSummary,
-            activeTransits,
-          });
-          setAiInsight(aiData);
-        } catch {
-          // Keep standard reading if AI proxy is unreachable
-        } finally {
-          setAiLoading(false);
+            const aiData = await fetchAiHoroscope({
+              sign: sign.name,
+              element: sign.element,
+              rulingPlanet: sign.rulingPlanet,
+              quality: sign.quality,
+              period: activeTimeframe.period,
+              name: profile.name,
+              bday: profile.dob,
+              time: profile.birthTime,
+              birthPlace: profile.birthPlace,
+              lifePath: lifePath.number,
+              destinyNumber: destiny.number,
+              liveHoroscopeText: result.text,
+              natalSummary,
+              activeTransits,
+            });
+            setAiInsight(aiData);
+          } catch {
+            // Keep standard reading if AI proxy is unreachable
+          } finally {
+            setAiLoading(false);
+          }
         }
       } catch (err) {
         setReading(null);
@@ -185,6 +211,7 @@ export function TodayScreen({
       activeTimeframe.period,
       rising?.sign,
       userId,
+      isPremium,
     ]
   );
 
@@ -398,6 +425,12 @@ export function TodayScreen({
         onRetry={() => loadReading(true)}
       />
 
+      {rewardBanner ? (
+        <View style={styles.rewardBanner}>
+          <Text style={styles.rewardText}>{rewardBanner}</Text>
+        </View>
+      ) : null}
+
       {reading ? (
         <RetentionBar stats={stats} vote={vote} onVote={handleVote} />
       ) : null}
@@ -411,16 +444,39 @@ export function TodayScreen({
           sign={sign}
           period={activeTimeframe.period}
           liveHoroscopeText={reading.text}
+          tokensBalance={tokensBalance}
+          onSpendToken={onSpendToken}
+          onOpenBuyTokens={onOpenUpgrade}
           onQuestionAsked={handleQuestionAsked}
         />
       ) : null}
 
-      <CosmicSnapshot
-        name={profile.name}
-        dob={profile.dob}
-        sign={sign}
-        chartData={chartData}
-      />
+      {isPremium ? (
+        <CosmicSnapshot
+          name={profile.name}
+          dob={profile.dob}
+          sign={sign}
+          chartData={chartData}
+          isPremium={isPremium}
+          onUnlockPress={onOpenUpgrade}
+        />
+      ) : (
+        <>
+          <PremiumGateCard
+            title="Natal Placements & Active Transits"
+            description="Unlock your 5 personal planetary placements, exact degrees, retrogrades, and today’s live sky transits."
+            onUnlockPress={onOpenUpgrade}
+          />
+          <CosmicSnapshot
+            name={profile.name}
+            dob={profile.dob}
+            sign={sign}
+            chartData={null}
+            isPremium={false}
+            onUnlockPress={onOpenUpgrade}
+          />
+        </>
+      )}
     </ScrollView>
   );
 }
@@ -597,5 +653,19 @@ const styles = StyleSheet.create({
   exploreLinkSub: {
     fontSize: 13,
     color: COLORS.textSecondary,
+  },
+  rewardBanner: {
+    backgroundColor: COLORS.accentSoft,
+    borderWidth: 1,
+    borderColor: 'rgba(245, 196, 81, 0.45)',
+    borderRadius: 12,
+    paddingHorizontal: 14,
+    paddingVertical: 10,
+  },
+  rewardText: {
+    fontSize: 13,
+    fontWeight: '700',
+    color: COLORS.accent,
+    textAlign: 'center',
   },
 });

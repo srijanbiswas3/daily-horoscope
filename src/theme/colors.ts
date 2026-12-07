@@ -1,14 +1,14 @@
 export const COLORS = {
-  bg: '#0B0E1E',
-  surface: '#141933',
-  surfaceAlt: '#1B2142',
-  border: '#273057',
+  bg: '#090D22',
+  surface: 'rgba(18, 24, 54, 0.72)',
+  surfaceAlt: 'rgba(28, 36, 76, 0.76)',
+  border: 'rgba(160, 169, 209, 0.22)',
   accent: '#F5C451',
-  accentSoft: 'rgba(245, 196, 81, 0.14)',
+  accentSoft: 'rgba(245, 196, 81, 0.16)',
   textPrimary: '#F7F8FC',
-  textSecondary: '#C2C9E6',
-  textMuted: '#A0A9D1', // >= 4.5:1 contrast on #0B0E1E and #141933
+  textSecondary: '#C8D0EC',
+  textMuted: '#A7B0D8', // >= 4.5:1 contrast on translucent dark surface
   error: '#F87171',
-  errorSoft: 'rgba(248, 113, 113, 0.14)',
+  errorSoft: 'rgba(248, 113, 113, 0.16)',
   success: '#5AD19A',
 } as const;

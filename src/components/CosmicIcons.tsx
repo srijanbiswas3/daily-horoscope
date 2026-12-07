@@ -1,4 +1,5 @@
-import React from 'react';
+import React, { useEffect, useRef } from 'react';
+import { Animated, Easing, StyleSheet, View } from 'react-native';
 import Svg, {
   Circle,
   Ellipse,
@@ -177,3 +178,86 @@ export function ElementIcon({
       );
   }
 }
+
+/**
+ * Fiery pulsing solar-flare animation for active Doshas / intense planetary periods.
+ */
+export function EnragingSunFlare({ size = 24 }: { size?: number }) {
+  const pulse = useRef(new Animated.Value(0)).current;
+  const spin = useRef(new Animated.Value(0)).current;
+
+  useEffect(() => {
+    const pulseLoop = Animated.loop(
+      Animated.sequence([
+        Animated.timing(pulse, {
+          toValue: 1,
+          duration: 1100,
+          easing: Easing.inOut(Easing.sin),
+          useNativeDriver: true,
+        }),
+        Animated.timing(pulse, {
+          toValue: 0,
+          duration: 1100,
+          easing: Easing.inOut(Easing.sin),
+          useNativeDriver: true,
+        }),
+      ])
+    );
+
+    const spinLoop = Animated.loop(
+      Animated.timing(spin, {
+        toValue: 1,
+        duration: 9000,
+        easing: Easing.linear,
+        useNativeDriver: true,
+      })
+    );
+
+    pulseLoop.start();
+    spinLoop.start();
+    return () => {
+      pulseLoop.stop();
+      spinLoop.stop();
+    };
+  }, [pulse, spin]);
+
+  const scale = pulse.interpolate({
+    inputRange: [0, 1],
+    outputRange: [0.92, 1.18],
+  });
+  const rotate = spin.interpolate({
+    inputRange: [0, 1],
+    outputRange: ['0deg', '360deg'],
+  });
+
+  return (
+    <View style={[flareStyles.wrap, { width: size, height: size }]}>
+      <Animated.View
+        style={{
+          transform: [{ scale }, { rotate }],
+        }}
+      >
+        <Svg width={size} height={size} viewBox="0 0 24 24">
+          <Circle cx={12} cy={12} r={9.5} fill="rgba(255, 107, 61, 0.25)" />
+          <Circle cx={12} cy={12} r={6} fill="#FF6B3D" />
+          <Circle cx={12} cy={12} r={3.6} fill="#F5C451" />
+          <Line x1={12} y1={1} x2={12} y2={4} stroke="#FF8A5B" strokeWidth={1.8} strokeLinecap="round" />
+          <Line x1={12} y1={20} x2={12} y2={23} stroke="#FF8A5B" strokeWidth={1.8} strokeLinecap="round" />
+          <Line x1={1} y1={12} x2={4} y2={12} stroke="#FF8A5B" strokeWidth={1.8} strokeLinecap="round" />
+          <Line x1={20} y1={12} x2={23} y2={12} stroke="#FF8A5B" strokeWidth={1.8} strokeLinecap="round" />
+          <Line x1={4.2} y1={4.2} x2={6.4} y2={6.4} stroke="#F5C451" strokeWidth={1.6} strokeLinecap="round" />
+          <Line x1={17.6} y1={17.6} x2={19.8} y2={19.8} stroke="#F5C451" strokeWidth={1.6} strokeLinecap="round" />
+          <Line x1={19.8} y1={4.2} x2={17.6} y2={6.4} stroke="#F5C451" strokeWidth={1.6} strokeLinecap="round" />
+          <Line x1={6.4} y1={17.6} x2={4.2} y2={19.8} stroke="#F5C451" strokeWidth={1.6} strokeLinecap="round" />
+        </Svg>
+      </Animated.View>
+    </View>
+  );
+}
+
+const flareStyles = StyleSheet.create({
+  wrap: {
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+});

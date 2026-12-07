@@ -13,6 +13,7 @@ import {
 } from 'react-native';
 import { SafeAreaProvider, SafeAreaView } from 'react-native-safe-area-context';
 import { CosmicBackdrop } from './src/components/CosmicBackdrop';
+import { PaywallModal } from './src/components/PaywallModal';
 import { getSupabaseClient, isSupabaseConfigured } from './src/lib/supabase';
 import { AuthScreen } from './src/screens/AuthScreen';
 import { ExploreScreen } from './src/screens/ExploreScreen';
@@ -20,9 +21,21 @@ import { OnboardingScreen } from './src/screens/OnboardingScreen';
 import { ProfileScreen } from './src/screens/ProfileScreen';
 import { TodayScreen } from './src/screens/TodayScreen';
 import { VedicScreen } from './src/screens/VedicScreen';
+import { WelcomeScreen } from './src/screens/WelcomeScreen';
 import { trackEvent } from './src/services/analyticsService';
+import { loadUserStats } from './src/services/retentionService';
 import {
+  addCosmicTokens,
+  loadTokenBalance,
+  loadVerifiedPlanTier,
+  PlanTier,
+  savePlanTier,
+  spendCosmicToken,
+} from './src/services/subscriptionService';
+import {
+  hasSeenWelcome,
   loadUserProfile,
+  markWelcomeSeen,
   ProfileExtraFields,
   saveUserProfile,
   UserProfile,
@@ -35,8 +48,14 @@ export default function App() {
   const [profile, setProfile] = useState<UserProfile | null>(null);
   const [userId, setUserId] = useState<string | null>(null);
   const [userEmail, setUserEmail] = useState<string | null>(null);
+  const [planTier, setPlanTier] = useState<PlanTier>('free');
+  const [tokensBalance, setTokensBalance] = useState<number>(15);
+  const [currentStreak, setCurrentStreak] = useState<number>(0);
+  const [showPaywallModal, setShowPaywallModal] = useState(false);
   const [showOnboardingModal, setShowOnboardingModal] = useState(false);
   const [showAuthModal, setShowAuthModal] = useState(false);
+  const [pendingPaywallAfterAuth, setPendingPaywallAfterAuth] = useState(false);
+  const [showWelcome, setShowWelcome] = useState(false);
   const [initializing, setInitializing] = useState(true);
   const [activeTab, setActiveTab] = useState<TabKey>('today');
 
@@ -56,8 +75,22 @@ export default function App() {
     setUserId(currentUserId);
     setUserEmail(currentEmail);
 
-    const loaded = await loadUserProfile(currentUserId);
+    const [loaded, verifiedTier, tokens, stats, welcomeSeen] = await Promise.all([
+      loadUserProfile(currentUserId),
+      loadVerifiedPlanTier(currentUserId),
+      loadTokenBalance(currentUserId),
+      loadUserStats(currentUserId),
+      hasSeenWelcome(),
+    ]);
     setProfile(loaded);
+    setPlanTier(verifiedTier);
+    setTokensBalance(tokens);
+    setCurrentStreak(stats.currentStreak);
+    if (!welcomeSeen && !currentUserId && !loaded) {
+      setShowWelcome(true);
+    } else if (currentUserId || loaded) {
+      setShowWelcome(false);
+    }
   }, []);
 
   useEffect(() => {
@@ -73,7 +106,11 @@ export default function App() {
     });
 
     const handleDeepLink = async (url: string | null | undefined) => {
-      if (!url || !supabase || Platform.OS === 'web') return;
+      if (!url) return;
+      if (url.includes('today')) {
+        setActiveTab('today');
+      }
+      if (!supabase || Platform.OS === 'web') return;
       const hashPart = url.split('#')[1] ?? url.split('?')[1];
       if (!hashPart) return;
       const params = new URLSearchParams(hashPart);
@@ -86,10 +123,17 @@ export default function App() {
       }
     };
 
-    Linking.getInitialURL().then(handleDeepLink).catch(() => {});
+    Linking.getInitialURL().then(handleDeepLink).catch(() => { });
     const linkSub = Linking.addEventListener('url', (event) => {
       handleDeepLink(event.url);
     });
+
+    const handleChangePlanTier = async (nextTier: PlanTier) => {
+      setPlanTier(nextTier);
+      await savePlanTier(nextTier);
+    };
+
+    const isPremium = planTier === 'premium';
 
     return () => {
       mounted = false;
@@ -117,124 +161,215 @@ export default function App() {
     setShowOnboardingModal(false);
   };
 
+  const handleSpendToken = async (): Promise<boolean> => {
+    const res = await spendCosmicToken(userId);
+    setTokensBalance(res.remaining);
+    return res.ok;
+  };
+
+  const handleRedeemCoupon = async (result: {
+    activatePlus: boolean;
+    bonusTokens: number;
+  }) => {
+    if (result.activatePlus) {
+      await savePlanTier('premium');
+      setPlanTier('premium');
+    }
+    if (result.bonusTokens > 0) {
+      const updated = await addCosmicTokens(result.bonusTokens, userId);
+      setTokensBalance(updated);
+    }
+  };
+
+  const isPremium = planTier === 'premium';
+
   return (
     <SafeAreaProvider>
       <StatusBar style="light" />
       <CosmicBackdrop>
         <SafeAreaView style={styles.safeArea} edges={['top', 'bottom']}>
-        <View style={styles.centeredShell}>
-          {initializing ? (
-            <View style={styles.splash}>
-              <ActivityIndicator size="large" color={COLORS.accent} />
-            </View>
-          ) : (
-            <View style={styles.appShell}>
-              <View style={styles.screenArea}>
-                {activeTab === 'today' && (
-                  <TodayScreen
-                    profile={profile}
-                    userId={userId}
-                    onRequestPersonalize={() => setShowOnboardingModal(true)}
-                    onRequestAuth={supabaseEnabled ? () => setShowAuthModal(true) : undefined}
-                    onOpenExplore={() => setActiveTab('explore')}
-                  />
-                )}
-                {activeTab === 'vedic' && (
-                  <VedicScreen
-                    profile={profile}
-                    onRequestPersonalize={() => setShowOnboardingModal(true)}
-                  />
-                )}
-                {activeTab === 'explore' && <ExploreScreen />}
-                {activeTab === 'profile' && (
-                  <ProfileScreen
-                    profile={profile}
-                    userEmail={userEmail}
-                    onSaveProfile={handleSaveProfile}
-                    onAuthChanged={syncSessionAndProfile}
-                    onOpenAuthModal={supabaseEnabled ? () => setShowAuthModal(true) : undefined}
-                  />
-                )}
+          <View style={styles.centeredShell}>
+            {initializing ? (
+              <View style={styles.splash}>
+                <ActivityIndicator size="large" color={COLORS.accent} />
               </View>
-
-              <View style={styles.tabBar} accessibilityRole="tablist">
-                <TabButton
-                  label="Today"
-                  icon="sparkles-outline"
-                  activeIcon="sparkles"
-                  active={activeTab === 'today'}
-                  onPress={() => setActiveTab('today')}
-                />
-                <TabButton
-                  label="Vedic"
-                  icon="sunny-outline"
-                  activeIcon="sunny"
-                  active={activeTab === 'vedic'}
-                  onPress={() => setActiveTab('vedic')}
-                />
-                <TabButton
-                  label="Explore"
-                  icon="planet-outline"
-                  activeIcon="planet"
-                  active={activeTab === 'explore'}
-                  onPress={() => setActiveTab('explore')}
-                />
-                <TabButton
-                  label="You"
-                  icon="person-outline"
-                  activeIcon="person"
-                  active={activeTab === 'profile'}
-                  onPress={() => setActiveTab('profile')}
+            ) : showWelcome ? (
+              <View style={styles.appShell}>
+                <WelcomeScreen
+                  onContinueToLogin={() => {
+                    markWelcomeSeen();
+                    setShowWelcome(false);
+                    setShowAuthModal(true);
+                  }}
+                  onSkipToBasic={() => {
+                    markWelcomeSeen();
+                    setShowWelcome(false);
+                  }}
                 />
               </View>
-            </View>
-          )}
-        </View>
+            ) : (
+              <View style={styles.appShell}>
+                <View style={styles.screenArea}>
+                  {activeTab === 'today' && (
+                    <TodayScreen
+                      profile={profile}
+                      userId={userId}
+                      isPremium={isPremium}
+                      tokensBalance={tokensBalance}
+                      onTokensChanged={() => loadTokenBalance(userId).then(setTokensBalance)}
+                      onSpendToken={handleSpendToken}
+                      onOpenUpgrade={() => setShowPaywallModal(true)}
+                      onRequestPersonalize={() => setShowOnboardingModal(true)}
+                      onRequestAuth={supabaseEnabled ? () => setShowAuthModal(true) : undefined}
+                      onOpenExplore={() => setActiveTab('explore')}
+                    />
+                  )}
+                  {activeTab === 'vedic' && (
+                    <VedicScreen
+                      profile={profile}
+                      isPremium={isPremium}
+                      onOpenUpgrade={() => setShowPaywallModal(true)}
+                      onRequestPersonalize={() => setShowOnboardingModal(true)}
+                    />
+                  )}
+                  {activeTab === 'explore' && (
+                    <ExploreScreen
+                      isPremium={isPremium}
+                      onOpenUpgrade={() => setShowPaywallModal(true)}
+                    />
+                  )}
+                  {activeTab === 'profile' && (
+                    <ProfileScreen
+                      profile={profile}
+                      userId={userId}
+                      userEmail={userEmail}
+                      planTier={planTier}
+                      tokensBalance={tokensBalance}
+                      onTokensUpdated={() => loadTokenBalance(userId).then(setTokensBalance)}
+                      onOpenStore={() => setShowPaywallModal(true)}
+                      onJumpToToday={() => setActiveTab('today')}
+                      onSaveProfile={handleSaveProfile}
+                      onAuthChanged={syncSessionAndProfile}
+                      onOpenAuthModal={supabaseEnabled ? () => setShowAuthModal(true) : undefined}
+                    />
+                  )}
+                </View>
 
-        <Modal
-          visible={showOnboardingModal}
-          animationType="slide"
-          onRequestClose={() => setShowOnboardingModal(false)}
-        >
-          <SafeAreaView style={styles.modalRoot} edges={['top', 'bottom']}>
-            <View style={styles.modalShell}>
-              <Pressable
-                accessibilityRole="button"
-                accessibilityLabel="Close birth details form"
-                style={styles.modalClose}
-                onPress={() => setShowOnboardingModal(false)}
-              >
-                <Ionicons name="close" size={22} color={COLORS.textPrimary} />
-              </Pressable>
-              <OnboardingScreen onComplete={handleSaveProfile} />
-            </View>
-          </SafeAreaView>
-        </Modal>
+                <View style={styles.tabBar} accessibilityRole="tablist">
+                  <TabButton
+                    label="Today"
+                    icon="sparkles-outline"
+                    activeIcon="sparkles"
+                    active={activeTab === 'today'}
+                    onPress={() => setActiveTab('today')}
+                  />
+                  <TabButton
+                    label="Vedic"
+                    icon="sunny-outline"
+                    activeIcon="sunny"
+                    active={activeTab === 'vedic'}
+                    onPress={() => setActiveTab('vedic')}
+                  />
+                  <TabButton
+                    label="Explore"
+                    icon="planet-outline"
+                    activeIcon="planet"
+                    active={activeTab === 'explore'}
+                    onPress={() => setActiveTab('explore')}
+                  />
+                  <TabButton
+                    label="You"
+                    icon="person-outline"
+                    activeIcon="person"
+                    active={activeTab === 'profile'}
+                    onPress={() => setActiveTab('profile')}
+                  />
+                </View>
+              </View>
+            )}
+          </View>
 
-        <Modal
-          visible={showAuthModal}
-          animationType="slide"
-          onRequestClose={() => setShowAuthModal(false)}
-        >
-          <SafeAreaView style={styles.modalRoot} edges={['top', 'bottom']}>
-            <View style={styles.modalShell}>
-              <Pressable
-                accessibilityRole="button"
-                accessibilityLabel="Close sign in"
-                style={styles.modalClose}
-                onPress={() => setShowAuthModal(false)}
-              >
-                <Ionicons name="close" size={22} color={COLORS.textPrimary} />
-              </Pressable>
-              <AuthScreen
-                onAuthenticated={() => {
-                  setShowAuthModal(false);
-                  syncSessionAndProfile();
-                }}
-              />
-            </View>
-          </SafeAreaView>
-        </Modal>
+          <PaywallModal
+            visible={showPaywallModal}
+            currentPlan={planTier}
+            tokensBalance={tokensBalance}
+            currentStreak={currentStreak}
+            isSignedIn={Boolean(userId)}
+            onRequestAuth={
+              supabaseEnabled
+                ? () => {
+                    setShowPaywallModal(false);
+                    setPendingPaywallAfterAuth(true);
+                    setShowAuthModal(true);
+                  }
+                : undefined
+            }
+            onClose={() => setShowPaywallModal(false)}
+            onRedeemSuccess={handleRedeemCoupon}
+          />
+
+          <Modal
+            visible={showOnboardingModal}
+            animationType="slide"
+            onRequestClose={() => setShowOnboardingModal(false)}
+          >
+            <CosmicBackdrop>
+              <SafeAreaView style={styles.modalRoot} edges={['top', 'bottom']}>
+                <View style={styles.modalShell}>
+                  <Pressable
+                    accessibilityRole="button"
+                    accessibilityLabel="Close birth details form"
+                    style={styles.modalClose}
+                    onPress={() => setShowOnboardingModal(false)}
+                  >
+                    <Ionicons name="close" size={22} color={COLORS.textPrimary} />
+                  </Pressable>
+                  <OnboardingScreen onComplete={handleSaveProfile} />
+                </View>
+              </SafeAreaView>
+            </CosmicBackdrop>
+          </Modal>
+
+          <Modal
+            visible={showAuthModal}
+            animationType="slide"
+            onRequestClose={() => {
+              setShowAuthModal(false);
+              setPendingPaywallAfterAuth(false);
+            }}
+          >
+            <CosmicBackdrop>
+              <SafeAreaView style={styles.modalRoot} edges={['top', 'bottom']}>
+                <View style={styles.modalShell}>
+                  <Pressable
+                    accessibilityRole="button"
+                    accessibilityLabel="Close sign in"
+                    style={styles.modalClose}
+                    onPress={() => {
+                      setShowAuthModal(false);
+                      setPendingPaywallAfterAuth(false);
+                    }}
+                  >
+                    <Ionicons name="close" size={22} color={COLORS.textPrimary} />
+                  </Pressable>
+                  <AuthScreen
+                    onAuthenticated={() => {
+                      setShowAuthModal(false);
+                      syncSessionAndProfile();
+                      if (pendingPaywallAfterAuth) {
+                        setPendingPaywallAfterAuth(false);
+                        setShowPaywallModal(true);
+                      }
+                    }}
+                    onContinueLocal={() => {
+                      setShowAuthModal(false);
+                      setPendingPaywallAfterAuth(false);
+                    }}
+                  />
+                </View>
+              </SafeAreaView>
+            </CosmicBackdrop>
+          </Modal>
         </SafeAreaView>
       </CosmicBackdrop>
     </SafeAreaProvider>
@@ -316,7 +451,7 @@ const styles = StyleSheet.create({
   },
   modalRoot: {
     flex: 1,
-    backgroundColor: COLORS.bg,
+    backgroundColor: 'transparent',
     alignItems: 'center',
   },
   modalShell: {

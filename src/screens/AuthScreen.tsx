@@ -190,16 +190,16 @@ export function AuthScreen({ onAuthenticated, onContinueLocal }: AuthScreenProps
         ) : (
           <View style={styles.card}>
             <Text style={styles.subtitle}>
-              Cloud auth is ready—add `EXPO_PUBLIC_SUPABASE_URL` and `EXPO_PUBLIC_SUPABASE_ANON_KEY` in Vercel to activate Google & Email registration.
+              Cloud sign-in is temporarily unavailable right now. You can continue on this device and your chart will be saved locally.
             </Text>
             {onContinueLocal ? (
               <Pressable
                 accessibilityRole="button"
-                accessibilityLabel="Continue in local preview"
+                accessibilityLabel="Continue on this device"
                 style={styles.primaryBtn}
                 onPress={onContinueLocal}
               >
-                <Text style={styles.primaryBtnText}>Continue in Local Preview</Text>
+                <Text style={styles.primaryBtnText}>Continue on This Device</Text>
               </Pressable>
             ) : null}
           </View>
@@ -210,7 +210,7 @@ export function AuthScreen({ onAuthenticated, onContinueLocal }: AuthScreenProps
 }
 
 const styles = StyleSheet.create({
-  flex: { flex: 1, backgroundColor: COLORS.bg },
+  flex: { flex: 1, backgroundColor: 'transparent' },
   container: {
     flexGrow: 1,
     justifyContent: 'center',

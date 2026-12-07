@@ -1,9 +1,12 @@
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { getSupabaseClient } from '../lib/supabase';
 import { toLocalIsoDate } from '../utils/date';
+import { addCosmicTokens } from './subscriptionService';
 
 const STATS_STORAGE_KEY = 'daily_horoscope_user_stats_v1';
 const FEEDBACK_STORAGE_PREFIX = 'daily_horoscope_feedback_v1:';
+
+const STREAK_MILESTONES = new Set([3, 5, 7, 10, 15, 20, 30, 50, 75, 100]);
 
 export interface UserStats {
   totalReadingsCount: number;
@@ -11,6 +14,12 @@ export interface UserStats {
   currentStreak: number;
   longestStreak: number;
   lastCheckInDate: string | null;
+}
+
+export interface CheckInRewardResult {
+  stats: UserStats;
+  tokensEarned: number;
+  milestoneBonus: boolean;
 }
 
 export type AccuracyVote = 'yes' | 'kinda' | 'nope';
@@ -26,6 +35,11 @@ const EMPTY_STATS: UserStats = {
 function getYesterdayIso(today: Date = new Date()): string {
   const prev = new Date(today.getFullYear(), today.getMonth(), today.getDate() - 1);
   return toLocalIsoDate(prev);
+}
+
+export function isStreakMilestone(streak: number): boolean {
+  if (STREAK_MILESTONES.has(streak)) return true;
+  return streak > 20 && streak % 10 === 0;
 }
 
 export async function loadUserStats(userId?: string | null): Promise<UserStats> {
@@ -84,17 +98,18 @@ async function persistStats(stats: UserStats, userId?: string | null): Promise<v
 }
 
 /**
- * Records a daily check-in / reading view and updates streak + total count.
+ * Records a daily check-in, updates streak + total count,
+ * awards +1 daily Cosmic Token, and +1 bonus token on streak milestones (3, 5, 7, 10, 15, 20...).
  */
 export async function recordDailyReadingCheckIn(
   userId?: string | null
-): Promise<UserStats> {
+): Promise<CheckInRewardResult> {
   const current = await loadUserStats(userId);
   const todayIso = toLocalIsoDate(new Date());
   const yesterdayIso = getYesterdayIso();
 
   if (current.lastCheckInDate === todayIso) {
-    return current;
+    return { stats: current, tokensEarned: 0, milestoneBonus: false };
   }
 
   const nextStreak =
@@ -108,7 +123,12 @@ export async function recordDailyReadingCheckIn(
   };
 
   await persistStats(nextStats, userId);
-  return nextStats;
+
+  const milestoneBonus = isStreakMilestone(nextStreak);
+  const tokensEarned = 1 + (milestoneBonus ? 1 : 0);
+  await addCosmicTokens(tokensEarned, userId);
+
+  return { stats: nextStats, tokensEarned, milestoneBonus };
 }
 
 export async function incrementAiQuestionCount(

@@ -1,6 +1,6 @@
 import { Ionicons } from '@expo/vector-icons';
-import React from 'react';
-import { Pressable, StyleSheet, Text, View } from 'react-native';
+import React, { useEffect, useRef } from 'react';
+import { Animated, Easing, Pressable, StyleSheet, Text, View } from 'react-native';
 import { AiHoroscopeInsight } from '../api/aiHoroscopeClient';
 import { HoroscopeReading } from '../api/types';
 import { COLORS } from '../theme/colors';
@@ -27,6 +27,29 @@ export function HoroscopeCard({
   error,
   onRetry,
 }: HoroscopeCardProps) {
+  const fadeAnim = useRef(new Animated.Value(0)).current;
+  const slideAnim = useRef(new Animated.Value(8)).current;
+
+  useEffect(() => {
+    if (!reading) return;
+    fadeAnim.setValue(0);
+    slideAnim.setValue(8);
+    Animated.parallel([
+      Animated.timing(fadeAnim, {
+        toValue: 1,
+        duration: 420,
+        easing: Easing.out(Easing.cubic),
+        useNativeDriver: true,
+      }),
+      Animated.timing(slideAnim, {
+        toValue: 0,
+        duration: 420,
+        easing: Easing.out(Easing.cubic),
+        useNativeDriver: true,
+      }),
+    ]).start();
+  }, [reading?.text, reading?.period, fadeAnim, slideAnim]);
+
   if (loading && !reading) {
     return (
       <View style={styles.card} accessibilityLabel="Loading horoscope reading">
@@ -68,7 +91,12 @@ export function HoroscopeCard({
   const freshnessLabel = reading.fromCache ? 'Saved reading' : 'Updated today';
 
   return (
-    <View style={styles.card}>
+    <Animated.View
+      style={[
+        styles.card,
+        { opacity: fadeAnim, transform: [{ translateY: slideAnim }] },
+      ]}
+    >
       <View style={styles.metaRow}>
         <Text style={styles.dateLabel}>{displayDate}</Text>
         <View style={styles.sourcePill}>
@@ -124,7 +152,7 @@ export function HoroscopeCard({
           ) : null}
         </View>
       )}
-    </View>
+    </Animated.View>
   );
 }
 

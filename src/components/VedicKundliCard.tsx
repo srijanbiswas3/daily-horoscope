@@ -3,10 +3,13 @@ import { StyleSheet, Text, View } from 'react-native';
 import Svg, { Line, Polygon, Rect, Text as SvgText } from 'react-native-svg';
 import { VedicHouse, VedicInsights } from '../api/vedicChartService';
 import { COLORS } from '../theme/colors';
-import { PlanetIcon, PlanetIconId } from './CosmicIcons';
+import { EnragingSunFlare, PlanetIcon, PlanetIconId } from './CosmicIcons';
+import { PremiumGateCard } from './PremiumGateCard';
 
 interface VedicKundliCardProps {
   insights: VedicInsights;
+  isPremium?: boolean;
+  onUnlockPress?: () => void;
 }
 
 // Center coordinates for each of the 12 North-Indian Kundli houses in a 300x300 viewBox
@@ -81,7 +84,11 @@ function NorthIndianKundliSvg({ houses }: { houses: VedicHouse[] }) {
   );
 }
 
-export function VedicKundliCard({ insights }: VedicKundliCardProps) {
+export function VedicKundliCard({
+  insights,
+  isPremium = false,
+  onUnlockPress,
+}: VedicKundliCardProps) {
   return (
     <View style={styles.container}>
       <View style={styles.card}>
@@ -102,41 +109,68 @@ export function VedicKundliCard({ insights }: VedicKundliCardProps) {
         </Text>
       </View>
 
-      <View style={styles.card}>
-        <Text style={styles.sectionTitle}>Dosha & Transit Check</Text>
-        <View style={styles.doshaList}>
-          {insights.doshas.map((d) => (
-            <View key={d.name} style={styles.doshaRow}>
-              <View style={styles.doshaHeader}>
-                <Text style={styles.doshaName}>{d.name}</Text>
-                <View
-                  style={[
-                    styles.statusPill,
-                    d.present ? styles.statusPresent : styles.statusClear,
-                  ]}
-                >
-                  <Text
-                    style={[
-                      styles.statusText,
-                      { color: d.present ? COLORS.accent : COLORS.success },
-                    ]}
-                  >
-                    {d.present ? 'Present' : 'Clear'}
-                  </Text>
+      {isPremium ? (
+        <>
+          <View style={styles.card}>
+            <Text style={styles.sectionTitle}>Dosha & Transit Check</Text>
+            <View style={styles.doshaList}>
+              {insights.doshas.map((d) => (
+                <View key={d.name} style={styles.doshaRow}>
+                  <View style={styles.doshaHeader}>
+                    <View style={styles.doshaTitleLeft}>
+                      {d.present ? <EnragingSunFlare size={20} /> : null}
+                      <Text style={styles.doshaName}>{d.name}</Text>
+                    </View>
+                    <View
+                      style={[
+                        styles.statusPill,
+                        d.present ? styles.statusPresent : styles.statusClear,
+                      ]}
+                    >
+                      <Text
+                        style={[
+                          styles.statusText,
+                          { color: d.present ? COLORS.accent : COLORS.success },
+                        ]}
+                      >
+                        {d.present ? 'Present' : 'Clear'}
+                      </Text>
+                    </View>
+                  </View>
+                  <Text style={styles.doshaSummary}>{d.summary}</Text>
                 </View>
-              </View>
-              <Text style={styles.doshaSummary}>{d.summary}</Text>
+              ))}
             </View>
-          ))}
-        </View>
-      </View>
+          </View>
 
-      <View style={styles.card}>
-        <Text style={styles.sectionTitle}>Health, Wealth & Obstacles</Text>
-        <InsightBlock planet="mars" title="Health & Vitality" text={insights.health} />
-        <InsightBlock planet="jupiter" title="Wealth & Prosperity" text={insights.wealth} />
-        <InsightBlock planet="saturn" title="Obstacles & Future Shift" text={insights.obstacles} />
-      </View>
+          <View style={styles.card}>
+            <Text style={styles.sectionTitle}>Life Areas & Vibe Check</Text>
+            <InsightBlock planet="venus" title="Love & Connections" text={insights.love} />
+            <InsightBlock planet="mercury" title="Career & Focus" text={insights.career} />
+            <InsightBlock planet="mars" title="Health & Social Battery" text={insights.health} />
+            <InsightBlock planet="jupiter" title="Wealth & Opportunities" text={insights.wealth} />
+            <InsightBlock planet="saturn" title="Obstacles & Plot Twists" text={insights.obstacles} />
+          </View>
+        </>
+      ) : (
+        <>
+          <PremiumGateCard
+            title="Dosha & Sade Sati Analysis"
+            fomoQuote={
+              insights.activeDoshaCount > 0
+                ? `${insights.activeDoshaCount}/3 Doshas active in your chart right now — tap to reveal which ones & when they clear!`
+                : '0/3 major Doshas active right now — rare green-flag window! Unlock to see your exact timing shifts.'
+            }
+            description="Check Mangal Dosha, Kaal Sarp Dosha, and active Shani Sade Sati phases from your Sidereal Moon."
+            onUnlockPress={onUnlockPress}
+          />
+          <PremiumGateCard
+            title="Love, Career, Health, Wealth & Plot Twists"
+            description="Unlock all 5 life-area readings, exact house placements, and when your current blockers shift into a better cycle."
+            onUnlockPress={onUnlockPress}
+          />
+        </>
+      )}
     </View>
   );
 }
@@ -226,6 +260,11 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
+  },
+  doshaTitleLeft: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 8,
   },
   doshaName: {
     fontSize: 14,

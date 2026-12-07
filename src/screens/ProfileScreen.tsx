@@ -1,9 +1,12 @@
 import { Ionicons } from '@expo/vector-icons';
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import {
+  Platform,
   Pressable,
   ScrollView,
+  Share,
   StyleSheet,
+  Switch,
   Text,
   TextInput,
   View,
@@ -12,6 +15,17 @@ import { BirthPlaceField } from '../components/BirthPlaceField';
 import { DobField } from '../components/DobField';
 import { SignBadge } from '../components/SignBadge';
 import { getSupabaseClient, isSupabaseConfigured } from '../lib/supabase';
+import {
+  loadNotificationsEnabled,
+  setDailyReminderEnabled,
+} from '../services/notificationService';
+import {
+  getOrCreateReferralCode,
+  hasRedeemedReferral,
+  redeemReferralCode,
+} from '../services/referralService';
+import { PlanTier } from '../services/subscriptionService';
+import { loadWidgetTeaser, WidgetTeaserData } from '../services/widgetService';
 import {
   clearHoroscopeCache,
   ProfileExtraFields,
@@ -23,7 +37,13 @@ import { getZodiacSignFromDob } from '../utils/zodiac';
 
 interface ProfileScreenProps {
   profile: UserProfile | null;
+  userId?: string | null;
   userEmail?: string | null;
+  planTier: PlanTier;
+  tokensBalance: number;
+  onTokensUpdated: () => void;
+  onOpenStore: () => void;
+  onJumpToToday: () => void;
   onSaveProfile: (name: string, dob: string, extra?: ProfileExtraFields) => Promise<void>;
   onAuthChanged: () => void;
   onOpenAuthModal?: () => void;
@@ -31,7 +51,13 @@ interface ProfileScreenProps {
 
 export function ProfileScreen({
   profile,
+  userId,
   userEmail,
+  planTier,
+  tokensBalance,
+  onTokensUpdated,
+  onOpenStore,
+  onJumpToToday,
   onSaveProfile,
   onAuthChanged,
   onOpenAuthModal,
@@ -51,7 +77,19 @@ export function ProfileScreen({
   const [authPassword, setAuthPassword] = useState('');
   const [authMode, setAuthMode] = useState<'signin' | 'signup'>('signin');
   const [authBusy, setAuthBusy] = useState(false);
+  const [notifEnabled, setNotifEnabled] = useState(false);
+  const [widgetTeaser, setWidgetTeaser] = useState<WidgetTeaserData | null>(null);
+  const [myReferralCode, setMyReferralCode] = useState<string>('');
+  const [friendCodeInput, setFriendCodeInput] = useState<string>('');
+  const [alreadyRedeemedRef, setAlreadyRedeemedRef] = useState<boolean>(false);
   const [statusMessage, setStatusMessage] = useState<string | null>(null);
+
+  useEffect(() => {
+    loadNotificationsEnabled().then(setNotifEnabled);
+    loadWidgetTeaser().then(setWidgetTeaser);
+    getOrCreateReferralCode(userId).then(setMyReferralCode);
+    hasRedeemedReferral().then(setAlreadyRedeemedRef);
+  }, [userId]);
 
   const supabaseEnabled = isSupabaseConfigured();
   const hasValidDob = /^\d{4}-\d{2}-\d{2}$/.test(dob);
@@ -172,8 +210,39 @@ export function ProfileScreen({
       <View style={styles.header}>
         <Text style={styles.title}>You & Settings</Text>
         <Text style={styles.subtitle}>
-          Manage your birth details, cloud sync, and preferences.
+          Manage your membership, birth details, cloud sync, and preferences.
         </Text>
+      </View>
+
+      <View style={styles.card}>
+        <View style={styles.planRow}>
+          <Text style={styles.sectionHeading}>Membership & Tokens</Text>
+          <View style={styles.planBadge}>
+            <Text style={styles.planBadgeText}>
+              {planTier === 'premium' ? 'PLUS ACTIVE' : 'FREE'}
+            </Text>
+          </View>
+        </View>
+        <Text style={styles.infoText}>
+          Cosmic Tokens Balance: 🪙 {tokensBalance}
+        </Text>
+        {planTier !== 'premium' ? (
+          <Text style={styles.infoText}>
+            Upgrade to Plus for Natal Placements, Active Transits, Vedic Dosha analysis, Future Shift timelines, and Sign Compatibility.
+          </Text>
+        ) : null}
+        <Pressable
+          accessibilityRole="button"
+          accessibilityLabel={
+            planTier === 'premium' ? 'Buy more cosmic tokens' : 'Buy Plus subscription or tokens'
+          }
+          style={planTier === 'premium' ? styles.secondaryBtn : styles.saveBtn}
+          onPress={onOpenStore}
+        >
+          <Text style={planTier === 'premium' ? styles.secondaryBtnText : styles.saveBtnText}>
+            {planTier === 'premium' ? 'Buy More Cosmic Tokens' : 'Buy Plus Subscription & Tokens'}
+          </Text>
+        </Pressable>
       </View>
 
       <View style={styles.card}>
@@ -341,6 +410,109 @@ export function ProfileScreen({
       </View>
 
       <View style={styles.card}>
+        <View style={styles.planRow}>
+          <View style={styles.notifTextBlock}>
+            <Text style={styles.sectionHeading}>Daily 8:00 AM Reminder</Text>
+            <Text style={styles.infoText}>
+              Get a morning cosmic ping to keep your streak alive and claim +1 token.
+            </Text>
+          </View>
+          <Switch
+            accessibilityLabel="Toggle daily morning reminder"
+            value={notifEnabled}
+            onValueChange={async (val) => {
+              const res = await setDailyReminderEnabled(val, previewSign?.name);
+              setNotifEnabled(res.enabled);
+              setStatusMessage(res.message);
+            }}
+            trackColor={{ false: COLORS.border, true: COLORS.accentSoft }}
+            thumbColor={notifEnabled ? COLORS.accent : COLORS.textMuted}
+          />
+        </View>
+      </View>
+
+      <View style={styles.card}>
+        <Text style={styles.sectionHeading}>Refer a Friend (+5 Tokens Each)</Text>
+        <Text style={styles.infoText}>
+          Share your invite code. When a friend signs up and applies it, you both get +5 Cosmic Tokens!
+        </Text>
+        <View style={styles.referralCodeBox}>
+          <Text style={styles.referralCodeText}>{myReferralCode || 'COSMIC-...'}</Text>
+          <Pressable
+            accessibilityRole="button"
+            accessibilityLabel="Share referral invite"
+            style={styles.shareInviteBtn}
+            onPress={async () => {
+              const inviteMsg = `Join me on Daily Horoscope! Use my invite code ${myReferralCode} when you sign up and we both get +5 Cosmic Tokens: https://daily-horoscope-sigma.vercel.app?ref=${myReferralCode}`;
+              if (Platform.OS === 'web' && typeof navigator !== 'undefined' && navigator.clipboard) {
+                try {
+                  await navigator.clipboard.writeText(inviteMsg);
+                  setStatusMessage('Invite link copied to clipboard!');
+                  return;
+                } catch {
+                  // fallback
+                }
+              }
+              await Share.share({ message: inviteMsg }).catch(() => {});
+            }}
+          >
+            <Text style={styles.shareInviteText}>Share Invite</Text>
+          </Pressable>
+        </View>
+
+        {!alreadyRedeemedRef ? (
+          <View style={styles.redeemRow}>
+            <TextInput
+              style={styles.redeemInput}
+              accessibilityLabel="Friend's referral code"
+              placeholder="Friend's code (COSMIC-XXXXXX)"
+              placeholderTextColor={COLORS.textMuted}
+              autoCapitalize="characters"
+              value={friendCodeInput}
+              onChangeText={setFriendCodeInput}
+            />
+            <Pressable
+              accessibilityRole="button"
+              accessibilityLabel="Redeem referral code"
+              style={styles.redeemBtn}
+              onPress={async () => {
+                const res = await redeemReferralCode(friendCodeInput, userId);
+                setStatusMessage(res.message);
+                if (res.ok) {
+                  setAlreadyRedeemedRef(true);
+                  setFriendCodeInput('');
+                  onTokensUpdated();
+                }
+              }}
+            >
+              <Text style={styles.redeemBtnText}>Claim +5</Text>
+            </Pressable>
+          </View>
+        ) : null}
+      </View>
+
+      <View style={styles.card}>
+        <Text style={styles.sectionHeading}>Home Screen Widget (Teaser Preview)</Text>
+        <Text style={styles.infoText}>
+          Shows only your streak & a teaser so tapping it opens the app to reveal today’s reading:
+        </Text>
+        <Pressable
+          accessibilityRole="button"
+          accessibilityLabel="Tap widget preview to open Today reading"
+          style={styles.widgetPreview}
+          onPress={onJumpToToday}
+        >
+          <Text style={styles.widgetPreviewTitle}>
+            {widgetTeaser?.moonSummary ?? '🌙 Daily Horoscope'}
+          </Text>
+          <Text style={styles.widgetPreviewLine}>
+            {widgetTeaser?.teaserLine ??
+              '🔥 Keep your streak alive — tap to reveal today’s reading & claim +1 token'}
+          </Text>
+        </Pressable>
+      </View>
+
+      <View style={styles.card}>
         <Text style={styles.sectionHeading}>Troubleshooting</Text>
         <Pressable
           accessibilityRole="button"
@@ -420,6 +592,102 @@ const styles = StyleSheet.create({
   },
   risingValue: {
     fontSize: 14,
+    fontWeight: '700',
+    color: COLORS.accent,
+  },
+  planRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    gap: 12,
+  },
+  planBadge: {
+    backgroundColor: COLORS.accentSoft,
+    paddingHorizontal: 10,
+    paddingVertical: 4,
+    borderRadius: 999,
+  },
+  planBadgeText: {
+    fontSize: 11,
+    fontWeight: '700',
+    color: COLORS.accent,
+  },
+  notifTextBlock: {
+    flex: 1,
+    gap: 4,
+  },
+  widgetPreview: {
+    backgroundColor: COLORS.surfaceAlt,
+    borderWidth: 1,
+    borderColor: 'rgba(245, 196, 81, 0.35)',
+    borderRadius: 14,
+    padding: 14,
+    gap: 4,
+  },
+  widgetPreviewTitle: {
+    fontSize: 12,
+    fontWeight: '700',
+    color: COLORS.accent,
+  },
+  widgetPreviewLine: {
+    fontSize: 13,
+    lineHeight: 19,
+    color: COLORS.textPrimary,
+  },
+  referralCodeBox: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    backgroundColor: COLORS.surfaceAlt,
+    borderWidth: 1,
+    borderColor: COLORS.border,
+    borderRadius: 12,
+    paddingHorizontal: 14,
+    paddingVertical: 10,
+  },
+  referralCodeText: {
+    fontSize: 15,
+    fontWeight: '800',
+    color: COLORS.accent,
+    letterSpacing: 1,
+  },
+  shareInviteBtn: {
+    backgroundColor: COLORS.accent,
+    borderRadius: 8,
+    paddingHorizontal: 12,
+    paddingVertical: 8,
+  },
+  shareInviteText: {
+    fontSize: 12,
+    fontWeight: '700',
+    color: COLORS.bg,
+  },
+  redeemRow: {
+    flexDirection: 'row',
+    gap: 8,
+  },
+  redeemInput: {
+    flex: 1,
+    minHeight: 44,
+    backgroundColor: COLORS.surfaceAlt,
+    borderWidth: 1,
+    borderColor: COLORS.border,
+    borderRadius: 10,
+    paddingHorizontal: 12,
+    fontSize: 13,
+    color: COLORS.textPrimary,
+  },
+  redeemBtn: {
+    minHeight: 44,
+    backgroundColor: COLORS.accentSoft,
+    borderWidth: 1,
+    borderColor: COLORS.accent,
+    borderRadius: 10,
+    paddingHorizontal: 14,
+    justifyContent: 'center',
+  },
+  redeemBtnText: {
+    fontSize: 13,
     fontWeight: '700',
     color: COLORS.accent,
   },

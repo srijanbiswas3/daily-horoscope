@@ -58,6 +58,9 @@ export interface VedicInsights {
   suryaSign: string; // Natal Sun Sign (Sidereal)
   houses: VedicHouse[];
   doshas: DoshaCheck[];
+  activeDoshaCount: number;
+  love: string;
+  career: string;
   health: string;
   wealth: string;
   obstacles: string;
@@ -185,17 +188,21 @@ async function getCachedSkySidereal(): Promise<SiderealResponse> {
 
 export async function getVedicChartInsights(
   dobIso: string,
-  rawBirthTime?: string
+  rawBirthTime?: string,
+  options: { includePremiumInsights?: boolean } = {}
 ): Promise<VedicInsights> {
   const { isoUtc, timeKnown, displayTime } = toBirthUtcIso(dobIso, rawBirthTime);
-  const [natal, sky] = await Promise.all([
-    getCachedNatalSidereal(isoUtc),
-    getCachedSkySidereal(),
-  ]);
+  const includePremium = options.includePremiumInsights ?? false;
+
+  const natal = await getCachedNatalSidereal(isoUtc);
+  const sky = includePremium
+    ? await getCachedSkySidereal()
+    : await getCachedSkySidereal().catch(() => null);
 
   const moon = natal.bodies.moon;
   const sun = natal.bodies.sun;
   const mars = natal.bodies.mars;
+  const mercury = natal.bodies.mercury;
   const jupiter = natal.bodies.jupiter;
   const venus = natal.bodies.venus;
   const saturn = natal.bodies.saturn;
@@ -225,9 +232,31 @@ export async function getVedicChartInsights(
   const kaalSarpPresent = isKaalSarpPresent(natal.bodies);
 
   // 3. Sade Sati (Today's Saturn in 12th, 1st, or 2nd from Natal Moon)
-  const skySaturn = sky.bodies.saturn;
-  const saturnTransitHouse = getHouseFromMoon(skySaturn.sign, moonSign);
-  const sadeSatiActive = [12, 1, 2].includes(saturnTransitHouse);
+  const skySaturn = sky?.bodies.saturn;
+  const saturnTransitHouse = skySaturn ? getHouseFromMoon(skySaturn.sign, moonSign) : 0;
+  const sadeSatiActive = skySaturn ? [12, 1, 2].includes(saturnTransitHouse) : false;
+
+  const activeDoshaCount =
+    Number(mangalPresent) + Number(kaalSarpPresent) + Number(sadeSatiActive);
+
+  if (!includePremium || !sky || !skySaturn) {
+    return {
+      timeKnown,
+      displayTime,
+      rashi: moonSign,
+      nakshatra: moon.nakshatra ?? 'Sidereal',
+      pada: moon.pada ?? 1,
+      suryaSign: sun.sign,
+      houses,
+      doshas: [],
+      activeDoshaCount,
+      love: '',
+      career: '',
+      health: '',
+      wealth: '',
+      obstacles: '',
+    };
+  }
 
   const doshas: DoshaCheck[] = [
     {
@@ -255,10 +284,16 @@ export async function getVedicChartInsights(
 
   const jupiterHouse = getHouseFromMoon(jupiter.sign, moonSign);
   const venusHouse = getHouseFromMoon(venus.sign, moonSign);
+  const mercuryHouse = getHouseFromMoon(mercury.sign, moonSign);
+  const sunHouse = getHouseFromMoon(sun.sign, moonSign);
   const skyJupiter = sky.bodies.jupiter;
   const skyJupiterHouse = getHouseFromMoon(skyJupiter.sign, moonSign);
   const skyMars = sky.bodies.mars;
   const skyMarsHouse = getHouseFromMoon(skyMars.sign, moonSign);
+  const skyVenus = sky.bodies.venus;
+  const skyVenusHouse = getHouseFromMoon(skyVenus.sign, moonSign);
+  const skyMercury = sky.bodies.mercury;
+  const skyMercuryHouse = getHouseFromMoon(skyMercury.sign, moonSign);
 
   const saturnNextSign = getNextSignName(skySaturn.sign);
   const saturnNextHouse = getHouseFromMoon(saturnNextSign, moonSign);
@@ -271,27 +306,47 @@ export async function getVedicChartInsights(
   const marsNextSign = getNextSignName(skyMars.sign);
   const marsShiftEta = estimateSignShiftTimeline(skyMars.degrees_in_sign, 0.52);
 
+  const venusNextSign = getNextSignName(skyVenus.sign);
+  const venusShiftEta = estimateSignShiftTimeline(skyVenus.degrees_in_sign, 1.15);
+
+  const mercuryNextSign = getNextSignName(skyMercury.sign);
+  const mercuryShiftEta = estimateSignShiftTimeline(skyMercury.degrees_in_sign, 1.35);
+
+  const love =
+    `Venus (Shukra) sets your dating & attraction vibe, sitting natally in ${venus.sign} (House ${venusHouse}) alongside Mars in House ${marsHouse}. ` +
+    `Right now, transiting Venus at ${skyVenus.degrees_in_sign.toFixed(1)}° ${skyVenus.sign} activates House ${skyVenusHouse} from your Moon${
+      skyVenus.retrograde ? ' (retrograde — watch out for mixed signals or exes resurfacing)' : ' — green-flag energy for honest convos and deeper chemistry'
+    }. ` +
+    `When Venus moves into ${venusNextSign} in ${venusShiftEta}, relationship clarity and romantic momentum pick up.`;
+
+  const career =
+    `Sun (Surya, House ${sunHouse}) drives your main-character ambition, while Mercury (Budha, House ${mercuryHouse}) sharpens focus, study, and side-hustle execution. ` +
+    `Today, transiting Mercury at ${skyMercury.degrees_in_sign.toFixed(1)}° ${skyMercury.sign} lights up House ${skyMercuryHouse}${
+      skyMercury.retrograde ? ' (retrograde — double-check DMs, deadlines, and contracts)' : ' — prime time to pitch ideas, network, or ship creative work'
+    }. ` +
+    `A fresh focus shift arrives when Mercury enters ${mercuryNextSign} in ${mercuryShiftEta}.`;
+
   const health =
-    `Mars (Mangal) represents physical vitality, drive, and stamina, while your Moon (${moonSign}, ${
+    `Mars (Mangal) fuels physical stamina while your Moon (${moonSign}, ${
       moon.nakshatra ?? 'Sidereal'
-    } Pada ${moon.pada ?? 1}) governs emotional balance and sleep. ` +
-    `Currently, transiting Mars is at ${skyMars.degrees_in_sign.toFixed(1)}° ${skyMars.sign} in House ${skyMarsHouse} from your Moon${
-      skyMars.retrograde ? ' (retrograde, urging you to pace yourself)' : ''
+    } Pada ${moon.pada ?? 1}) governs sleep and your social battery. ` +
+    `Currently, transiting Mars is at ${skyMars.degrees_in_sign.toFixed(1)}° ${skyMars.sign} in House ${skyMarsHouse}${
+      skyMars.retrograde ? ' (retrograde — protect your peace and skip burnout)' : ''
     }, alongside Natal Sun in ${sun.sign}. ` +
-    `As Mars moves into ${marsNextSign} in ${marsShiftEta}, physical energy stabilizes and tension eases.`;
+    `As Mars moves into ${marsNextSign} in ${marsShiftEta}, physical energy stabilizes and your social battery recharges.`;
 
   const wealth =
-    `Jupiter (Guru) represents growth, wisdom, and long-term prosperity, while Venus (Shukra) governs comfort and cash flow. ` +
+    `Jupiter (Guru) governs long-term growth and big breaks, while Venus (Shukra) rules comfort and cash flow. ` +
     `Your natal Jupiter sits in ${jupiter.sign} (House ${jupiterHouse}) and Venus in ${venus.sign} (House ${venusHouse}). ` +
-    `Today, transiting Jupiter at ${skyJupiter.degrees_in_sign.toFixed(1)}° ${skyJupiter.sign} activates House ${skyJupiterHouse} from your Moon, favoring steady saving and skill-building. ` +
+    `Today, transiting Jupiter at ${skyJupiter.degrees_in_sign.toFixed(1)}° ${skyJupiter.sign} activates House ${skyJupiterHouse} from your Moon, favoring smart budgeting and high-ROI skills. ` +
     `When Jupiter shifts into ${jupiterNextSign} (House ${jupiterNextHouse}) in ${jupiterShiftEta}, new financial momentum and opportunities open up.`;
 
   const obstacles =
-    `Saturn (Shani) represents karma, discipline, and delays that test your foundation. ` +
-    `Currently, Saturn is at ${skySaturn.degrees_in_sign.toFixed(1)}° ${skySaturn.sign} in your House ${saturnTransitHouse} from Moon` +
-    `${skySaturn.retrograde ? ' (retrograde, bringing old pending tasks back for review)' : ''}` +
-    `${sadeSatiActive ? ' — an active Sade Sati phase that rewards patience and careful planning.' : '.'} ` +
-    `Saturn will move into ${saturnNextSign} (House ${saturnNextHouse}) in ${saturnShiftEta}, resolving this slow-moving friction and clearing the path ahead.`;
+    `Saturn (Shani) brings karma checks and plot twists that test your patience before leveling you up. ` +
+    `Currently, Saturn is at ${skySaturn.degrees_in_sign.toFixed(1)}° ${skySaturn.sign} in House ${saturnTransitHouse} from your Moon` +
+    `${skySaturn.retrograde ? ' (retrograde, bringing old pending tasks back for closure)' : ''}` +
+    `${sadeSatiActive ? ' — an active Sade Sati phase that rewards boundaries and steady pacing.' : '.'} ` +
+    `Saturn moves into ${saturnNextSign} (House ${saturnNextHouse}) in ${saturnShiftEta}, clearing slow-moving friction and unlocking your next chapter.`;
 
   return {
     timeKnown,
@@ -302,6 +357,9 @@ export async function getVedicChartInsights(
     suryaSign: sun.sign,
     houses,
     doshas,
+    activeDoshaCount,
+    love,
+    career,
     health,
     wealth,
     obstacles,

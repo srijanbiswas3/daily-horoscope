@@ -1,0 +1,63 @@
+import { Linking, Platform } from 'react-native';
+
+export interface CheckoutSessionResult {
+  gatewayConfigured: boolean;
+  checkoutUrl?: string;
+  error?: string;
+}
+
+function getCheckoutEndpoint(): string {
+  const configuredBase = process.env.EXPO_PUBLIC_API_BASE_URL?.trim();
+  if (Platform.OS === 'web' && typeof window !== 'undefined') {
+    const host = window.location.hostname;
+    if (host !== 'localhost' && host !== '127.0.0.1') {
+      return '/api/create-checkout';
+    }
+  }
+  if (configuredBase) {
+    return `${configuredBase.replace(/\/$/, '')}/api/create-checkout`;
+  }
+  return 'https://daily-horoscope-sigma.vercel.app/api/create-checkout';
+}
+
+export async function startPaymentGatewayCheckout(params: {
+  productId: string;
+  couponCode?: string;
+  streakDays?: number;
+}): Promise<CheckoutSessionResult> {
+  const returnUrl =
+    Platform.OS === 'web' && typeof window !== 'undefined'
+      ? window.location.origin
+      : 'https://daily-horoscope-sigma.vercel.app';
+
+  const response = await fetch(getCheckoutEndpoint(), {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({
+      productId: params.productId,
+      couponCode: params.couponCode,
+      streakDays: params.streakDays,
+      returnUrl,
+    }),
+  });
+
+  const contentType = response.headers.get('content-type') ?? '';
+  if (!contentType.includes('application/json')) {
+    return {
+      gatewayConfigured: false,
+      error:
+        'Payment gateway endpoint is not deployed yet. Push the latest code to GitHub/Vercel and add STRIPE_SECRET_KEY in Vercel Settings.',
+    };
+  }
+
+  const data = (await response.json()) as CheckoutSessionResult;
+  if (data.gatewayConfigured && data.checkoutUrl) {
+    if (Platform.OS === 'web' && typeof window !== 'undefined') {
+      window.location.href = data.checkoutUrl;
+    } else {
+      await Linking.openURL(data.checkoutUrl);
+    }
+  }
+
+  return data;
+}

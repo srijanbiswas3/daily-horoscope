@@ -38,7 +38,84 @@ interface AiHoroscopeResponse {
 
 interface ReqLike {
   method?: string;
+  headers?: Record<string, string | string[] | undefined>;
   body?: unknown;
+}
+
+async function verifyServerEntitlement(
+  authHeader: string | undefined,
+  isQuestionRequest: boolean
+): Promise<{ allowed: boolean; reason?: string }> {
+  const supabaseUrl = process.env.EXPO_PUBLIC_SUPABASE_URL?.trim();
+  const serviceRoleKey = process.env.SUPABASE_SERVICE_ROLE_KEY?.trim();
+
+  // If server-side verification is not configured yet, allow dev requests
+  if (!supabaseUrl || !serviceRoleKey) {
+    return { allowed: true };
+  }
+
+  const token = authHeader?.replace(/^Bearer\s+/i, '').trim();
+  if (!token) {
+    return { allowed: false, reason: 'Sign in required.' };
+  }
+
+  const userRes = await fetch(`${supabaseUrl}/auth/v1/user`, {
+    headers: {
+      Authorization: `Bearer ${token}`,
+      apikey: serviceRoleKey,
+    },
+  });
+  if (!userRes.ok) {
+    return { allowed: false, reason: 'Invalid or expired session.' };
+  }
+  const userJson = (await userRes.json()) as { id?: string };
+  if (!userJson.id) {
+    return { allowed: false, reason: 'User not found.' };
+  }
+
+  // Ask the Stars Q&A can be used by any user with Cosmic Tokens
+  if (isQuestionRequest) {
+    const profRes = await fetch(
+      `${supabaseUrl}/rest/v1/profiles?id=eq.${encodeURIComponent(userJson.id)}&select=tokens_balance`,
+      {
+        headers: {
+          Authorization: `Bearer ${serviceRoleKey}`,
+          apikey: serviceRoleKey,
+        },
+      }
+    );
+    const profRows = profRes.ok
+      ? ((await profRes.json()) as Array<{ tokens_balance?: number }>)
+      : [];
+    const balance = profRows[0]?.tokens_balance ?? 0;
+    if (balance < 5) {
+      return { allowed: false, reason: 'Each question requires 5 Cosmic Tokens.' };
+    }
+    return { allowed: true };
+  }
+
+  const subRes = await fetch(
+    `${supabaseUrl}/rest/v1/subscriptions?user_id=eq.${encodeURIComponent(userJson.id)}&select=status,expires_at`,
+    {
+      headers: {
+        Authorization: `Bearer ${serviceRoleKey}`,
+        apikey: serviceRoleKey,
+      },
+    }
+  );
+  if (!subRes.ok) {
+    return { allowed: false, reason: 'Could not verify subscription.' };
+  }
+  const rows = (await subRes.json()) as Array<{ status?: string; expires_at?: string | null }>;
+  const sub = rows[0];
+  if (!sub || (sub.status !== 'active' && sub.status !== 'trialing')) {
+    return { allowed: false, reason: 'Active Plus subscription required.' };
+  }
+  if (sub.expires_at && new Date(sub.expires_at).getTime() <= Date.now()) {
+    return { allowed: false, reason: 'Your Plus subscription has expired.' };
+  }
+
+  return { allowed: true };
 }
 
 interface ResLike {
@@ -156,18 +233,27 @@ export default async function handler(req: ReqLike, res: ResLike) {
     return;
   }
 
+  const body = (typeof req.body === 'string' ? JSON.parse(req.body) : req.body ?? {}) as RequestBody;
+  if (!body.sign || !body.liveHoroscopeText) {
+    res.status(400).json({ aiConfigured: true, error: 'Missing sign or liveHoroscopeText' });
+    return;
+  }
+
+  const rawAuth = req.headers?.authorization ?? req.headers?.Authorization;
+  const authHeader = Array.isArray(rawAuth) ? rawAuth[0] : rawAuth;
+  const isQuestion = Boolean(body.question && body.question.trim().length > 0);
+  const entitlement = await verifyServerEntitlement(authHeader, isQuestion);
+  if (!entitlement.allowed) {
+    res.status(403).json({ aiConfigured: true, error: entitlement.reason });
+    return;
+  }
+
   const groqKey = process.env.GROQ_API_KEY?.trim();
   const geminiKey = process.env.GEMINI_API_KEY?.trim();
 
   if (!groqKey && !geminiKey) {
     const payload: AiHoroscopeResponse = { aiConfigured: false };
     res.status(200).json(payload);
-    return;
-  }
-
-  const body = (typeof req.body === 'string' ? JSON.parse(req.body) : req.body ?? {}) as RequestBody;
-  if (!body.sign || !body.liveHoroscopeText) {
-    res.status(400).json({ aiConfigured: true, error: 'Missing sign or liveHoroscopeText' });
     return;
   }
 
