@@ -41,6 +41,7 @@ import {
   UserProfile,
 } from './src/storage/profileStorage';
 import { COLORS } from './src/theme/colors';
+import { ThemeProvider, useCosmicTheme } from './src/theme/ThemeContext';
 
 type TabKey = 'today' | 'vedic' | 'explore' | 'profile';
 
@@ -184,7 +185,8 @@ export default function App() {
   const isPremium = planTier === 'premium';
 
   return (
-    <SafeAreaProvider>
+    <ThemeProvider>
+      <SafeAreaProvider>
       <StatusBar style="light" />
       <CosmicBackdrop>
         <SafeAreaView style={styles.safeArea} edges={['top', 'bottom']}>
@@ -373,6 +375,7 @@ export default function App() {
         </SafeAreaView>
       </CosmicBackdrop>
     </SafeAreaProvider>
+    </ThemeProvider>
   );
 }
 
@@ -385,6 +388,7 @@ interface TabButtonProps {
 }
 
 function TabButton({ label, icon, activeIcon, active, onPress }: TabButtonProps) {
+  const { theme } = useCosmicTheme();
   return (
     <Pressable
       accessibilityRole="tab"
@@ -396,9 +400,16 @@ function TabButton({ label, icon, activeIcon, active, onPress }: TabButtonProps)
       <Ionicons
         name={active ? activeIcon : icon}
         size={21}
-        color={active ? COLORS.accent : COLORS.textMuted}
+        color={active ? theme.accent : COLORS.textMuted}
       />
-      <Text style={[styles.tabLabel, active && styles.tabLabelActive]}>{label}</Text>
+      <Text
+        style={[
+          styles.tabLabel,
+          active && { color: theme.accent, fontWeight: '700' },
+        ]}
+      >
+        {label}
+      </Text>
     </Pressable>
   );
 }

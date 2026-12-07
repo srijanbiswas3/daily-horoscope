@@ -1,7 +1,8 @@
 import { LinearGradient } from 'expo-linear-gradient';
 import React, { useEffect, useRef } from 'react';
 import { Animated, Easing, StyleSheet, Text, View } from 'react-native';
-import Svg, { Path } from 'react-native-svg';
+import Svg, { Circle, Defs, Path, RadialGradient, Stop } from 'react-native-svg';
+import { useCosmicTheme } from '../theme/ThemeContext';
 
 interface StarSpec {
   top: `${number}%`;
@@ -54,7 +55,8 @@ const SHOOTING_STARS = [
   { top: '34%', left: '45%', delay: 3400, repeatDelay: 6400 },
 ] as const;
 
-function GlitterStar({ spec }: { spec: StarSpec }) {
+function GlitterStar({ spec, colorOverride }: { spec: StarSpec; colorOverride?: string }) {
+  const starColor = colorOverride ?? spec.color;
   const anim = useRef(new Animated.Value(0.2)).current;
 
   useEffect(() => {
@@ -94,7 +96,7 @@ function GlitterStar({ spec }: { spec: StarSpec }) {
         <Svg width={spec.size} height={spec.size} viewBox="0 0 24 24">
           <Path
             d="M12 0 L14.5 9.5 L24 12 L14.5 14.5 L12 24 L9.5 14.5 L0 12 L9.5 9.5 Z"
-            fill={spec.color}
+            fill={starColor}
           />
         </Svg>
       </Animated.View>
@@ -112,7 +114,7 @@ function GlitterStar({ spec }: { spec: StarSpec }) {
           width: spec.size,
           height: spec.size,
           borderRadius: spec.size / 2,
-          backgroundColor: spec.color,
+          backgroundColor: starColor,
           opacity: anim,
           transform: [{ scale }],
         },
@@ -126,11 +128,13 @@ function FloatingGlyph({
   top,
   left,
   delay,
+  color,
 }: {
   glyph: string;
   top: `${number}%`;
   left: `${number}%`;
   delay: number;
+  color: string;
 }) {
   const drift = useRef(new Animated.Value(0)).current;
 
@@ -170,7 +174,7 @@ function FloatingGlyph({
       pointerEvents="none"
       style={[styles.starPos, { top, left, opacity, transform: [{ translateY }] }]}
     >
-      <Text style={styles.glyphText}>{glyph}</Text>
+      <Text style={[styles.glyphText, { color }]}>{glyph}</Text>
     </Animated.View>
   );
 }
@@ -180,11 +184,13 @@ function ShootingStar({
   left,
   delay,
   repeatDelay,
+  color,
 }: {
   top: `${number}%`;
   left: `${number}%`;
   delay: number;
   repeatDelay: number;
+  color: string;
 }) {
   const progress = useRef(new Animated.Value(0)).current;
 
@@ -231,6 +237,7 @@ function ShootingStar({
         {
           top,
           left,
+          backgroundColor: color,
           opacity,
           transform: [{ translateX }, { translateY }, { rotate: '28deg' }],
         },
@@ -240,17 +247,59 @@ function ShootingStar({
 }
 
 export function CosmicBackdrop({ children }: { children: React.ReactNode }) {
+  const { theme } = useCosmicTheme();
+  const [glowA, glowB, glowC] = theme.nebulaGlows;
+
   return (
     <LinearGradient
-      colors={['#050714', '#0D1333', '#191B4B', '#0B1028']}
+      colors={theme.gradientColors}
       locations={[0, 0.35, 0.72, 1]}
       start={{ x: 0.05, y: 0 }}
       end={{ x: 0.95, y: 1 }}
       style={styles.gradient}
     >
       <View pointerEvents="none" style={StyleSheet.absoluteFill}>
+        <Svg
+          width="100%"
+          height="100%"
+          viewBox="0 0 100 100"
+          preserveAspectRatio="none"
+          style={StyleSheet.absoluteFill}
+        >
+          <Defs>
+            <RadialGradient id="nebulaA" cx="50%" cy="50%" r="50%">
+              <Stop offset="0%" stopColor={glowA} stopOpacity="0.34" />
+              <Stop offset="55%" stopColor={glowA} stopOpacity="0.12" />
+              <Stop offset="100%" stopColor={glowA} stopOpacity="0" />
+            </RadialGradient>
+            <RadialGradient id="nebulaB" cx="50%" cy="50%" r="50%">
+              <Stop offset="0%" stopColor={glowB} stopOpacity="0.28" />
+              <Stop offset="55%" stopColor={glowB} stopOpacity="0.1" />
+              <Stop offset="100%" stopColor={glowB} stopOpacity="0" />
+            </RadialGradient>
+            <RadialGradient id="nebulaC" cx="50%" cy="50%" r="50%">
+              <Stop offset="0%" stopColor={glowC} stopOpacity="0.3" />
+              <Stop offset="60%" stopColor={glowC} stopOpacity="0.1" />
+              <Stop offset="100%" stopColor={glowC} stopOpacity="0" />
+            </RadialGradient>
+          </Defs>
+          <Circle cx="18" cy="18" r="42" fill="url(#nebulaA)" />
+          <Circle cx="86" cy="46" r="44" fill="url(#nebulaB)" />
+          <Circle cx="28" cy="84" r="46" fill="url(#nebulaC)" />
+        </Svg>
+
         {STAR_FIELD.map((spec, idx) => (
-          <GlitterStar key={`star-${idx}`} spec={spec} />
+          <GlitterStar
+            key={`star-${idx}`}
+            spec={spec}
+            colorOverride={
+              spec.sparkle
+                ? theme.starColors[idx % theme.starColors.length]
+                : idx % 3 === 0
+                ? theme.starColors[idx % theme.starColors.length]
+                : undefined
+            }
+          />
         ))}
         {FLOATING_SIGNS.map((item, idx) => (
           <FloatingGlyph
@@ -259,6 +308,7 @@ export function CosmicBackdrop({ children }: { children: React.ReactNode }) {
             top={item.top}
             left={item.left}
             delay={item.delay}
+            color={theme.starColors[idx % theme.starColors.length]}
           />
         ))}
         {SHOOTING_STARS.map((meteor, idx) => (
@@ -268,6 +318,7 @@ export function CosmicBackdrop({ children }: { children: React.ReactNode }) {
             left={meteor.left}
             delay={meteor.delay}
             repeatDelay={meteor.repeatDelay}
+            color={theme.starColors[idx % theme.starColors.length]}
           />
         ))}
       </View>

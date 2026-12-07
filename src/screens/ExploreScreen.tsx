@@ -14,6 +14,7 @@ import { HoroscopeCard } from '../components/HoroscopeCard';
 import { PremiumGateCard } from '../components/PremiumGateCard';
 import { SignBadge } from '../components/SignBadge';
 import { ZodiacConstellation } from '../components/ZodiacConstellation';
+import { ZodiacGlyph } from '../components/ZodiacGlyph';
 import { trackEvent } from '../services/analyticsService';
 import { COLORS } from '../theme/colors';
 import { getMoonPhase } from '../utils/astronomy';
@@ -98,8 +99,8 @@ export function ExploreScreen({ isPremium = false, onOpenUpgrade }: ExploreScree
                 style={styles.signPickerBtn}
                 onPress={() => cycleSign(signA, setSignA)}
               >
+                <ZodiacGlyph signId={signA} size={15} color={COLORS.accent} />
                 <Text style={styles.signPickerText}>
-                  {ORDERED_ZODIAC_SIGNS.find((s) => s.id === signA)?.symbol}{' '}
                   {ORDERED_ZODIAC_SIGNS.find((s) => s.id === signA)?.name}
                 </Text>
                 <Ionicons name="swap-vertical" size={14} color={COLORS.textMuted} />
@@ -113,8 +114,8 @@ export function ExploreScreen({ isPremium = false, onOpenUpgrade }: ExploreScree
                 style={styles.signPickerBtn}
                 onPress={() => cycleSign(signB, setSignB)}
               >
+                <ZodiacGlyph signId={signB} size={15} color={COLORS.accent} />
                 <Text style={styles.signPickerText}>
-                  {ORDERED_ZODIAC_SIGNS.find((s) => s.id === signB)?.symbol}{' '}
                   {ORDERED_ZODIAC_SIGNS.find((s) => s.id === signB)?.name}
                 </Text>
                 <Ionicons name="swap-vertical" size={14} color={COLORS.textMuted} />

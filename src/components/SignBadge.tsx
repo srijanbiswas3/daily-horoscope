@@ -2,6 +2,7 @@ import React from 'react';
 import { StyleSheet, Text, View } from 'react-native';
 import { COLORS } from '../theme/colors';
 import { ZodiacSignInfo } from '../utils/zodiac';
+import { ZodiacGlyph } from './ZodiacGlyph';
 
 interface SignBadgeProps {
   sign: ZodiacSignInfo;
@@ -11,7 +12,7 @@ interface SignBadgeProps {
 export function SignBadge({ sign, compact = false }: SignBadgeProps) {
   return (
     <View style={[styles.badge, compact && styles.badgeCompact]}>
-      <Text style={styles.symbol}>{sign.symbol}</Text>
+      <ZodiacGlyph signId={sign.id} size={compact ? 14 : 16} color={COLORS.accent} />
       <Text style={styles.label}>{sign.name}</Text>
     </View>
   );

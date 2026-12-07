@@ -11,6 +11,7 @@ import {
   View,
 } from 'react-native';
 import { BirthPlaceField } from '../components/BirthPlaceField';
+import { BirthTimeField } from '../components/BirthTimeField';
 import { DobField } from '../components/DobField';
 import { SignBadge } from '../components/SignBadge';
 import { ZodiacConstellation } from '../components/ZodiacConstellation';
@@ -110,18 +111,10 @@ export function OnboardingScreen({ onComplete }: OnboardingScreenProps) {
             }}
           />
 
-          <View style={styles.fieldGroup}>
-            <Text style={styles.label}>Birth Time (optional)</Text>
-            <TextInput
-              style={styles.input}
-              accessibilityLabel="Birth Time"
-              placeholder="e.g. 08:30 AM"
-              placeholderTextColor={COLORS.textMuted}
-              value={birthTime}
-              onChangeText={setBirthTime}
-              returnKeyType="done"
-            />
-          </View>
+          <BirthTimeField
+            value={birthTime}
+            onChange={setBirthTime}
+          />
 
           <BirthPlaceField
             value={birthPlace}

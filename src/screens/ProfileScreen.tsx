@@ -12,6 +12,7 @@ import {
   View,
 } from 'react-native';
 import { BirthPlaceField } from '../components/BirthPlaceField';
+import { BirthTimeField } from '../components/BirthTimeField';
 import { DobField } from '../components/DobField';
 import { SignBadge } from '../components/SignBadge';
 import { getSupabaseClient, isSupabaseConfigured } from '../lib/supabase';
@@ -32,6 +33,7 @@ import {
   UserProfile,
 } from '../storage/profileStorage';
 import { COLORS } from '../theme/colors';
+import { useCosmicTheme } from '../theme/ThemeContext';
 import { calculateRisingSign } from '../utils/astronomy';
 import { getZodiacSignFromDob } from '../utils/zodiac';
 
@@ -62,6 +64,7 @@ export function ProfileScreen({
   onAuthChanged,
   onOpenAuthModal,
 }: ProfileScreenProps) {
+  const { theme, themeId, setThemeId, themes } = useCosmicTheme();
   const [name, setName] = useState(profile?.name ?? '');
   const [dob, setDob] = useState(profile?.dob ?? '');
   const [birthTime, setBirthTime] = useState(profile?.birthTime ?? '');
@@ -109,7 +112,14 @@ export function ProfileScreen({
     birthPlace.trim() !== (profile?.birthPlace ?? '') ||
     birthLat !== profile?.birthLat;
 
+  const canSubmit = Boolean(name.trim()) && hasValidDob && !saving;
+
   const handleSave = async () => {
+    if (!hasChanges && profile) {
+      onJumpToToday();
+      return;
+    }
+
     const trimmed = name.trim();
     if (!trimmed) {
       setStatusMessage('Name cannot be empty.');
@@ -131,6 +141,7 @@ export function ProfileScreen({
         birthTimezone,
       });
       setStatusMessage('Profile updated.');
+      onJumpToToday();
     } catch (err) {
       setStatusMessage(err instanceof Error ? err.message : 'Failed to save.');
     } finally {
@@ -262,17 +273,10 @@ export function ProfileScreen({
 
         <DobField valueIso={dob} onChangeIso={setDob} />
 
-        <View style={styles.fieldGroup}>
-          <Text style={styles.label}>Birth Time (optional)</Text>
-          <TextInput
-            style={styles.input}
-            accessibilityLabel="Birth Time"
-            value={birthTime}
-            onChangeText={setBirthTime}
-            placeholder="e.g. 08:30 AM"
-            placeholderTextColor={COLORS.textMuted}
-          />
-        </View>
+        <BirthTimeField
+          value={birthTime}
+          onChange={setBirthTime}
+        />
 
         <BirthPlaceField
           value={birthPlace}
@@ -315,18 +319,71 @@ export function ProfileScreen({
 
         <Pressable
           accessibilityRole="button"
-          accessibilityLabel="Save profile changes"
+          accessibilityLabel={
+            hasChanges || !profile ? 'Save and view horoscope' : 'View my horoscope'
+          }
           style={[
             styles.saveBtn,
-            (!hasChanges || saving) && styles.saveBtnDisabled,
+            !canSubmit && styles.saveBtnDisabled,
           ]}
-          disabled={!hasChanges || saving}
+          disabled={!canSubmit}
           onPress={handleSave}
         >
           <Text style={styles.saveBtnText}>
-            {saving ? 'Saving...' : 'Save Changes'}
+            {saving
+              ? 'Saving...'
+              : hasChanges || !profile
+              ? 'Save & View Horoscope'
+              : 'View My Horoscope'}
           </Text>
         </Pressable>
+      </View>
+
+      <View style={styles.card}>
+        <Text style={styles.sectionHeading}>Cosmic Nebula Theme</Text>
+        <Text style={styles.infoText}>
+          Pick your sky palette. Changes apply live across the app.
+        </Text>
+        <View style={styles.themeGrid}>
+          {themes.map((item) => {
+            const active = item.id === themeId;
+            return (
+              <Pressable
+                key={item.id}
+                accessibilityRole="button"
+                accessibilityLabel={`Select ${item.name} theme`}
+                accessibilityState={{ selected: active }}
+                style={[
+                  styles.themeOption,
+                  active && {
+                    borderColor: item.accent,
+                    backgroundColor: item.accentSoft,
+                  },
+                ]}
+                onPress={() => setThemeId(item.id)}
+              >
+                <View style={styles.themeSwatchRow}>
+                  {item.nebulaGlows.map((glow, idx) => (
+                    <View
+                      key={`${item.id}-${idx}`}
+                      style={[styles.themeDot, { backgroundColor: glow }]}
+                    />
+                  ))}
+                  {active ? (
+                    <Ionicons
+                      name="checkmark-circle"
+                      size={16}
+                      color={item.accent}
+                      style={styles.themeCheck}
+                    />
+                  ) : null}
+                </View>
+                <Text style={styles.themeName}>{item.name}</Text>
+                <Text style={styles.themeTagline}>{item.tagline}</Text>
+              </Pressable>
+            );
+          })}
+        </View>
       </View>
 
       <View style={styles.card}>
@@ -770,5 +827,43 @@ const styles = StyleSheet.create({
     fontSize: 13,
     color: COLORS.accent,
     fontWeight: '500',
+  },
+  themeGrid: {
+    flexDirection: 'row',
+    flexWrap: 'wrap',
+    gap: 10,
+  },
+  themeOption: {
+    width: '48.3%',
+    backgroundColor: COLORS.surfaceAlt,
+    borderWidth: 1,
+    borderColor: COLORS.border,
+    borderRadius: 14,
+    padding: 12,
+    gap: 4,
+  },
+  themeSwatchRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 5,
+    marginBottom: 4,
+  },
+  themeDot: {
+    width: 12,
+    height: 12,
+    borderRadius: 6,
+  },
+  themeCheck: {
+    marginLeft: 'auto',
+  },
+  themeName: {
+    fontSize: 13,
+    fontWeight: '700',
+    color: COLORS.textPrimary,
+  },
+  themeTagline: {
+    fontSize: 11,
+    lineHeight: 15,
+    color: COLORS.textMuted,
   },
 });
