@@ -19,6 +19,7 @@ import { CosmicSnapshot } from '../components/CosmicSnapshot';
 import { HoroscopeCard } from '../components/HoroscopeCard';
 import { RetentionBar } from '../components/RetentionBar';
 import { SignBadge } from '../components/SignBadge';
+import { ZodiacConstellation } from '../components/ZodiacConstellation';
 import { trackEvent } from '../services/analyticsService';
 import {
   AccuracyVote,
@@ -347,6 +348,12 @@ export function TodayScreen({
         </View>
       </View>
 
+      <ZodiacConstellation
+        signId={sign.id}
+        signName={sign.name}
+        dateRange={sign.dateRange}
+      />
+
       <View style={styles.timeframeRow}>
         {TIMEFRAMES.map((item) => {
           const isActive = item.key === selectedKey;
@@ -418,7 +425,7 @@ export function TodayScreen({
 const styles = StyleSheet.create({
   scroll: {
     flex: 1,
-    backgroundColor: COLORS.bg,
+    backgroundColor: 'transparent',
   },
   container: {
     padding: 20,

@@ -12,6 +12,7 @@ import { getHoroscopeReading } from '../api/horoscopeService';
 import { HoroscopeReading } from '../api/types';
 import { HoroscopeCard } from '../components/HoroscopeCard';
 import { SignBadge } from '../components/SignBadge';
+import { ZodiacConstellation } from '../components/ZodiacConstellation';
 import { trackEvent } from '../services/analyticsService';
 import { COLORS } from '../theme/colors';
 import { getMoonPhase } from '../utils/astronomy';
@@ -128,7 +129,7 @@ export function ExploreScreen() {
               style={({ pressed }) => [styles.card, pressed && styles.cardPressed]}
               onPress={() => openSign(sign)}
             >
-              <Text style={styles.symbol}>{sign.symbol}</Text>
+              <ZodiacConstellation signId={sign.id} compact />
               <Text style={styles.name}>{sign.name}</Text>
               <Text style={styles.range}>{sign.dateRange}</Text>
             </Pressable>
@@ -163,6 +164,14 @@ export function ExploreScreen() {
               showsVerticalScrollIndicator
             >
               {selectedSign ? (
+                <ZodiacConstellation
+                  signId={selectedSign.id}
+                  signName={selectedSign.name}
+                  dateRange={selectedSign.dateRange}
+                />
+              ) : null}
+
+              {selectedSign ? (
                 <Text style={styles.modalMeta}>
                   {selectedSign.dateRange} · {selectedSign.element} · Ruled by{' '}
                   {selectedSign.rulingPlanet}
@@ -188,7 +197,7 @@ export function ExploreScreen() {
 const styles = StyleSheet.create({
   container: {
     flex: 1,
-    backgroundColor: COLORS.bg,
+    backgroundColor: 'transparent',
   },
   scrollContent: {
     padding: 20,

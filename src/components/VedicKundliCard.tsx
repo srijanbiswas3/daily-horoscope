@@ -1,11 +1,84 @@
 import { Ionicons } from '@expo/vector-icons';
 import React from 'react';
 import { StyleSheet, Text, View } from 'react-native';
-import { VedicInsights } from '../api/vedicChartService';
+import Svg, { Line, Polygon, Rect, Text as SvgText } from 'react-native-svg';
+import { VedicHouse, VedicInsights } from '../api/vedicChartService';
 import { COLORS } from '../theme/colors';
 
 interface VedicKundliCardProps {
   insights: VedicInsights;
+}
+
+// Center coordinates for each of the 12 North-Indian Kundli houses in a 300x300 viewBox
+const HOUSE_COORDS: Record<number, { x: number; y: number }> = {
+  1: { x: 150, y: 72 },
+  2: { x: 75, y: 34 },
+  3: { x: 34, y: 75 },
+  4: { x: 75, y: 150 },
+  5: { x: 34, y: 225 },
+  6: { x: 75, y: 266 },
+  7: { x: 150, y: 228 },
+  8: { x: 225, y: 266 },
+  9: { x: 266, y: 225 },
+  10: { x: 225, y: 150 },
+  11: { x: 266, y: 75 },
+  12: { x: 225, y: 34 },
+};
+
+function NorthIndianKundliSvg({ houses }: { houses: VedicHouse[] }) {
+  return (
+    <View style={styles.svgWrap}>
+      <Svg width={276} height={276} viewBox="0 0 300 300">
+        <Rect
+          x={4}
+          y={4}
+          width={292}
+          height={292}
+          rx={12}
+          fill="#101633"
+          stroke="rgba(245, 196, 81, 0.5)"
+          strokeWidth={2}
+        />
+        <Polygon
+          points="150,4 296,150 150,296 4,150"
+          fill="rgba(245, 196, 81, 0.04)"
+          stroke="rgba(245, 196, 81, 0.45)"
+          strokeWidth={1.6}
+        />
+        <Line x1={4} y1={4} x2={296} y2={296} stroke="rgba(160, 169, 209, 0.35)" strokeWidth={1.2} />
+        <Line x1={296} y1={4} x2={4} y2={296} stroke="rgba(160, 169, 209, 0.35)" strokeWidth={1.2} />
+
+        {houses.map((house) => {
+          const pos = HOUSE_COORDS[house.houseNumber];
+          const planetLine = house.planets.length > 0 ? house.planets.join(' ') : '—';
+          return (
+            <React.Fragment key={house.houseNumber}>
+              <SvgText
+                x={pos.x}
+                y={pos.y - 8}
+                fill="#A0A9D1"
+                fontSize={10}
+                fontWeight="600"
+                textAnchor="middle"
+              >
+                {`H${house.houseNumber} ${house.sign.slice(0, 3)}`}
+              </SvgText>
+              <SvgText
+                x={pos.x}
+                y={pos.y + 8}
+                fill={house.planets.length > 0 ? '#F5C451' : '#5E6892'}
+                fontSize={11}
+                fontWeight="700"
+                textAnchor="middle"
+              >
+                {planetLine}
+              </SvgText>
+            </React.Fragment>
+          );
+        })}
+      </Svg>
+    </View>
+  );
 }
 
 export function VedicKundliCard({ insights }: VedicKundliCardProps) {
@@ -22,25 +95,8 @@ export function VedicKundliCard({ insights }: VedicKundliCardProps) {
           <Text style={styles.badge}>{insights.displayTime}</Text>
         </View>
 
-        <View style={styles.kundliGrid}>
-          {insights.houses.map((house) => {
-            const isFirst = house.houseNumber === 1;
-            return (
-              <View
-                key={house.houseNumber}
-                style={[styles.houseCell, isFirst && styles.houseCellFirst]}
-              >
-                <View style={styles.houseTop}>
-                  <Text style={styles.houseNum}>H{house.houseNumber}</Text>
-                  <Text style={styles.houseSign}>{house.sign.slice(0, 3)}</Text>
-                </View>
-                <Text style={styles.housePlanets}>
-                  {house.planets.length > 0 ? house.planets.join(' ') : '—'}
-                </Text>
-              </View>
-            );
-          })}
-        </View>
+        <NorthIndianKundliSvg houses={insights.houses} />
+
         <Text style={styles.legend}>
           Su: Sun · Mo: Moon · Ma: Mars · Me: Mercury · Ju: Jupiter · Ve: Venus · Sa: Saturn · Ra/Ke: Nodes
         </Text>
@@ -142,46 +198,10 @@ const styles = StyleSheet.create({
     paddingVertical: 4,
     borderRadius: 999,
   },
-  kundliGrid: {
-    flexDirection: 'row',
-    flexWrap: 'wrap',
-    gap: 8,
-  },
-  houseCell: {
-    width: '31.5%',
-    flexGrow: 1,
-    minHeight: 68,
-    backgroundColor: COLORS.surfaceAlt,
-    borderWidth: 1,
-    borderColor: COLORS.border,
-    borderRadius: 10,
-    padding: 8,
-    justifyContent: 'space-between',
-  },
-  houseCellFirst: {
-    borderColor: COLORS.accent,
-    backgroundColor: 'rgba(245, 196, 81, 0.08)',
-  },
-  houseTop: {
-    flexDirection: 'row',
-    justifyContent: 'space-between',
+  svgWrap: {
     alignItems: 'center',
-  },
-  houseNum: {
-    fontSize: 11,
-    fontWeight: '700',
-    color: COLORS.accent,
-  },
-  houseSign: {
-    fontSize: 11,
-    color: COLORS.textMuted,
-    fontWeight: '600',
-  },
-  housePlanets: {
-    fontSize: 13,
-    fontWeight: '700',
-    color: COLORS.textPrimary,
-    marginTop: 4,
+    justifyContent: 'center',
+    paddingVertical: 4,
   },
   legend: {
     fontSize: 11,

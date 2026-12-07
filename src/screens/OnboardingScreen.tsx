@@ -13,6 +13,7 @@ import {
 import { BirthPlaceField } from '../components/BirthPlaceField';
 import { DobField } from '../components/DobField';
 import { SignBadge } from '../components/SignBadge';
+import { ZodiacConstellation } from '../components/ZodiacConstellation';
 import { ProfileExtraFields } from '../storage/profileStorage';
 import { COLORS } from '../theme/colors';
 import { getLifePathNumber } from '../utils/numerology';
@@ -140,6 +141,7 @@ export function OnboardingScreen({ onComplete }: OnboardingScreenProps) {
                 <Text style={styles.previewLabel}>Detected Sign</Text>
                 <SignBadge sign={detectedSign} compact />
               </View>
+              <ZodiacConstellation signId={detectedSign.id} compact />
               <Text style={styles.previewMeta}>
                 {detectedSign.dateRange} · {detectedSign.element} · Ruled by{' '}
                 {detectedSign.rulingPlanet}

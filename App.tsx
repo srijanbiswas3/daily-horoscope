@@ -12,6 +12,7 @@ import {
   View,
 } from 'react-native';
 import { SafeAreaProvider, SafeAreaView } from 'react-native-safe-area-context';
+import { CosmicBackdrop } from './src/components/CosmicBackdrop';
 import { getSupabaseClient, isSupabaseConfigured } from './src/lib/supabase';
 import { AuthScreen } from './src/screens/AuthScreen';
 import { ExploreScreen } from './src/screens/ExploreScreen';
@@ -119,7 +120,8 @@ export default function App() {
   return (
     <SafeAreaProvider>
       <StatusBar style="light" />
-      <SafeAreaView style={styles.safeArea} edges={['top', 'bottom']}>
+      <CosmicBackdrop>
+        <SafeAreaView style={styles.safeArea} edges={['top', 'bottom']}>
         <View style={styles.centeredShell}>
           {initializing ? (
             <View style={styles.splash}>
@@ -233,7 +235,8 @@ export default function App() {
             </View>
           </SafeAreaView>
         </Modal>
-      </SafeAreaView>
+        </SafeAreaView>
+      </CosmicBackdrop>
     </SafeAreaProvider>
   );
 }
@@ -268,7 +271,7 @@ function TabButton({ label, icon, activeIcon, active, onPress }: TabButtonProps)
 const styles = StyleSheet.create({
   safeArea: {
     flex: 1,
-    backgroundColor: COLORS.bg,
+    backgroundColor: 'transparent',
     alignItems: 'center',
   },
   centeredShell: {

@@ -132,7 +132,7 @@ export function VedicScreen({ profile, onRequestPersonalize }: VedicScreenProps)
 const styles = StyleSheet.create({
   scroll: {
     flex: 1,
-    backgroundColor: COLORS.bg,
+    backgroundColor: 'transparent',
   },
   container: {
     padding: 20,
