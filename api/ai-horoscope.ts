@@ -35,6 +35,7 @@ interface AiHoroscopeResponse {
   wellness?: string;
   nextMove?: string;
   answer?: string;
+  tokensRemaining?: number;
   error?: string;
 }
 
@@ -286,9 +287,50 @@ export default async function handler(req: ReqLike, res: ResLike) {
       : await callGemini(geminiKey!, systemPrompt, userPrompt);
 
     const parsed = JSON.parse(rawJson) as Omit<AiHoroscopeResponse, 'aiConfigured' | 'provider'>;
+
+    let tokensRemaining: number | undefined;
+    if (isQuestion && authHeader) {
+      const supabaseUrl = process.env.EXPO_PUBLIC_SUPABASE_URL?.trim();
+      const serviceRoleKey = process.env.SUPABASE_SERVICE_ROLE_KEY?.trim();
+      const bearer = authHeader.replace(/^Bearer\s+/i, '').trim();
+      if (supabaseUrl && serviceRoleKey && bearer) {
+        try {
+          const spendRes = await fetch(`${supabaseUrl}/rest/v1/rpc/spend_cosmic_tokens`, {
+            method: 'POST',
+            headers: {
+              'Content-Type': 'application/json',
+              Authorization: `Bearer ${bearer}`,
+              apikey: serviceRoleKey,
+            },
+            body: JSON.stringify({
+              p_cost: 5,
+              p_feature: 'ai_question',
+              p_target_key: body.sign.toLowerCase(),
+            }),
+          });
+          if (spendRes.ok) {
+            const spendJson = (await spendRes.json()) as { ok?: boolean; remaining?: number };
+            if (!spendJson.ok) {
+              res.status(403).json({
+                aiConfigured: true,
+                error: 'Each question requires 5 Cosmic Tokens.',
+              });
+              return;
+            }
+            if (typeof spendJson.remaining === 'number') {
+              tokensRemaining = spendJson.remaining;
+            }
+          }
+        } catch {
+          // If RPC call fails, fall back cleanly
+        }
+      }
+    }
+
     res.status(200).json({
       aiConfigured: true,
       ...parsed,
+      ...(typeof tokensRemaining === 'number' ? { tokensRemaining } : {}),
     });
   } catch (err) {
     res.status(502).json({

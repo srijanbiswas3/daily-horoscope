@@ -174,6 +174,9 @@ export function TodayScreen({
           signName: sign.name,
           streak: stats.currentStreak,
           readingText: result.text,
+          moonSign: natalMoonSign,
+          risingSign: rising?.sign ?? null,
+          systemLabel: system === 'vedic' ? 'Vedic' : 'Western',
         }).catch(() => { });
         trackEvent('reading_viewed', { period: activeTimeframe.period, sign: sign.id });
 
@@ -183,6 +186,9 @@ export function TodayScreen({
           signName: sign.name,
           streak: checkIn.stats.currentStreak,
           readingText: result.text,
+          moonSign: natalMoonSign,
+          risingSign: rising?.sign ?? null,
+          systemLabel: system === 'vedic' ? 'Vedic' : 'Western',
         }).catch(() => { });
         if (checkIn.tokensEarned > 0) {
           onTokensChanged();
@@ -342,7 +348,7 @@ export function TodayScreen({
           <Ionicons name="sparkles-outline" size={28} color={theme.accent} />
           <Text style={styles.guestTitle}>Unlock Your Personal Chart</Text>
           <Text style={styles.guestBody}>
-            Enter your name and birth details—or sign in to save your profile—to see your daily reading, natal placements, Vedic Kundli, and streak.
+            Sign up free to claim 15 Cosmic Tokens + 1 daily token, and save your daily reading, natal placements, chart, and streak.
           </Text>
 
           <Pressable
@@ -462,6 +468,20 @@ export function TodayScreen({
             </Text>
           </Text>
         </Pressable>
+
+        {!userId && onRequestAuth ? (
+          <Pressable
+            accessibilityRole="button"
+            accessibilityLabel="Sign up to claim 15 Cosmic Tokens and 1 daily token"
+            style={[styles.accuracyNoteBtn, { borderColor: theme.accentBorder, backgroundColor: theme.accentSoft }]}
+            onPress={onRequestAuth}
+          >
+            <Ionicons name="sparkles-outline" size={14} color={theme.accent} />
+            <Text style={[styles.accuracyNoteText, { color: theme.accent }]}>
+              Sign up free to claim 15 Cosmic Tokens + 1 daily token
+            </Text>
+          </Pressable>
+        ) : null}
 
         {!profile.birthTime || typeof profile.birthLat !== 'number' ? (
           <Pressable

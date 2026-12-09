@@ -1,6 +1,8 @@
 import { HStack, Spacer, Text, VStack } from '@expo/ui/swift-ui';
 import {
+  background,
   containerBackground,
+  cornerRadius,
   font,
   foregroundStyle,
   lineLimit,
@@ -44,17 +46,28 @@ const MoonPhaseWidget = createWidget<MoonPhaseWidgetProps>(
         spacing={6}
         modifiers={[
           padding({ all: 4 }),
-          containerBackground('#09071A', 'widget'),
+          containerBackground(
+            {
+              type: 'linearGradient',
+              colors: ['#0B0820', '#181242', '#261C5E'],
+              startPoint: { x: 0, y: 0 },
+              endPoint: { x: 1, y: 1 },
+            },
+            'widget'
+          ),
           widgetURL(deepLinkUrl),
         ]}
       >
         <HStack alignment="center">
-          <Text modifiers={[font({ size: 18 })]}>{moonEmoji}</Text>
+          <Text modifiers={[font({ size: 22 })]}>{moonEmoji}</Text>
           <Spacer />
           <Text
             modifiers={[
-              font({ size: 12, weight: 'bold' }),
+              font({ size: 11, weight: 'bold' }),
               foregroundStyle('#E8C97A'),
+              padding({ horizontal: 8, vertical: 4 }),
+              background('#241A4E'),
+              cornerRadius(999),
             ]}
           >
             {`🔥 ${streak}d`}
@@ -63,24 +76,35 @@ const MoonPhaseWidget = createWidget<MoonPhaseWidgetProps>(
 
         <Spacer />
 
-        <Text
-          modifiers={[
-            font({ size: 13, weight: 'bold' }),
-            foregroundStyle('#F5EFE6'),
-            lineLimit(1),
-          ]}
-        >
-          {moonName}
-        </Text>
-        <Text
-          modifiers={[
-            font({ size: 12, weight: 'medium' }),
-            foregroundStyle('#D9D0EC'),
-            lineLimit(1),
-          ]}
-        >
-          {`${illuminationPct}% illuminated`}
-        </Text>
+        <VStack alignment="leading" spacing={2}>
+          <Text
+            modifiers={[
+              font({ size: 10, weight: 'semibold' }),
+              foregroundStyle('#B7AEE0'),
+              lineLimit(1),
+            ]}
+          >
+            LUNAR PHASE
+          </Text>
+          <Text
+            modifiers={[
+              font({ size: 14, weight: 'bold' }),
+              foregroundStyle('#F5EFE6'),
+              lineLimit(1),
+            ]}
+          >
+            {moonName}
+          </Text>
+          <Text
+            modifiers={[
+              font({ size: 12, weight: 'medium' }),
+              foregroundStyle('#E8C97A'),
+              lineLimit(1),
+            ]}
+          >
+            {`${illuminationPct}% illuminated`}
+          </Text>
+        </VStack>
       </VStack>
     );
   },

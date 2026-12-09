@@ -612,8 +612,8 @@ export function VedicKundliCard({
           onUnlockPress={onUnlockPress}
           tokenCtaLabel={
             tokensBalance >= 5
-              ? 'Reveal Doshas Now (5 Tokens)'
-              : 'Need 5 Tokens to Peek — Get Tokens'
+              ? `Reveal Doshas (5 / ${tokensBalance} tokens)`
+              : `Need 5 Tokens (${tokensBalance} left)`
           }
           onTokenUnlockPress={onPeekDoshaWithTokens}
         />

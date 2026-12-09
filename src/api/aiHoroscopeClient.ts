@@ -17,6 +17,7 @@ export interface AiHoroscopeInsight {
   wellness?: string;
   nextMove?: string;
   answer?: string;
+  tokensRemaining?: number;
 }
 
 export interface AiRequestParams {

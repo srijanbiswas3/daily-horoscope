@@ -1,7 +1,6 @@
 import { Ionicons } from '@expo/vector-icons';
 import React, { useCallback, useEffect, useState } from 'react';
 import {
-  ActivityIndicator,
   Pressable,
   RefreshControl,
   ScrollView,
@@ -10,6 +9,7 @@ import {
   View,
 } from 'react-native';
 import { getVedicChartInsights, VedicInsights } from '../api/vedicChartService';
+import { ConstellationLoader } from '../components/ConstellationLoader';
 import { VedicKundliCard } from '../components/VedicKundliCard';
 import {
   loadUnlockedTargets,
@@ -166,7 +166,7 @@ export function VedicScreen({
 
       {loading && !insights ? (
         <View style={styles.centerBox}>
-          <ActivityIndicator size="large" color={COLORS.accent} />
+          <ConstellationLoader size="large" />
           <Text style={styles.loadingText}>{getCosmicLoadingPun(3)}</Text>
         </View>
       ) : error && !insights ? (

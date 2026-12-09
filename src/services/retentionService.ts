@@ -106,6 +106,72 @@ export async function recordDailyReadingCheckIn(
 ): Promise<CheckInRewardResult> {
   const current = await loadUserStats(userId);
   const todayIso = toLocalIsoDate(new Date());
+
+  if (userId) {
+    const supabase = getSupabaseClient();
+    if (supabase) {
+      const { data, error } = await supabase.rpc('record_daily_checkin');
+      if (!error && data && typeof data === 'object') {
+        const res = data as {
+          ok?: boolean;
+          alreadyCheckedIn?: boolean;
+          currentStreak?: number;
+          longestStreak?: number;
+          awarded?: number;
+          tokensBalance?: number;
+        };
+        if (res.ok) {
+          const nextStats: UserStats = {
+            ...current,
+            totalReadingsCount: res.alreadyCheckedIn
+              ? current.totalReadingsCount
+              : current.totalReadingsCount + 1,
+            currentStreak:
+              typeof res.currentStreak === 'number'
+                ? res.currentStreak
+                : current.currentStreak,
+            longestStreak:
+              typeof res.longestStreak === 'number'
+                ? res.longestStreak
+                : current.longestStreak,
+            lastCheckInDate: todayIso,
+          };
+          await AsyncStorage.setItem(STATS_STORAGE_KEY, JSON.stringify(nextStats)).catch(
+            () => {}
+          );
+          if (typeof res.tokensBalance === 'number') {
+            await AsyncStorage.setItem(
+              'daily_horoscope_tokens_balance_v1',
+              String(res.tokensBalance)
+            ).catch(() => {});
+          }
+          const tokensEarned = typeof res.awarded === 'number' ? res.awarded : 0;
+          return {
+            stats: nextStats,
+            tokensEarned,
+            milestoneBonus: tokensEarned > 1,
+          };
+        }
+      }
+
+      // Signed-in Supabase user while offline or RPC unavailable: update local streak display without minting fake tokens.
+      const offlineStreak =
+        current.lastCheckInDate === getYesterdayIso() ? current.currentStreak + 1 : 1;
+      const offlineStats: UserStats =
+        current.lastCheckInDate === todayIso
+          ? current
+          : {
+              ...current,
+              totalReadingsCount: current.totalReadingsCount + 1,
+              currentStreak: offlineStreak,
+              longestStreak: Math.max(current.longestStreak, offlineStreak),
+              lastCheckInDate: todayIso,
+            };
+      await AsyncStorage.setItem(STATS_STORAGE_KEY, JSON.stringify(offlineStats)).catch(() => {});
+      return { stats: offlineStats, tokensEarned: 0, milestoneBonus: false };
+    }
+  }
+
   const yesterdayIso = getYesterdayIso();
 
   if (current.lastCheckInDate === todayIso) {
@@ -123,6 +189,10 @@ export async function recordDailyReadingCheckIn(
   };
 
   await persistStats(nextStats, userId);
+
+  if (!userId) {
+    return { stats: nextStats, tokensEarned: 0, milestoneBonus: false };
+  }
 
   const milestoneBonus = isStreakMilestone(nextStreak);
   const tokensEarned = 1 + (milestoneBonus ? 1 : 0);

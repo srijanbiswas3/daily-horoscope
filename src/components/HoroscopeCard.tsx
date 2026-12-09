@@ -3,6 +3,7 @@ import React, { useEffect, useRef } from 'react';
 import { Animated, Easing, Pressable, StyleSheet, Text, View } from 'react-native';
 import { AiHoroscopeInsight } from '../api/aiHoroscopeClient';
 import { HoroscopeReading } from '../api/types';
+import { ConstellationLoader } from './ConstellationLoader';
 import { getCosmicLoadingPun } from '../utils/loadingPuns';
 import { COLORS } from '../theme/colors';
 import { FONTS } from '../theme/fonts';
@@ -55,7 +56,10 @@ export function HoroscopeCard({
   if (loading && !reading) {
     return (
       <View style={styles.card} accessibilityLabel="Loading horoscope reading">
-        <Text style={styles.loadingPunText}>{getCosmicLoadingPun(1)}</Text>
+        <View style={styles.loadingHeader}>
+          <ConstellationLoader size="small" />
+          <Text style={styles.loadingPunText}>{getCosmicLoadingPun(1)}</Text>
+        </View>
         <SkeletonBar widthPct="42%" />
         <SkeletonBar widthPct="100%" />
         <SkeletonBar widthPct="94%" />
@@ -91,7 +95,6 @@ export function HoroscopeCard({
   }
 
   const displayDate = formatHumanPeriodLabel(reading.dateLabel, reading.period);
-  const freshnessLabel = reading.fromCache ? 'Saved reading' : 'Updated today';
 
   return (
     <Animated.View
@@ -102,15 +105,6 @@ export function HoroscopeCard({
     >
       <View style={styles.metaRow}>
         <Text style={styles.dateLabel}>{displayDate}</Text>
-        <View style={styles.sourcePill}>
-          <View
-            style={[
-              styles.dot,
-              { backgroundColor: reading.fromCache ? COLORS.accent : COLORS.success },
-            ]}
-          />
-          <Text style={styles.sourceText}>{freshnessLabel}</Text>
-        </View>
       </View>
 
       {aiInsight?.aiConfigured && aiInsight.vibeCheck ? (
@@ -328,11 +322,17 @@ const styles = StyleSheet.create({
     fontWeight: '600',
     color: COLORS.textPrimary,
   },
+  loadingHeader: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 8,
+    marginBottom: 4,
+  },
   loadingPunText: {
+    flex: 1,
     fontSize: 12.5,
     fontStyle: 'italic',
     color: COLORS.textSecondary,
-    marginBottom: 4,
   },
   errorMessage: {
     fontSize: 14,

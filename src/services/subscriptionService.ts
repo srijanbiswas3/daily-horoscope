@@ -6,7 +6,9 @@ export type PlanTier = 'free' | 'premium';
 const PLAN_STORAGE_KEY = 'daily_horoscope_plan_tier_v1';
 const TOKENS_STORAGE_KEY = 'daily_horoscope_tokens_balance_v1';
 const UNLOCKS_STORAGE_KEY = 'daily_horoscope_token_unlocks_v1';
-const DEFAULT_STARTER_TOKENS = 15;
+const SIGNUP_BONUS_CLAIMED_PREFIX = 'daily_horoscope_signup_bonus_claimed_v1:';
+const GUEST_STARTER_TOKENS = 0;
+const SIGNUP_BONUS_TOKENS = 15;
 export const TOKEN_COST_PER_QUESTION = 5;
 
 export type TokenUnlockFeature =
@@ -75,19 +77,32 @@ export async function loadTokenBalance(userId?: string | null): Promise<number> 
         await AsyncStorage.setItem(TOKENS_STORAGE_KEY, String(data.tokens_balance));
         return data.tokens_balance;
       }
+      // Server (public.profiles default 15) grants the 15-token sign-up bonus once the profile row is created.
+      return GUEST_STARTER_TOKENS;
+    }
+
+    const claimedKey = `${SIGNUP_BONUS_CLAIMED_PREFIX}${userId}`;
+    const alreadyClaimed = (await AsyncStorage.getItem(claimedKey).catch(() => null)) === '1';
+    if (!alreadyClaimed) {
+      const rawLocal = await AsyncStorage.getItem(TOKENS_STORAGE_KEY).catch(() => null);
+      const existingLocal =
+        rawLocal !== null && Number.isFinite(Number(rawLocal)) ? Math.max(0, Number(rawLocal)) : 0;
+      const withBonus = existingLocal + SIGNUP_BONUS_TOKENS;
+      await AsyncStorage.setItem(claimedKey, '1').catch(() => {});
+      return persistTokenBalance(withBonus, userId);
     }
   }
 
   try {
     const raw = await AsyncStorage.getItem(TOKENS_STORAGE_KEY);
     if (raw === null) {
-      await AsyncStorage.setItem(TOKENS_STORAGE_KEY, String(DEFAULT_STARTER_TOKENS));
-      return DEFAULT_STARTER_TOKENS;
+      await AsyncStorage.setItem(TOKENS_STORAGE_KEY, String(GUEST_STARTER_TOKENS));
+      return GUEST_STARTER_TOKENS;
     }
     const parsed = Number(raw);
-    return Number.isFinite(parsed) && parsed >= 0 ? parsed : DEFAULT_STARTER_TOKENS;
+    return Number.isFinite(parsed) && parsed >= 0 ? parsed : GUEST_STARTER_TOKENS;
   } catch {
-    return DEFAULT_STARTER_TOKENS;
+    return GUEST_STARTER_TOKENS;
   }
 }
 
@@ -238,26 +253,9 @@ export async function spendCosmicToken(
         return { ok: false, remaining };
       }
 
-      // If RPC isn't deployed yet, verify balance server-side before deducting
-      const { data: profileRow } = await supabase
-        .from('profiles')
-        .select('tokens_balance')
-        .eq('id', userId)
-        .maybeSingle();
-
-      const serverBalance =
-        typeof profileRow?.tokens_balance === 'number'
-          ? profileRow.tokens_balance
-          : await loadTokenBalance(userId);
-
-      if (serverBalance < cost) {
-        await AsyncStorage.setItem(TOKENS_STORAGE_KEY, String(serverBalance));
-        return { ok: false, remaining: serverBalance };
-      }
-
-      const remaining = await persistTokenBalance(serverBalance - cost, userId);
-      await recordLocalUnlock(feature, targetKey);
-      return { ok: true, remaining };
+      // Do not fall back to client-side balance mutation when Supabase is configured.
+      const serverBalance = await loadTokenBalance(userId);
+      return { ok: false, remaining: serverBalance };
     }
   }
 

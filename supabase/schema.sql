@@ -5,7 +5,7 @@
 create table if not exists public.profiles (
   id uuid primary key references auth.users (id) on delete cascade,
   name text not null check (char_length(trim(name)) > 0),
-  dob date not null,
+  dob date,
   birth_time text,
   birth_place text,
   birth_lat double precision,
@@ -171,7 +171,11 @@ begin
     return jsonb_build_object('ok', false, 'error', 'Sign in required.');
   end if;
 
-  if p_cost is null or p_cost <= 0 then
+  if p_feature = 'theme' then
+    p_cost := 25;
+  elsif p_feature in ('ai_question', 'compatibility_match', 'dosha_reveal') then
+    p_cost := 5;
+  elsif p_cost is null or p_cost <= 0 then
     return jsonb_build_object('ok', false, 'error', 'Invalid token cost.');
   end if;
 
@@ -198,20 +202,29 @@ begin
 end;
 $$;
 
--- 6. Anti-Tampering Protection: Prevent clients from directly editing tokens, streaks, or referral counts
+-- 6. Anti-Tampering Protection: Prevent clients from directly editing or forging tokens, streaks, or referral counts
 create or replace function public.protect_sensitive_profile_columns()
 returns trigger
 language plpgsql
 as $$
 begin
-  -- Only block direct client-role updates; SECURITY DEFINER RPCs and service_role bypass this check
+  -- Only block direct client-role writes; SECURITY DEFINER RPCs and service_role bypass this check
   if current_setting('role', true) = 'authenticated' then
-    new.tokens_balance := old.tokens_balance;
-    new.current_streak := old.current_streak;
-    new.longest_streak := old.longest_streak;
-    new.last_checkin_date := old.last_checkin_date;
-    new.referrals_count := old.referrals_count;
-    new.referred_by := old.referred_by;
+    if tg_op = 'INSERT' then
+      new.tokens_balance := 15;
+      new.current_streak := 0;
+      new.longest_streak := 0;
+      new.last_checkin_date := null;
+      new.referrals_count := 0;
+      new.referred_by := null;
+    else
+      new.tokens_balance := old.tokens_balance;
+      new.current_streak := old.current_streak;
+      new.longest_streak := old.longest_streak;
+      new.last_checkin_date := old.last_checkin_date;
+      new.referrals_count := old.referrals_count;
+      new.referred_by := old.referred_by;
+    end if;
   end if;
   return new;
 end;
@@ -219,7 +232,7 @@ $$;
 
 drop trigger if exists trg_protect_sensitive_profile_columns on public.profiles;
 create trigger trg_protect_sensitive_profile_columns
-  before update on public.profiles
+  before insert or update on public.profiles
   for each row
   execute function public.protect_sensitive_profile_columns();
 
@@ -329,3 +342,32 @@ begin
   );
 end;
 $$;
+
+-- 9. Auto-create public.profiles on auth.users signup (awards 15 Cosmic Tokens immediately)
+create or replace function public.handle_new_auth_user()
+returns trigger
+language plpgsql
+security definer
+set search_path = public
+as $$
+declare
+  v_name text;
+begin
+  v_name := coalesce(
+    nullif(trim(new.raw_user_meta_data ->> 'full_name'), ''),
+    nullif(trim(split_part(coalesce(new.email, ''), '@', 1)), ''),
+    'Cosmic Explorer'
+  );
+
+  insert into public.profiles (id, name, dob, tokens_balance)
+  values (new.id, v_name, null, 15)
+  on conflict (id) do nothing;
+
+  return new;
+end;
+$$;
+
+drop trigger if exists on_auth_user_created on auth.users;
+create trigger on_auth_user_created
+  after insert on auth.users
+  for each row execute function public.handle_new_auth_user();

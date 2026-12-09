@@ -4,10 +4,7 @@ import { getSupabaseClient } from '../lib/supabase';
 const REFERRAL_CODE_KEY = 'daily_horoscope_my_referral_code_v1';
 const REDEEMED_REF_KEY = 'daily_horoscope_redeemed_ref_v1';
 
-function generateCode(seed?: string | null): string {
-  if (seed && seed.length >= 6) {
-    return `COSMIC-${seed.replace(/[^a-zA-Z0-9]/g, '').slice(0, 6).toUpperCase()}`;
-  }
+function generateCode(): string {
   const chars = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
   let suffix = '';
   for (let i = 0; i < 6; i += 1) {
@@ -17,38 +14,59 @@ function generateCode(seed?: string | null): string {
 }
 
 export async function getOrCreateReferralCode(userId?: string | null): Promise<string> {
+  if (!userId) {
+    return '';
+  }
+
+  const supabase = getSupabaseClient();
+  if (supabase) {
+    const { data } = await supabase
+      .from('profiles')
+      .select('referral_code')
+      .eq('id', userId)
+      .maybeSingle();
+
+    if (data?.referral_code) {
+      await AsyncStorage.setItem(`${REFERRAL_CODE_KEY}:${userId}`, data.referral_code);
+      return data.referral_code;
+    }
+
+    for (let attempt = 0; attempt < 3; attempt += 1) {
+      const freshCode = generateCode();
+      const { error } = await supabase
+        .from('profiles')
+        .update({ referral_code: freshCode })
+        .eq('id', userId);
+      if (!error) {
+        await AsyncStorage.setItem(`${REFERRAL_CODE_KEY}:${userId}`, freshCode);
+        return freshCode;
+      }
+    }
+  }
+
+  const perUserKey = `${REFERRAL_CODE_KEY}:${userId}`;
+  const existing = await AsyncStorage.getItem(perUserKey);
+  if (existing) return existing;
+  const localCode = generateCode();
+  await AsyncStorage.setItem(perUserKey, localCode);
+  return localCode;
+}
+
+export async function hasRedeemedReferral(userId?: string | null): Promise<boolean> {
   if (userId) {
     const supabase = getSupabaseClient();
     if (supabase) {
       const { data } = await supabase
         .from('profiles')
-        .select('referral_code')
+        .select('referred_by')
         .eq('id', userId)
         .maybeSingle();
-
-      if (data?.referral_code) {
-        await AsyncStorage.setItem(REFERRAL_CODE_KEY, data.referral_code);
-        return data.referral_code;
+      if (data?.referred_by) {
+        await AsyncStorage.setItem(REDEEMED_REF_KEY, 'true');
+        return true;
       }
-
-      const freshCode = generateCode(userId);
-      await supabase
-        .from('profiles')
-        .update({ referral_code: freshCode })
-        .eq('id', userId);
-      await AsyncStorage.setItem(REFERRAL_CODE_KEY, freshCode);
-      return freshCode;
     }
   }
-
-  const existing = await AsyncStorage.getItem(REFERRAL_CODE_KEY);
-  if (existing) return existing;
-  const localCode = generateCode();
-  await AsyncStorage.setItem(REFERRAL_CODE_KEY, localCode);
-  return localCode;
-}
-
-export async function hasRedeemedReferral(): Promise<boolean> {
   return (await AsyncStorage.getItem(REDEEMED_REF_KEY)) === 'true';
 }
 
@@ -56,6 +74,10 @@ export async function redeemReferralCode(
   code: string,
   userId?: string | null
 ): Promise<{ ok: boolean; message: string }> {
+  if (!userId) {
+    return { ok: false, message: 'Sign in or create an account first to redeem a referral code.' };
+  }
+
   const trimmed = code.trim().toUpperCase();
   if (!trimmed || !trimmed.startsWith('COSMIC-')) {
     return { ok: false, message: 'Enter a valid referral code (e.g. COSMIC-XXXXXX).' };

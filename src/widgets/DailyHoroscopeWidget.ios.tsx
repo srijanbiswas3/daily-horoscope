@@ -1,6 +1,8 @@
 import { HStack, Spacer, Text, VStack } from '@expo/ui/swift-ui';
 import {
+  background,
   containerBackground,
+  cornerRadius,
   font,
   foregroundStyle,
   lineLimit,
@@ -42,28 +44,42 @@ const DailyHoroscopeWidget = createWidget<DailyHoroscopeWidgetProps>(
     return (
       <VStack
         alignment="leading"
-        spacing={isSmall ? 6 : 8}
+        spacing={isSmall ? 8 : 10}
         modifiers={[
           padding({ all: 4 }),
-          containerBackground('#09071A', 'widget'),
+          containerBackground(
+            {
+              type: 'linearGradient',
+              colors: ['#09071A', '#1A113E', '#2A174F'],
+              startPoint: { x: 0, y: 0 },
+              endPoint: { x: 1, y: 1 },
+            },
+            'widget'
+          ),
           widgetURL(deepLinkUrl),
         ]}
       >
         <HStack alignment="center">
           <Text
             modifiers={[
-              font({ size: 12, weight: 'bold' }),
+              font({ size: 11, weight: 'bold' }),
               foregroundStyle('#E8C97A'),
+              padding({ horizontal: 8, vertical: 4 }),
+              background('#261B52'),
+              cornerRadius(999),
               lineLimit(1),
             ]}
           >
-            {`${signName.toUpperCase()} · TODAY`}
+            {`✦ ${signName.toUpperCase()}`}
           </Text>
           <Spacer />
           <Text
             modifiers={[
-              font({ size: 12, weight: 'semibold' }),
+              font({ size: 11, weight: 'bold' }),
               foregroundStyle('#F5EFE6'),
+              padding({ horizontal: 8, vertical: 4 }),
+              background('#221848'),
+              cornerRadius(999),
             ]}
           >
             {`🔥 ${streak}d`}
@@ -72,15 +88,26 @@ const DailyHoroscopeWidget = createWidget<DailyHoroscopeWidgetProps>(
 
         <Spacer />
 
-        <Text
-          modifiers={[
-            font({ size: isSmall ? 12 : 13, weight: 'medium' }),
-            foregroundStyle('#F5EFE6'),
-            lineLimit(1),
-          ]}
-        >
-          {teaserLine}
-        </Text>
+        <VStack alignment="leading" spacing={3}>
+          <Text
+            modifiers={[
+              font({ size: 10, weight: 'semibold' }),
+              foregroundStyle('#B7AEE0'),
+              lineLimit(1),
+            ]}
+          >
+            TODAY’S READING
+          </Text>
+          <Text
+            modifiers={[
+              font({ size: isSmall ? 12.5 : 13.5, weight: 'medium' }),
+              foregroundStyle('#F5EFE6'),
+              lineLimit(isSmall ? 2 : 3),
+            ]}
+          >
+            {teaserLine}
+          </Text>
+        </VStack>
       </VStack>
     );
   },

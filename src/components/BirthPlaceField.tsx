@@ -1,7 +1,6 @@
 import { Ionicons } from '@expo/vector-icons';
 import React, { useEffect, useRef, useState } from 'react';
 import {
-  ActivityIndicator,
   Pressable,
   StyleSheet,
   Text,
@@ -10,6 +9,7 @@ import {
 } from 'react-native';
 import { GeocodedPlace, searchBirthPlaces } from '../api/geocodingService';
 import { COLORS } from '../theme/colors';
+import { ConstellationLoader } from './ConstellationLoader';
 
 interface BirthPlaceFieldProps {
   value: string;
@@ -169,7 +169,7 @@ export function BirthPlaceField({
           value={query}
           onChangeText={handleSearch}
         />
-        {searching ? <ActivityIndicator size="small" color={COLORS.accent} /> : null}
+        {searching ? <ConstellationLoader size="small" /> : null}
       </View>
 
       {results.length > 0 ? (

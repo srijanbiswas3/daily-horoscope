@@ -40,6 +40,7 @@
       "@react-native-community/datetimepicker",
       "expo-secure-store",
       "expo-font",
+      "./plugins/withCosmicWidgetsAndroid",
       [
         "expo-widgets",
         {
@@ -96,6 +97,32 @@
                 "targetCellHeight": 2,
                 "resizeMode": "both",
                 "initialLayout": "./src/widgets/MoonPhaseWidget.android.tsx"
+              }
+            },
+            {
+              "name": "BigThreeWidget",
+              "displayName": "Cosmic Big 3",
+              "description": "Displays your Sun, Moon, and Rising signs in Vedic or Western mode.",
+              "supportedFamilies": [
+                "systemSmall",
+                "systemMedium",
+                "accessoryRectangular"
+              ],
+              "ios": {
+                "supportedFamilies": [
+                  "systemSmall",
+                  "systemMedium",
+                  "accessoryRectangular"
+                ],
+                "initialLayout": "./src/widgets/BigThreeWidget.ios.tsx"
+              },
+              "android": {
+                "minWidth": 160,
+                "minHeight": 110,
+                "targetCellWidth": 2,
+                "targetCellHeight": 2,
+                "resizeMode": "both",
+                "initialLayout": "./src/widgets/BigThreeWidget.android.tsx"
               }
             }
           ]

@@ -53,7 +53,7 @@ const SLIDES: WelcomeSlide[] = [
     eyebrow: '02 · SIDEREAL VEDIC KUNDLI',
     title: 'Chandra Kundli, Doshas & Life Areas',
     subtitle:
-      'Go beyond sun-sign fluff with Sidereal (Lahiri) placements, dosha alerts, and Gen-Z life-area insights.',
+      'Go beyond sun-sign fluff with Sidereal (Lahiri) placements, dosha alerts, and real-talk life-area insights.',
     icon: 'sunny',
     highlights: [
       {
@@ -79,12 +79,12 @@ const SLIDES: WelcomeSlide[] = [
     icon: 'flame',
     highlights: [
       {
-        icon: 'gift-outline',
-        text: '+1 Cosmic Token daily plus milestone bonuses at 3, 5, 7, 10, 15 & 20 days',
+        icon: 'sparkles-outline',
+        text: 'Sign up free to claim 15 Cosmic Tokens as an instant welcome bonus',
       },
       {
-        icon: 'pricetag-outline',
-        text: 'Hit a 20-day streak to unlock an exclusive Plus subscription discount',
+        icon: 'gift-outline',
+        text: '+1 Cosmic Token daily plus bonus tokens on streak milestones',
       },
       {
         icon: 'people-outline',
@@ -195,7 +195,7 @@ export function WelcomeScreen({
             >
               <Ionicons name="log-in-outline" size={18} color={theme.bg} />
               <Text style={[styles.primaryBtnText, { color: theme.bg }]}>
-                Continue to Sign In
+                Sign Up & Claim 15 Free Tokens
               </Text>
             </Pressable>
 

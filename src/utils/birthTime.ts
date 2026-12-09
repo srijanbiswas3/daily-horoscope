@@ -52,7 +52,7 @@ export function toBirthUtcIso(dobIso: string, rawTime?: string): ParsedBirthInst
     return {
       isoUtc: noonUtc.toISOString().replace(/\.\d{3}Z$/, 'Z'),
       timeKnown: false,
-      displayTime: '12:00',
+      displayTime: 'Default (12:00)',
     };
   }
 

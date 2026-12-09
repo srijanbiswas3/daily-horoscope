@@ -15,10 +15,13 @@ import { BirthPlaceField } from '../components/BirthPlaceField';
 import { BirthTimeField } from '../components/BirthTimeField';
 import { CosmicTokenIcon } from '../components/CosmicIcons';
 import { DobField } from '../components/DobField';
+import { InfoTooltipButton } from '../components/InfoTooltipButton';
 import { SignBadge } from '../components/SignBadge';
 import { getSupabaseClient, isSupabaseConfigured } from '../lib/supabase';
 import {
   loadNotificationsEnabled,
+  loadReminderTime,
+  saveReminderTime,
   setDailyReminderEnabled,
 } from '../services/notificationService';
 import {
@@ -62,6 +65,8 @@ interface ProfileScreenProps {
   onSaveProfile: (name: string, dob: string, extra?: ProfileExtraFields) => Promise<void>;
   onAuthChanged: () => void;
   onOpenAuthModal?: () => void;
+  pendingReferralCode?: string | null;
+  onConsumePendingReferral?: () => void;
 }
 
 export function ProfileScreen({
@@ -77,6 +82,8 @@ export function ProfileScreen({
   onSaveProfile,
   onAuthChanged,
   onOpenAuthModal,
+  pendingReferralCode,
+  onConsumePendingReferral,
 }: ProfileScreenProps) {
   const { theme, themeId, setThemeId, unlockedThemes, unlockTheme, themes } = useCosmicTheme();
   const { system, setSystem } = useAstrologySystem();
@@ -97,6 +104,7 @@ export function ProfileScreen({
   const [authMode, setAuthMode] = useState<'signin' | 'signup'>('signin');
   const [authBusy, setAuthBusy] = useState(false);
   const [notifEnabled, setNotifEnabled] = useState(false);
+  const [reminderTime, setReminderTime] = useState('08:00 AM');
   const [widgetTeaser, setWidgetTeaser] = useState<WidgetTeaserData | null>(null);
   const [myReferralCode, setMyReferralCode] = useState<string>('');
   const [friendCodeInput, setFriendCodeInput] = useState<string>('');
@@ -106,9 +114,14 @@ export function ProfileScreen({
 
   useEffect(() => {
     loadNotificationsEnabled().then(setNotifEnabled);
+    loadReminderTime().then(setReminderTime);
     loadWidgetTeaser().then(setWidgetTeaser);
-    getOrCreateReferralCode(userId).then(setMyReferralCode);
-    hasRedeemedReferral().then(setAlreadyRedeemedRef);
+    if (userId) {
+      getOrCreateReferralCode(userId).then(setMyReferralCode);
+    } else {
+      setMyReferralCode('');
+    }
+    hasRedeemedReferral(userId).then(setAlreadyRedeemedRef);
     loadUnlockedTargets('theme', userId)
       .then((keys) => {
         keys.forEach((k) => {
@@ -117,6 +130,13 @@ export function ProfileScreen({
       })
       .catch(() => { });
   }, [userId, unlockTheme]);
+
+  useEffect(() => {
+    if (pendingReferralCode) {
+      setFriendCodeInput(pendingReferralCode);
+      onConsumePendingReferral?.();
+    }
+  }, [pendingReferralCode, onConsumePendingReferral]);
 
   const supabaseEnabled = isSupabaseConfigured();
   const hasValidDob = /^\d{4}-\d{2}-\d{2}$/.test(dob);
@@ -289,7 +309,13 @@ export function ProfileScreen({
 
       <View style={styles.card}>
         <View style={styles.planRow}>
-          <Text style={styles.sectionHeading}>Membership & Tokens</Text>
+          <View style={styles.headingWithInfo}>
+            <Text style={styles.sectionHeading}>Membership & Tokens</Text>
+            <InfoTooltipButton
+              title="Membership & Cosmic Tokens"
+              message="Use Cosmic Tokens for Ask the Stars Q&A, 24h Compatibility, Dosha reveals & Nebula themes. Upgrade to Plus for Natal Placements, Active Transits, Vedic Dosha analysis, Future Shift timelines, and unlimited Compatibility."
+            />
+          </View>
           <View
             style={[
               styles.planBadge,
@@ -301,20 +327,21 @@ export function ProfileScreen({
             </Text>
           </View>
         </View>
-        <View style={styles.tokenBalanceBlock}>
-          <View style={styles.tokenBalanceRow}>
-            <CosmicTokenIcon size={16} color={theme.accent} />
-            <Text style={styles.tokenBalanceValue}>{tokensBalance}</Text>
-            <Text style={styles.tokenBalanceLabel}>Cosmic Tokens</Text>
-          </View>
-          <Text style={styles.infoText}>
-            Use for Ask the Stars Q&A, 24h Compatibility, Dosha reveals & Nebula themes.
-          </Text>
+        <View style={styles.tokenBalanceRow}>
+          <CosmicTokenIcon size={16} color={theme.accent} />
+          <Text style={styles.tokenBalanceValue}>{tokensBalance}</Text>
+          <Text style={styles.tokenBalanceLabel}>Cosmic Tokens</Text>
         </View>
-        {planTier !== 'premium' ? (
-          <Text style={styles.infoText}>
-            Upgrade to Plus for Natal Placements, Active Transits, Vedic Dosha analysis, Future Shift timelines, and Sign Compatibility.
-          </Text>
+        {!userEmail && onOpenAuthModal ? (
+          <Pressable
+            accessibilityRole="button"
+            accessibilityLabel="Sign up free to claim 15 Cosmic Tokens and 1 daily token"
+            onPress={onOpenAuthModal}
+          >
+            <Text style={[styles.infoText, { color: theme.accent, fontWeight: '600' }]}>
+              Sign up free to get 15 Cosmic Tokens + 1 daily token →
+            </Text>
+          </Pressable>
         ) : null}
         <Pressable
           accessibilityRole="button"
@@ -490,10 +517,13 @@ export function ProfileScreen({
       </View>
 
       <View style={styles.card}>
-        <Text style={styles.sectionHeading}>Cosmic Nebula Theme</Text>
-        <Text style={styles.infoText}>
-          Cosmic Nebula is free. Unlock extra palettes permanently for 25 Cosmic Tokens each, or get all with Plus.
-        </Text>
+        <View style={styles.headingWithInfo}>
+          <Text style={styles.sectionHeading}>Cosmic Nebula Theme</Text>
+          <InfoTooltipButton
+            title="Cosmic Nebula Themes"
+            message="Cosmic Nebula is free. Unlock extra palettes permanently for 25 Cosmic Tokens each, or unlock all palettes with Plus."
+          />
+        </View>
         <View style={styles.themeGrid}>
           {themes.map((item) => {
             const active = item.id === themeId;
@@ -589,7 +619,9 @@ export function ProfileScreen({
                   }}
                 >
                   <Text style={[styles.themeUnlockTokenText, { color: theme.bg }]}>
-                    {tokensBalance >= 25 ? 'Unlock (25 Tokens)' : 'Need 25 Tokens — Buy'}
+                    {tokensBalance >= 25
+                      ? `Unlock (25 / ${tokensBalance} tokens)`
+                      : `Need 25 Tokens (${tokensBalance} left)`}
                   </Text>
                 </Pressable>
                 <Pressable
@@ -693,16 +725,16 @@ export function ProfileScreen({
       <View style={styles.card}>
         <View style={styles.planRow}>
           <View style={styles.notifTextBlock}>
-            <Text style={styles.sectionHeading}>Daily 8:00 AM Reminder</Text>
+            <Text style={styles.sectionHeading}>Daily Reminder ({reminderTime})</Text>
             <Text style={styles.infoText}>
-              Get a morning cosmic ping to keep your streak alive and claim +1 token.
+              Get a daily cosmic ping to keep your streak alive and claim +1 token.
             </Text>
           </View>
           <Switch
-            accessibilityLabel="Toggle daily morning reminder"
+            accessibilityLabel="Toggle daily reminder"
             value={notifEnabled}
             onValueChange={async (val) => {
-              const res = await setDailyReminderEnabled(val, previewSign?.name);
+              const res = await setDailyReminderEnabled(val, previewSign?.name, reminderTime);
               setNotifEnabled(res.enabled);
               setStatusMessage(res.message);
             }}
@@ -710,73 +742,114 @@ export function ProfileScreen({
             thumbColor={notifEnabled ? theme.accent : COLORS.textMuted}
           />
         </View>
+        <BirthTimeField
+          label="Reminder Time"
+          placeholder="08:00 AM"
+          value={reminderTime}
+          onChange={async (nextTime) => {
+            setReminderTime(nextTime);
+            await saveReminderTime(nextTime);
+            if (notifEnabled) {
+              const res = await setDailyReminderEnabled(true, previewSign?.name, nextTime);
+              setStatusMessage(res.message);
+            }
+          }}
+        />
       </View>
 
       <View style={styles.card}>
-        <Text style={styles.sectionHeading}>Refer a Friend (+5 Tokens Each)</Text>
-        <Text style={styles.infoText}>
-          Share your invite code. When a friend signs up and applies it, you both get +5 Cosmic Tokens!
-        </Text>
-        <View style={styles.referralCodeBox}>
-          <Text style={styles.referralCodeText}>{myReferralCode || 'COSMIC-...'}</Text>
-          <Pressable
-            accessibilityRole="button"
-            accessibilityLabel="Share referral invite"
-            style={[styles.shareInviteBtn, { backgroundColor: theme.accent }]}
-            onPress={async () => {
-              const inviteMsg = `Join me on Daily Horoscope! Use my invite code ${myReferralCode} when you sign up and we both get +5 Cosmic Tokens: https://daily-horoscope-sigma.vercel.app?ref=${myReferralCode}`;
-              if (Platform.OS === 'web' && typeof navigator !== 'undefined' && navigator.clipboard) {
-                try {
-                  await navigator.clipboard.writeText(inviteMsg);
-                  setStatusMessage('Invite link copied to clipboard!');
-                  return;
-                } catch {
-                  // fallback
-                }
-              }
-              await Share.share({ message: inviteMsg }).catch(() => { });
-            }}
-          >
-            <Text style={[styles.shareInviteText, { color: theme.bg }]}>Share Invite</Text>
-          </Pressable>
+        <View style={styles.headingWithInfo}>
+          <Text style={styles.sectionHeading}>Refer a Friend (+5 Tokens Each)</Text>
+          <InfoTooltipButton
+            title="Referral Bonus"
+            message="Share your unique invite code after signing in. When a friend signs up and applies it, you both receive +5 Cosmic Tokens!"
+          />
         </View>
+        {userId ? (
+          <>
+            <View style={styles.referralCodeBox}>
+              <Text style={styles.referralCodeText}>{myReferralCode || 'COSMIC-...'}</Text>
+              <Pressable
+                accessibilityRole="button"
+                accessibilityLabel="Share referral invite"
+                style={[styles.shareInviteBtn, { backgroundColor: theme.accent }]}
+                onPress={async () => {
+                  const inviteMsg = `Join me on Daily Horoscope! Use my invite code ${myReferralCode} when you sign up and we both get +5 Cosmic Tokens: https://daily-horoscope-sigma.vercel.app?ref=${myReferralCode}`;
+                  if (Platform.OS === 'web' && typeof navigator !== 'undefined' && navigator.clipboard) {
+                    try {
+                      await navigator.clipboard.writeText(inviteMsg);
+                      setStatusMessage('Invite link copied to clipboard!');
+                      return;
+                    } catch {
+                      // fallback
+                    }
+                  }
+                  await Share.share({ message: inviteMsg }).catch(() => { });
+                }}
+              >
+                <Text style={[styles.shareInviteText, { color: theme.bg }]}>Share Invite</Text>
+              </Pressable>
+            </View>
 
-        {!alreadyRedeemedRef ? (
-          <View style={styles.redeemRow}>
-            <TextInput
-              style={styles.redeemInput}
-              accessibilityLabel="Friend's referral code"
-              placeholder="Friend's code (COSMIC-XXXXXX)"
-              placeholderTextColor={COLORS.textMuted}
-              autoCapitalize="characters"
-              value={friendCodeInput}
-              onChangeText={setFriendCodeInput}
-            />
-            <Pressable
-              accessibilityRole="button"
-              accessibilityLabel="Redeem referral code"
-              style={styles.redeemBtn}
-              onPress={async () => {
-                const res = await redeemReferralCode(friendCodeInput, userId);
-                setStatusMessage(res.message);
-                if (res.ok) {
-                  setAlreadyRedeemedRef(true);
-                  setFriendCodeInput('');
-                  onTokensUpdated();
-                }
-              }}
-            >
-              <Text style={styles.redeemBtnText}>Claim +5</Text>
-            </Pressable>
+            {!alreadyRedeemedRef ? (
+              <View style={styles.redeemRow}>
+                <TextInput
+                  style={styles.redeemInput}
+                  accessibilityLabel="Friend's referral code"
+                  placeholder="Friend's code (COSMIC-XXXXXX)"
+                  placeholderTextColor={COLORS.textMuted}
+                  autoCapitalize="characters"
+                  value={friendCodeInput}
+                  onChangeText={setFriendCodeInput}
+                />
+                <Pressable
+                  accessibilityRole="button"
+                  accessibilityLabel="Redeem referral code"
+                  style={styles.redeemBtn}
+                  onPress={async () => {
+                    const res = await redeemReferralCode(friendCodeInput, userId);
+                    setStatusMessage(res.message);
+                    if (res.ok) {
+                      setAlreadyRedeemedRef(true);
+                      setFriendCodeInput('');
+                      onTokensUpdated();
+                    }
+                  }}
+                >
+                  <Text style={styles.redeemBtnText}>Claim +5</Text>
+                </Pressable>
+              </View>
+            ) : null}
+          </>
+        ) : (
+          <View style={styles.authBlock}>
+            <Text style={styles.infoText}>
+              Sign in or create an account to get your unique invite code and earn +5 Cosmic Tokens when friends join.
+            </Text>
+            {onOpenAuthModal ? (
+              <Pressable
+                accessibilityRole="button"
+                accessibilityLabel="Sign in to unlock referral invite"
+                style={[styles.secondaryBtn, { borderColor: theme.accentBorder }]}
+                onPress={onOpenAuthModal}
+              >
+                <Text style={[styles.secondaryBtnText, { color: theme.accent }]}>
+                  Sign In to Unlock Invite Code
+                </Text>
+              </Pressable>
+            ) : null}
           </View>
-        ) : null}
+        )}
       </View>
 
       <View style={styles.card}>
-        <Text style={styles.sectionHeading}>Home Screen Widget (Teaser Preview)</Text>
-        <Text style={styles.infoText}>
-          Shows only your streak & a teaser so tapping it opens the app to reveal today’s reading:
-        </Text>
+        <View style={styles.headingWithInfo}>
+          <Text style={styles.sectionHeading}>Home Screen Widget</Text>
+          <InfoTooltipButton
+            title="Home Screen Widget"
+            message="Displays your zodiac sign, daily streak, and a 1-line horoscope teaser on your home screen—tap it anytime to open Today’s full reading."
+          />
+        </View>
         <Pressable
           accessibilityRole="button"
           accessibilityLabel="Tap widget preview to open Today reading"
@@ -909,6 +982,12 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'space-between',
     gap: 12,
+  },
+  headingWithInfo: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 6,
+    flexShrink: 1,
   },
   planBadge: {
     backgroundColor: COLORS.accentSoft,

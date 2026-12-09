@@ -14,8 +14,8 @@ import { useFonts } from 'expo-font';
 import { StatusBar } from 'expo-status-bar';
 import React, { useCallback, useEffect, useState } from 'react';
 import {
-  ActivityIndicator,
   AppState,
+  BackHandler,
   Linking,
   Modal,
   Platform,
@@ -26,6 +26,7 @@ import {
   View,
 } from 'react-native';
 import { SafeAreaProvider, SafeAreaView } from 'react-native-safe-area-context';
+import { ConstellationLoader } from './src/components/ConstellationLoader';
 import { CosmicBackdrop } from './src/components/CosmicBackdrop';
 import { PaywallModal } from './src/components/PaywallModal';
 import { syncNativeWidgetFromStorage } from './src/services/widgetService';
@@ -68,12 +69,13 @@ export default function App() {
   const [userId, setUserId] = useState<string | null>(null);
   const [userEmail, setUserEmail] = useState<string | null>(null);
   const [planTier, setPlanTier] = useState<PlanTier>('free');
-  const [tokensBalance, setTokensBalance] = useState<number>(15);
+  const [tokensBalance, setTokensBalance] = useState<number>(0);
   const [currentStreak, setCurrentStreak] = useState<number>(0);
   const [showPaywallModal, setShowPaywallModal] = useState(false);
   const [showOnboardingModal, setShowOnboardingModal] = useState(false);
   const [showAuthModal, setShowAuthModal] = useState(false);
   const [pendingPaywallAfterAuth, setPendingPaywallAfterAuth] = useState(false);
+  const [pendingReferralCode, setPendingReferralCode] = useState<string | null>(null);
   const [showWelcome, setShowWelcome] = useState(false);
   const [initializing, setInitializing] = useState(true);
   const [activeTab, setActiveTab] = useState<TabKey>('today');
@@ -166,17 +168,34 @@ export default function App() {
       if (!url) return;
       if (url.includes('today')) {
         setActiveTab('today');
+        setVisitedTabs((prev) => (prev.today ? prev : { ...prev, today: true }));
       }
-      if (!supabase || Platform.OS === 'web') return;
-      const hashPart = url.split('#')[1] ?? url.split('?')[1];
-      if (!hashPart) return;
-      const params = new URLSearchParams(hashPart);
-      const access_token = params.get('access_token');
-      const refresh_token = params.get('refresh_token');
-      if (access_token && refresh_token) {
-        await supabase.auth.setSession({ access_token, refresh_token });
-        setShowAuthModal(false);
-        syncSessionAndProfile();
+      const queryPart = url.split('?')[1]?.split('#')[0] ?? '';
+      const hashPart = url.split('#')[1] ?? '';
+      const combinedQuery = queryPart || hashPart;
+      if (combinedQuery) {
+        const params = new URLSearchParams(combinedQuery);
+        const refParam = params.get('ref')?.trim().toUpperCase();
+        if (refParam && refParam.startsWith('COSMIC-')) {
+          setPendingReferralCode(refParam);
+          setActiveTab('profile');
+          setVisitedTabs((prev) => (prev.profile ? prev : { ...prev, profile: true }));
+        }
+        const checkoutStatus = params.get('checkout');
+        const sessionId = params.get('session_id');
+        if (checkoutStatus === 'success' || sessionId) {
+          syncSessionAndProfile();
+        }
+        if (supabase && Platform.OS !== 'web') {
+          const hashParams = hashPart ? new URLSearchParams(hashPart) : params;
+          const access_token = hashParams.get('access_token');
+          const refresh_token = hashParams.get('refresh_token');
+          if (access_token && refresh_token) {
+            await supabase.auth.setSession({ access_token, refresh_token });
+            setShowAuthModal(false);
+            syncSessionAndProfile();
+          }
+        }
       }
     };
 
@@ -198,6 +217,31 @@ export default function App() {
       linkSub.remove();
     };
   }, [syncSessionAndProfile]);
+
+  useEffect(() => {
+    if (Platform.OS !== 'android') return;
+    const sub = BackHandler.addEventListener('hardwareBackPress', () => {
+      if (showPaywallModal) {
+        setShowPaywallModal(false);
+        return true;
+      }
+      if (showOnboardingModal) {
+        setShowOnboardingModal(false);
+        return true;
+      }
+      if (showAuthModal) {
+        setShowAuthModal(false);
+        setPendingPaywallAfterAuth(false);
+        return true;
+      }
+      if (activeTab !== 'today') {
+        setActiveTab('today');
+        return true;
+      }
+      return false;
+    });
+    return () => sub.remove();
+  }, [activeTab, showPaywallModal, showOnboardingModal, showAuthModal]);
 
   const handleSaveProfile = async (
     name: string,
@@ -254,7 +298,7 @@ export default function App() {
           <View style={styles.centeredShell}>
             {initializing || !fontsLoaded ? (
               <View style={styles.splash}>
-                <ActivityIndicator size="large" color={COLORS.accent} />
+                <ConstellationLoader size="large" />
                 <Text style={styles.splashPunText}>{getCosmicLoadingPun(0)}</Text>
               </View>
             ) : showWelcome ? (
@@ -330,6 +374,8 @@ export default function App() {
                         onSaveProfile={handleSaveProfile}
                         onAuthChanged={syncSessionAndProfile}
                         onOpenAuthModal={supabaseEnabled ? () => setShowAuthModal(true) : undefined}
+                        pendingReferralCode={pendingReferralCode}
+                        onConsumePendingReferral={() => setPendingReferralCode(null)}
                       />
                     </View>
                   )}

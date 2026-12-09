@@ -1,7 +1,6 @@
 import { Ionicons } from '@expo/vector-icons';
 import React, { useMemo, useState } from 'react';
 import {
-  ActivityIndicator,
   Pressable,
   StyleSheet,
   Text,
@@ -17,6 +16,7 @@ import { FONTS } from '../theme/fonts';
 import { useCosmicTheme } from '../theme/ThemeContext';
 import { getDestinyNumber, getLifePathNumber } from '../utils/numerology';
 import { ZodiacSignId, ZodiacSignInfo } from '../utils/zodiac';
+import { ConstellationLoader } from './ConstellationLoader';
 import { CosmicTokenIcon } from './CosmicIcons';
 
 interface AskStarsCardProps {
@@ -181,11 +181,13 @@ export function AskStarsCard({
         question: trimmed,
       });
       if (res.aiConfigured) {
-        const spent = await onSpendToken();
-        if (!spent) {
-          setError('Insufficient Cosmic Tokens. Please top up to view your answer.');
-          onOpenBuyTokens();
-          return;
+        if (typeof res.tokensRemaining !== 'number') {
+          const spent = await onSpendToken();
+          if (!spent) {
+            setError('Insufficient Cosmic Tokens. Please top up to view your answer.');
+            onOpenBuyTokens();
+            return;
+          }
         }
         setReply(res);
         onQuestionAsked();
@@ -269,7 +271,7 @@ export function AskStarsCard({
           onPress={() => submitQuestion(question)}
         >
           {loading ? (
-            <ActivityIndicator size="small" color={theme.bg} />
+            <ConstellationLoader size="small" color={theme.bg} />
           ) : (
             <Ionicons name="send" size={16} color={theme.bg} />
           )}

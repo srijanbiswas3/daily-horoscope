@@ -1,6 +1,7 @@
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { Platform } from 'react-native';
 import { getMoonPhase } from '../utils/astronomy';
+import BigThreeWidget from '../widgets/BigThreeWidget';
 import DailyHoroscopeWidget from '../widgets/DailyHoroscopeWidget';
 import MoonPhaseWidget from '../widgets/MoonPhaseWidget';
 
@@ -8,6 +9,9 @@ const WIDGET_PAYLOAD_KEY = 'daily_horoscope_widget_teaser_v1';
 
 export interface WidgetTeaserData {
   signName: string;
+  moonSign?: string;
+  risingSign?: string;
+  systemLabel?: string;
   streak: number;
   moonSummary: string;
   teaserLine: string;
@@ -47,6 +51,14 @@ function pushToNativeWidget(payload: WidgetTeaserData): void {
       deepLinkUrl: 'dailyhoroscope://today?from=moon_widget',
     };
 
+    const bigThreeProps = {
+      sunSign: payload.signName,
+      moonSign: payload.moonSign || '—',
+      risingSign: payload.risingSign || '—',
+      systemLabel: payload.systemLabel || 'Vedic',
+      deepLinkUrl: 'dailyhoroscope://today?from=big3_widget',
+    };
+
     if (
       Platform.OS === 'ios' &&
       'updateTimeline' in DailyHoroscopeWidget &&
@@ -69,11 +81,13 @@ function pushToNativeWidget(payload: WidgetTeaserData): void {
         },
       ]);
       MoonPhaseWidget.updateSnapshot(moonProps);
+      BigThreeWidget.updateSnapshot(bigThreeProps);
       return;
     }
 
     DailyHoroscopeWidget.updateSnapshot(props);
     MoonPhaseWidget.updateSnapshot(moonProps);
+    BigThreeWidget.updateSnapshot(bigThreeProps);
   } catch {
     // Ignore when native widget module isn't available (e.g., Expo Go or Web).
   }
@@ -87,10 +101,16 @@ export async function updateWidgetTeaser(params: {
   signName: string;
   streak: number;
   readingText?: string;
+  moonSign?: string | null;
+  risingSign?: string | null;
+  systemLabel?: string;
 }): Promise<WidgetTeaserData> {
   const moon = getMoonPhase();
   const payload: WidgetTeaserData = {
     signName: params.signName,
+    moonSign: params.moonSign ?? undefined,
+    risingSign: params.risingSign ?? undefined,
+    systemLabel: params.systemLabel ?? undefined,
     streak: params.streak,
     moonSummary: `${moon.emoji} ${moon.name}`,
     teaserLine: formatOneLineSnippet(params.readingText),

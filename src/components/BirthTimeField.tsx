@@ -31,7 +31,7 @@ export function BirthTimeField({
   value,
   onChange,
   label = 'Birth Time (optional)',
-  placeholder = 'Select birth time',
+  placeholder = 'Default (12:00 PM) · Tap to add',
 }: BirthTimeFieldProps) {
   const { theme } = useCosmicTheme();
   const [showPicker, setShowPicker] = useState(false);

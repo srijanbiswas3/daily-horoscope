@@ -13,6 +13,7 @@ import { HoroscopePeriod, HoroscopeReading } from '../api/types';
 import { CosmicTokenIcon } from '../components/CosmicIcons';
 import { DobField } from '../components/DobField';
 import { HoroscopeCard } from '../components/HoroscopeCard';
+import { InfoTooltipButton } from '../components/InfoTooltipButton';
 import { SignBadge } from '../components/SignBadge';
 import { ZodiacConstellation } from '../components/ZodiacConstellation';
 import { ZodiacGlyph } from '../components/ZodiacGlyph';
@@ -182,9 +183,23 @@ export function ExploreScreen({
 
         <View style={styles.compatCard}>
           <View style={styles.compatHeader}>
-            <Text style={styles.compatTitle}>
-              {compatMode === 'zodiac' ? 'Sign Compatibility' : 'Mulank Compatibility'}
-            </Text>
+            <View style={styles.compatTitleRow}>
+              <Text style={styles.compatTitle}>
+                {compatMode === 'zodiac'
+                  ? 'Sign Compatibility'
+                  : system === 'western'
+                  ? 'Birth Number Compatibility'
+                  : 'Mulank Compatibility'}
+              </Text>
+              <InfoTooltipButton
+                title="Compatibility Modes"
+                message={
+                  system === 'western'
+                    ? 'Compare any two Zodiac signs by element & modality, or enter birth dates to match Birth Numbers (1–9) with optional gender polarity.'
+                    : 'Compare any two Zodiac signs by element & modality, or enter birth dates to match Mulank (1–9) Graha Maitri compatibility.'
+                }
+              />
+            </View>
             {isCurrentPairUnlocked ? (
               <Text
                 style={[
@@ -203,7 +218,7 @@ export function ExploreScreen({
               >
                 <CosmicTokenIcon size={12} color={theme.accent} />
                 <Text style={[styles.compatScoreText, { color: theme.accent }]}>
-                  5 / Check
+                  5 tokens
                 </Text>
               </View>
             )}
@@ -485,8 +500,8 @@ export function ExploreScreen({
                   {checkingMatch
                     ? 'Verifying tokens...'
                     : tokensBalance >= 5
-                      ? 'Check Match (5 Tokens)'
-                      : 'Need 5 Tokens — Get Tokens'}
+                      ? `Check Match (5 / ${tokensBalance} tokens)`
+                      : `Need 5 Tokens (${tokensBalance} left)`}
                 </Text>
               </Pressable>
               <Pressable
@@ -701,6 +716,12 @@ const styles = StyleSheet.create({
     paddingHorizontal: 10,
     paddingVertical: 4,
     borderRadius: 999,
+  },
+  compatTitleRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 6,
+    flexShrink: 1,
   },
   compatScorePill: {
     flexDirection: 'row',
