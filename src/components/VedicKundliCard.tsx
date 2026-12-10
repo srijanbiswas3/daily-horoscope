@@ -601,14 +601,14 @@ export function VedicKundliCard({
           {!isPremium && !doshaPeekUnlocked ? (
             <>
               <View style={styles.lockedInsightRow}>
-                <Text style={styles.doshaName}>Kaal Sarp Dosha</Text>
+                <Text style={styles.doshaName}>Hidden Dosha Check #2</Text>
                 <View style={[styles.lockPill, { backgroundColor: theme.accentSoft }]}>
                   <Ionicons name="lock-closed" size={11} color={theme.accent} />
                   <Text style={[styles.lockPillText, { color: theme.accent }]}>Plus</Text>
                 </View>
               </View>
               <View style={styles.lockedInsightRow}>
-                <Text style={styles.doshaName}>Shani Sade Sati</Text>
+                <Text style={styles.doshaName}>Hidden Dosha Check #3</Text>
                 <View style={[styles.lockPill, { backgroundColor: theme.accentSoft }]}>
                   <Ionicons name="lock-closed" size={11} color={theme.accent} />
                   <Text style={[styles.lockPillText, { color: theme.accent }]}>Plus</Text>
