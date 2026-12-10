@@ -1,6 +1,7 @@
 import { Ionicons } from '@expo/vector-icons';
-import React, { useCallback, useEffect, useState } from 'react';
+import React, { useCallback, useEffect, useRef, useState } from 'react';
 import {
+  AppState,
   Pressable,
   RefreshControl,
   ScrollView,
@@ -110,6 +111,20 @@ export function VedicScreen({
 
   useEffect(() => {
     loadVedic(false);
+  }, [loadVedic]);
+
+  const lastLoadedDateRef = useRef<string>(toLocalIsoDate(new Date()));
+  useEffect(() => {
+    const sub = AppState.addEventListener('change', (nextState) => {
+      if (nextState === 'active') {
+        const currentIso = toLocalIsoDate(new Date());
+        if (currentIso !== lastLoadedDateRef.current) {
+          lastLoadedDateRef.current = currentIso;
+          loadVedic(false);
+        }
+      }
+    });
+    return () => sub.remove();
   }, [loadVedic]);
 
   if (!profile) {

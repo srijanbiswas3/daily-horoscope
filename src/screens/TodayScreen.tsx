@@ -1,6 +1,7 @@
 import { Ionicons } from '@expo/vector-icons';
-import React, { useCallback, useEffect, useState } from 'react';
+import React, { useCallback, useEffect, useRef, useState } from 'react';
 import {
+  AppState,
   Platform,
   Pressable,
   RefreshControl,
@@ -45,7 +46,7 @@ import {
   calculateSunSign,
   getMoonPhase,
 } from '../utils/astronomy';
-import { formatDisplayDate, getTimeGreeting } from '../utils/date';
+import { formatDisplayDate, getTimeGreeting, toLocalIsoDate } from '../utils/date';
 import { getDestinyNumber, getLifePathNumber } from '../utils/numerology';
 import { getZodiacSignById, getZodiacSignFromDob, ZodiacSignId } from '../utils/zodiac';
 
@@ -295,6 +296,20 @@ export function TodayScreen({
 
   useEffect(() => {
     loadReading(false);
+  }, [loadReading]);
+
+  const lastLoadedDateRef = useRef<string>(toLocalIsoDate(new Date()));
+  useEffect(() => {
+    const sub = AppState.addEventListener('change', (nextState) => {
+      if (nextState === 'active') {
+        const currentIso = toLocalIsoDate(new Date());
+        if (currentIso !== lastLoadedDateRef.current) {
+          lastLoadedDateRef.current = currentIso;
+          loadReading(false);
+        }
+      }
+    });
+    return () => sub.remove();
   }, [loadReading]);
 
   const handleVote = async (nextVote: AccuracyVote) => {
