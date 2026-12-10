@@ -16,7 +16,6 @@ import { useAstrologySystem } from '../context/AstrologyContext';
 import { COLORS } from '../theme/colors';
 import { useCosmicTheme } from '../theme/ThemeContext';
 import { EnragingSunFlare, PlanetIcon, PlanetIconId } from './CosmicIcons';
-import { PremiumGateCard } from './PremiumGateCard';
 
 interface VedicKundliCardProps {
   insights: VedicInsights;
@@ -598,27 +597,64 @@ export function VedicKundliCard({
               <Text style={styles.doshaSummary}>{d.summary}</Text>
             </View>
           ))}
+
+          {!isPremium && !doshaPeekUnlocked ? (
+            <>
+              <View style={styles.lockedInsightRow}>
+                <Text style={styles.doshaName}>Kaal Sarp Dosha</Text>
+                <View style={[styles.lockPill, { backgroundColor: theme.accentSoft }]}>
+                  <Ionicons name="lock-closed" size={11} color={theme.accent} />
+                  <Text style={[styles.lockPillText, { color: theme.accent }]}>Plus</Text>
+                </View>
+              </View>
+              <View style={styles.lockedInsightRow}>
+                <Text style={styles.doshaName}>Shani Sade Sati</Text>
+                <View style={[styles.lockPill, { backgroundColor: theme.accentSoft }]}>
+                  <Ionicons name="lock-closed" size={11} color={theme.accent} />
+                  <Text style={[styles.lockPillText, { color: theme.accent }]}>Plus</Text>
+                </View>
+              </View>
+              <View style={{ gap: 8, marginTop: 4 }}>
+                {onPeekDoshaWithTokens ? (
+                  <Pressable
+                    accessibilityRole="button"
+                    accessibilityLabel="Reveal remaining Doshas with 5 Cosmic Tokens"
+                    style={[
+                      styles.inlineUnlockBtn,
+                      {
+                        backgroundColor: theme.accentSoft,
+                        borderWidth: 1,
+                        borderColor: theme.accentBorder,
+                      },
+                    ]}
+                    onPress={onPeekDoshaWithTokens}
+                  >
+                    <Ionicons name="sparkles-outline" size={15} color={theme.accent} />
+                    <Text style={[styles.inlineUnlockText, { color: theme.accent }]}>
+                      {tokensBalance >= 5
+                        ? `Reveal Doshas (5 / ${tokensBalance} tokens)`
+                        : `Need 5 Tokens (${tokensBalance} left)`}
+                    </Text>
+                  </Pressable>
+                ) : null}
+                {onUnlockPress ? (
+                  <Pressable
+                    accessibilityRole="button"
+                    accessibilityLabel="Unlock all Doshas with Cosmic Plus"
+                    style={[styles.inlineUnlockBtn, { backgroundColor: theme.accent, marginTop: 0 }]}
+                    onPress={onUnlockPress}
+                  >
+                    <Ionicons name="lock-open-outline" size={15} color={theme.bg} />
+                    <Text style={[styles.inlineUnlockText, { color: theme.bg }]}>
+                      Unlock All 3 with Cosmic Plus
+                    </Text>
+                  </Pressable>
+                ) : null}
+              </View>
+            </>
+          ) : null}
         </View>
       </View>
-
-      {!isPremium && !doshaPeekUnlocked ? (
-        <PremiumGateCard
-          title="Unlock Remaining 2 Dosha & Sade Sati Checks"
-          fomoQuote={
-            insights.activeDoshaCount > 0
-              ? `${insights.activeDoshaCount}/3 Doshas active in your chart right now — reveal Kaal Sarp & Shani Sade Sati!`
-              : 'Mangal Dosha is shown above — unlock Kaal Sarp Dosha & Shani Sade Sati timing shifts.'
-          }
-          description="Reveal Kaal Sarp Dosha and active Shani Sade Sati phases from your Sidereal Moon."
-          onUnlockPress={onUnlockPress}
-          tokenCtaLabel={
-            tokensBalance >= 5
-              ? `Reveal Doshas (5 / ${tokensBalance} tokens)`
-              : `Need 5 Tokens (${tokensBalance} left)`
-          }
-          onTokenUnlockPress={onPeekDoshaWithTokens}
-        />
-      ) : null}
 
       <View style={styles.card}>
         <Text style={styles.sectionTitle}>Life Areas & Vibe Check</Text>
