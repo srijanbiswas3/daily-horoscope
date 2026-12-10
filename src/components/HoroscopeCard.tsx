@@ -3,6 +3,7 @@ import React, { useEffect, useRef } from 'react';
 import { Animated, Easing, Pressable, StyleSheet, Text, View } from 'react-native';
 import { AiHoroscopeInsight } from '../api/aiHoroscopeClient';
 import { HoroscopeReading } from '../api/types';
+import { useLanguage } from '../context/LanguageContext';
 import { ConstellationLoader } from './ConstellationLoader';
 import { getCosmicLoadingPun } from '../utils/loadingPuns';
 import { COLORS } from '../theme/colors';
@@ -30,6 +31,7 @@ export function HoroscopeCard({
   error,
   onRetry,
 }: HoroscopeCardProps) {
+  const { t } = useLanguage();
   const fadeAnim = useRef(new Animated.Value(0)).current;
   const slideAnim = useRef(new Animated.Value(8)).current;
 
@@ -120,21 +122,21 @@ export function HoroscopeCard({
 
           {aiInsight.receipts ? (
             <View style={styles.receiptBox}>
-              <Text style={styles.receiptLabel}>The Receipts (Why this fits you)</Text>
+              <Text style={styles.receiptLabel}>{t.card.receipts}</Text>
               <Text style={styles.receiptText}>{aiInsight.receipts}</Text>
             </View>
           ) : null}
 
           <View style={styles.areasGrid}>
-            {aiInsight.love ? <AreaRow icon="heart-outline" title="Love" text={aiInsight.love} /> : null}
-            {aiInsight.career ? <AreaRow icon="briefcase-outline" title="Hustle" text={aiInsight.career} /> : null}
-            {aiInsight.money ? <AreaRow icon="cash-outline" title="Money" text={aiInsight.money} /> : null}
-            {aiInsight.wellness ? <AreaRow icon="leaf-outline" title="Wellness" text={aiInsight.wellness} /> : null}
+            {aiInsight.love ? <AreaRow icon="heart-outline" title={t.card.love} text={aiInsight.love} /> : null}
+            {aiInsight.career ? <AreaRow icon="briefcase-outline" title={t.card.career} text={aiInsight.career} /> : null}
+            {aiInsight.money ? <AreaRow icon="cash-outline" title={t.card.money} text={aiInsight.money} /> : null}
+            {aiInsight.wellness ? <AreaRow icon="leaf-outline" title={t.card.wellness} text={aiInsight.wellness} /> : null}
           </View>
 
           {aiInsight.nextMove ? (
             <View style={styles.moveBox}>
-              <Text style={styles.moveLabel}>Today’s Move</Text>
+              <Text style={styles.moveLabel}>{t.card.nextMove}</Text>
               <Text style={styles.moveText}>{aiInsight.nextMove}</Text>
             </View>
           ) : null}

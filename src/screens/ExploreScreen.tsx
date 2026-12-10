@@ -169,16 +169,16 @@ export function ExploreScreen({
         <View style={styles.header}>
           <Text style={styles.title}>{t.explore.title}</Text>
           <Text style={styles.subtitle}>
-            Moon phase, {t.explore.compatibility.toLowerCase()}, and today’s readings for all 12 signs.
+            {t.explore.subtitle}
           </Text>
         </View>
 
         <View style={styles.moonBanner}>
           <Text style={styles.moonEmoji}>{moonPhase.emoji}</Text>
           <View style={styles.moonTextBlock}>
-            <Text style={styles.moonTitle}>Lunar Phase: {moonPhase.name}</Text>
+            <Text style={styles.moonTitle}>{t.explore.lunarPhase}: {moonPhase.name}</Text>
             <Text style={styles.moonSubtitle}>
-              {moonPhase.illuminationPct}% illuminated tonight
+              {moonPhase.illuminationPct}% {t.explore.illuminatedTonight}
             </Text>
           </View>
         </View>

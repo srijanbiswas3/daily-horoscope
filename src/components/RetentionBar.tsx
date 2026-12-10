@@ -1,5 +1,6 @@
 import React from 'react';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
+import { useLanguage } from '../context/LanguageContext';
 import { AccuracyVote, UserStats } from '../services/retentionService';
 import { COLORS } from '../theme/colors';
 
@@ -16,25 +17,26 @@ const VOTE_OPTIONS: readonly { key: AccuracyVote; label: string }[] = [
 ];
 
 export function RetentionBar({ stats, vote, onVote }: RetentionBarProps) {
+  const { t } = useLanguage();
   return (
     <View style={styles.container}>
       <View style={styles.statsRow}>
         <View style={styles.statPill}>
           <Text style={styles.statNumber}>🔥 {stats.currentStreak}d</Text>
-          <Text style={styles.statLabel}>Daily Streak</Text>
+          <Text style={styles.statLabel}>{t.retention.streak}</Text>
         </View>
         <View style={styles.statPill}>
           <Text style={styles.statNumber}>{stats.totalReadingsCount}</Text>
-          <Text style={styles.statLabel}>Readings</Text>
+          <Text style={styles.statLabel}>{t.retention.readings}</Text>
         </View>
         <View style={styles.statPill}>
           <Text style={styles.statNumber}>{stats.aiQuestionsCount}</Text>
-          <Text style={styles.statLabel}>Questions</Text>
+          <Text style={styles.statLabel}>{t.retention.questions}</Text>
         </View>
       </View>
 
       <View style={styles.feedbackCard}>
-        <Text style={styles.feedbackPrompt}>Did this reading hit today?</Text>
+        <Text style={styles.feedbackPrompt}>{t.card.feedbackPrompt}</Text>
         <View style={styles.voteRow}>
           {VOTE_OPTIONS.map((opt) => {
             const active = vote === opt.key;

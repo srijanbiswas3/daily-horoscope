@@ -144,7 +144,7 @@ export function AskStarsCard({
   onQuestionAsked,
 }: AskStarsCardProps) {
   const { theme } = useCosmicTheme();
-  const { language } = useLanguage();
+  const { language, t } = useLanguage();
   const [question, setQuestion] = useState('');
   const [loading, setLoading] = useState(false);
   const [reply, setReply] = useState<AiHoroscopeInsight | null>(null);
@@ -209,7 +209,7 @@ export function AskStarsCard({
       <View style={styles.headerRow}>
         <View style={styles.headerLeft}>
           <Ionicons name="chatbubbles-outline" size={18} color={COLORS.accent} />
-          <Text style={styles.title}>Ask the Stars</Text>
+          <Text style={styles.title}>{t.askStars.title}</Text>
         </View>
         <Pressable
           accessibilityRole="button"
@@ -255,7 +255,7 @@ export function AskStarsCard({
         <TextInput
           style={styles.input}
           accessibilityLabel="Ask a question about your day"
-          placeholder="Ask anything (love, work, decisions)..."
+          placeholder={t.askStars.placeholder}
           placeholderTextColor={COLORS.textMuted}
           value={question}
           onChangeText={setQuestion}

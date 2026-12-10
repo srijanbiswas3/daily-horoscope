@@ -358,9 +358,9 @@ export function TodayScreen({
 
         <View style={styles.guestCard}>
           <Ionicons name="sparkles-outline" size={28} color={theme.accent} />
-          <Text style={styles.guestTitle}>Unlock Your Personal Chart</Text>
+          <Text style={styles.guestTitle}>{t.today.guestTitle}</Text>
           <Text style={styles.guestBody}>
-            Sign up free to claim 15 Cosmic Tokens + 1 daily token, and save your daily reading, natal placements, chart, and streak.
+            {t.today.guestBody}
           </Text>
 
           <Pressable
@@ -370,7 +370,7 @@ export function TodayScreen({
             onPress={onRequestPersonalize}
           >
             <Text style={[styles.guestPrimaryText, { color: theme.bg }]}>
-              Enter Birth Details
+              {t.today.guestCta}
             </Text>
           </Pressable>
 
@@ -381,7 +381,7 @@ export function TodayScreen({
               style={styles.guestSecondaryBtn}
               onPress={onRequestAuth}
             >
-              <Text style={styles.guestSecondaryText}>Sign In / Register</Text>
+              <Text style={styles.guestSecondaryText}>{t.profile.signIn}</Text>
             </Pressable>
           ) : null}
         </View>
@@ -487,7 +487,7 @@ export function TodayScreen({
           >
             <Ionicons name="sparkles-outline" size={14} color={theme.accent} />
             <Text style={[styles.accuracyNoteText, { color: theme.accent }]}>
-              Sign up free to claim 15 Cosmic Tokens + 1 daily token
+              {t.today.signupBanner}
             </Text>
           </Pressable>
         ) : null}
@@ -502,10 +502,10 @@ export function TodayScreen({
             <Ionicons name="time-outline" size={14} color={theme.accent} />
             <Text style={[styles.accuracyNoteText, { color: theme.accent }]}>
               {!profile.birthTime && typeof profile.birthLat !== 'number'
-                ? 'Add birth time & city for your exact Rising sign & houses.'
+                ? t.today.birthTimeBothBanner
                 : !profile.birthTime
-                  ? 'Add birth time for exact Rising sign & Moon degree.'
-                  : 'Add birth city for exact Rising sign coordinates.'}
+                  ? t.today.birthTimeOnlyBanner
+                  : t.today.birthCityOnlyBanner}
             </Text>
           </Pressable>
         ) : null}

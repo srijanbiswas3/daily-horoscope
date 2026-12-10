@@ -499,14 +499,14 @@ export function ProfileScreen({
 
         {previewSign ? (
           <View style={styles.signRow}>
-            <Text style={styles.signLabel}>Sun Sign</Text>
+            <Text style={styles.signLabel}>{t.profile.sunSignLabel}</Text>
             <SignBadge sign={previewSign} compact />
           </View>
         ) : null}
 
         {resolvedMoonSign ? (
           <View style={styles.signRow}>
-            <Text style={styles.signLabel}>Moon Sign</Text>
+            <Text style={styles.signLabel}>{t.profile.moonSignLabel}</Text>
             <Text style={styles.risingValue}>
               {resolvedMoonSign}
               {resolvedMoonDegree !== null ? ` (${resolvedMoonDegree}°)` : ''}
@@ -516,7 +516,7 @@ export function ProfileScreen({
 
         {previewRising ? (
           <View style={styles.signRow}>
-            <Text style={styles.signLabel}>Rising Sign (Ascendant)</Text>
+            <Text style={styles.signLabel}>{t.profile.risingSignLabel}</Text>
             <Text style={styles.risingValue}>
               {previewRising.sign} ({previewRising.degree}°)
             </Text>

@@ -16,6 +16,7 @@ import { startPaymentGatewayCheckout } from '../services/paymentService';
 import { getConfiguredCouponCode, isDevMode, PlanTier } from '../services/subscriptionService';
 import { COLORS } from '../theme/colors';
 import { FONTS } from '../theme/fonts';
+import { useLanguage } from '../context/LanguageContext';
 import { useCosmicTheme } from '../theme/ThemeContext';
 import { CosmicBackdrop } from './CosmicBackdrop';
 import { CosmicTokenIcon } from './CosmicIcons';
@@ -88,6 +89,7 @@ export function PaywallModal({
   onRedeemSuccess,
 }: PaywallModalProps) {
   const { theme } = useCosmicTheme();
+  const { t } = useLanguage();
   const insets = useSafeAreaInsets();
   const topInset = Math.max(
     insets.top,
@@ -182,7 +184,7 @@ export function PaywallModal({
           <View style={styles.shell}>
             <View style={styles.topBar}>
               <Text style={styles.topTitle}>
-                {checkout ? 'Checkout' : 'Cosmic Store & Plans'}
+                {checkout ? 'Checkout' : t.paywall.title}
               </Text>
               <Pressable
                 accessibilityRole="button"
@@ -340,10 +342,10 @@ export function PaywallModal({
                 <>
                   <View style={styles.currentCard}>
                     <View style={styles.rowBetween}>
-                      <Text style={styles.currentLabel}>Current Plan</Text>
+                      <Text style={styles.currentLabel}>{t.paywall.currentPlan}</Text>
                       <View style={styles.currentBadge}>
                         <Text style={styles.currentBadgeText}>
-                          {currentPlan === 'premium' ? 'PLUS ACTIVE' : 'FREE'}
+                          {currentPlan === 'premium' ? t.paywall.plusActive : t.paywall.free}
                         </Text>
                       </View>
                     </View>
