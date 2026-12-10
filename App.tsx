@@ -346,7 +346,7 @@ export default function App() {
                         onSpendToken={handleSpendToken}
                         onOpenUpgrade={() => setShowPaywallModal(true)}
                         onRequestPersonalize={() => setShowOnboardingModal(true)}
-                        onRequestAuth={supabaseEnabled ? () => setShowAuthModal(true) : undefined}
+                        onRequestAuth={() => setShowAuthModal(true)}
                         onOpenExplore={() => handleSelectTab('explore')}
                       />
                     </View>
@@ -390,7 +390,7 @@ export default function App() {
                         onJumpToToday={() => handleSelectTab('today')}
                         onSaveProfile={handleSaveProfile}
                         onAuthChanged={syncSessionAndProfile}
-                        onOpenAuthModal={supabaseEnabled ? () => setShowAuthModal(true) : undefined}
+                        onOpenAuthModal={() => setShowAuthModal(true)}
                         pendingReferralCode={pendingReferralCode}
                         onConsumePendingReferral={() => setPendingReferralCode(null)}
                       />

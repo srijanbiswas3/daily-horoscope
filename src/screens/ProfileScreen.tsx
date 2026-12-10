@@ -344,11 +344,12 @@ export function ProfileScreen({
         {!userEmail && onOpenAuthModal ? (
           <Pressable
             accessibilityRole="button"
-            accessibilityLabel="Sign up free to claim 15 Cosmic Tokens and 1 daily token"
+            accessibilityLabel="Sign in or create account"
+            style={[styles.saveBtn, { backgroundColor: theme.accent }]}
             onPress={onOpenAuthModal}
           >
-            <Text style={[styles.infoText, { color: theme.accent, fontWeight: '600' }]}>
-              Sign up free to get 15 Cosmic Tokens + 1 daily token →
+            <Text style={[styles.saveBtnText, { color: theme.bg }]}>
+              Sign In / Create Account (+15 Tokens)
             </Text>
           </Pressable>
         ) : null}
@@ -704,24 +705,6 @@ export function ProfileScreen({
             >
               <Text style={styles.dangerBtnText}>{t.profile.deleteAccount}</Text>
             </Pressable>
-            <View style={{ flexDirection: 'row', justifyContent: 'center', gap: 10, paddingTop: 6, flexWrap: 'wrap' }}>
-              <Pressable onPress={() => setLegalTab('privacy')}>
-                <Text style={{ fontSize: 12, color: COLORS.textSecondary, textDecorationLine: 'underline' }}>{t.profile.privacyPolicy}</Text>
-              </Pressable>
-              <Text style={{ fontSize: 12, color: COLORS.textMuted }}>·</Text>
-              <Pressable onPress={() => setLegalTab('terms')}>
-                <Text style={{ fontSize: 12, color: COLORS.textSecondary, textDecorationLine: 'underline' }}>{t.profile.terms}</Text>
-              </Pressable>
-              <Text style={{ fontSize: 12, color: COLORS.textMuted }}>·</Text>
-              <Pressable onPress={() => setLegalTab('disclaimer')}>
-                <Text style={{ fontSize: 12, color: COLORS.textSecondary, textDecorationLine: 'underline' }}>{t.profile.disclaimer}</Text>
-              </Pressable>
-            </View>
-            <LegalModal
-              visible={legalTab !== null}
-              initialTab={legalTab ?? 'privacy'}
-              onClose={() => setLegalTab(null)}
-            />
           </View>
         ) : (
           <View style={styles.authBlock}>
@@ -779,6 +762,25 @@ export function ProfileScreen({
             </Pressable>
           </View>
         )}
+
+        <View style={{ flexDirection: 'row', justifyContent: 'center', gap: 10, paddingTop: 6, flexWrap: 'wrap' }}>
+          <Pressable onPress={() => setLegalTab('privacy')}>
+            <Text style={{ fontSize: 12, color: COLORS.textSecondary, textDecorationLine: 'underline' }}>{t.profile.privacyPolicy}</Text>
+          </Pressable>
+          <Text style={{ fontSize: 12, color: COLORS.textMuted }}>·</Text>
+          <Pressable onPress={() => setLegalTab('terms')}>
+            <Text style={{ fontSize: 12, color: COLORS.textSecondary, textDecorationLine: 'underline' }}>{t.profile.terms}</Text>
+          </Pressable>
+          <Text style={{ fontSize: 12, color: COLORS.textMuted }}>·</Text>
+          <Pressable onPress={() => setLegalTab('disclaimer')}>
+            <Text style={{ fontSize: 12, color: COLORS.textSecondary, textDecorationLine: 'underline' }}>{t.profile.disclaimer}</Text>
+          </Pressable>
+        </View>
+        <LegalModal
+          visible={legalTab !== null}
+          initialTab={legalTab ?? 'privacy'}
+          onClose={() => setLegalTab(null)}
+        />
       </View>
 
       <View style={styles.card}>
