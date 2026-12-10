@@ -157,6 +157,7 @@ export function TodayScreen({
         setRefreshing(true);
       } else {
         setLoading(true);
+        setReading(null);
       }
       setError(null);
       setAiInsight(null);
