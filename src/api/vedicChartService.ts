@@ -243,43 +243,23 @@ export async function getVedicChartInsights(
   const kaalSarpPresent = isKaalSarpPresent(natal.bodies);
 
   // 3. Sade Sati (Today's Saturn in 12th, 1st, or 2nd from Natal Moon)
-  const skySaturn = sky?.bodies.saturn;
-  const saturnTransitHouse = skySaturn ? getHouseFromMoon(skySaturn.sign, moonSign) : 0;
-  const sadeSatiActive = skySaturn ? [12, 1, 2].includes(saturnTransitHouse) : false;
+  const skySaturn = sky.bodies.saturn;
+  const saturnTransitHouse = getHouseFromMoon(skySaturn.sign, moonSign);
+  const sadeSatiActive = [12, 1, 2].includes(saturnTransitHouse);
 
   const activeDoshaCount =
     Number(mangalPresent) + Number(kaalSarpPresent) + Number(sadeSatiActive);
 
-  if (!includePremium) {
-    return {
-      timeKnown,
-      displayTime,
-      rashi: moonSign,
-      nakshatra: moon.nakshatra ?? 'Sidereal',
-      pada: moon.pada ?? 1,
-      suryaSign: sun.sign,
-      houses,
-      westernHouses,
-      westernSunSign,
-      westernMoonSign,
-      doshas: [],
-      activeDoshaCount,
-      love: '',
-      career: '',
-      health: '',
-      wealth: '',
-      obstacles: '',
-    };
-  }
+  const mangalDosha: DoshaCheck = {
+    name: 'Mangal Dosha',
+    present: mangalPresent,
+    summary: mangalPresent
+      ? `Present — Natal Mars (${mars.sign}) sits in House ${marsHouse} from your Moon.`
+      : `Not present — Natal Mars (${mars.sign}) sits in House ${marsHouse} from your Moon.`,
+  };
 
   const doshas: DoshaCheck[] = [
-    {
-      name: 'Mangal Dosha',
-      present: mangalPresent,
-      summary: mangalPresent
-        ? `Present — Natal Mars (${mars.sign}) sits in House ${marsHouse} from your Moon.`
-        : `Not present — Natal Mars (${mars.sign}) sits in House ${marsHouse} from your Moon.`,
-    },
+    mangalDosha,
     {
       name: 'Kaal Sarp Dosha',
       present: kaalSarpPresent,
@@ -339,6 +319,28 @@ export async function getVedicChartInsights(
       skyMercury.retrograde ? ' (retrograde — double-check DMs, deadlines, and contracts)' : ' — prime time to pitch ideas, network, or ship creative work'
     }. ` +
     `A fresh focus shift arrives when Mercury enters ${mercuryNextSign} in ${mercuryShiftEta}.`;
+
+  if (!includePremium) {
+    return {
+      timeKnown,
+      displayTime,
+      rashi: moonSign,
+      nakshatra: moon.nakshatra ?? 'Sidereal',
+      pada: moon.pada ?? 1,
+      suryaSign: sun.sign,
+      houses,
+      westernHouses,
+      westernSunSign,
+      westernMoonSign,
+      doshas: [mangalDosha],
+      activeDoshaCount,
+      love,
+      career,
+      health: '',
+      wealth: '',
+      obstacles: '',
+    };
+  }
 
   const health =
     `Mars (Mangal) fuels physical stamina while your Moon (${moonSign}, ${

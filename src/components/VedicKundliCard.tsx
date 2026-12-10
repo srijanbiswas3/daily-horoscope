@@ -568,47 +568,47 @@ export function VedicKundliCard({
         )}
       </View>
 
-      {isPremium || doshaPeekUnlocked ? (
-        <View style={styles.card}>
-          <Text style={styles.sectionTitle}>Dosha & Transit Check</Text>
-          <View style={styles.doshaList}>
-            {insights.doshas.map((d) => (
-              <View key={d.name} style={styles.doshaRow}>
-                <View style={styles.doshaHeader}>
-                  <View style={styles.doshaTitleLeft}>
-                    {d.present ? <EnragingSunFlare size={20} /> : null}
-                    <Text style={styles.doshaName}>{d.name}</Text>
-                  </View>
-                  <View
+      <View style={styles.card}>
+        <Text style={styles.sectionTitle}>Dosha & Transit Check</Text>
+        <View style={styles.doshaList}>
+          {insights.doshas.map((d) => (
+            <View key={d.name} style={styles.doshaRow}>
+              <View style={styles.doshaHeader}>
+                <View style={styles.doshaTitleLeft}>
+                  {d.present ? <EnragingSunFlare size={20} /> : null}
+                  <Text style={styles.doshaName}>{d.name}</Text>
+                </View>
+                <View
+                  style={[
+                    styles.statusPill,
+                    d.present ? styles.statusPresent : styles.statusClear,
+                  ]}
+                >
+                  <Text
                     style={[
-                      styles.statusPill,
-                      d.present ? styles.statusPresent : styles.statusClear,
+                      styles.statusText,
+                      { color: d.present ? COLORS.accent : COLORS.success },
                     ]}
                   >
-                    <Text
-                      style={[
-                        styles.statusText,
-                        { color: d.present ? COLORS.accent : COLORS.success },
-                      ]}
-                    >
-                      {d.present ? 'Present' : 'Clear'}
-                    </Text>
-                  </View>
+                    {d.present ? 'Present' : 'Clear'}
+                  </Text>
                 </View>
-                <Text style={styles.doshaSummary}>{d.summary}</Text>
               </View>
-            ))}
-          </View>
+              <Text style={styles.doshaSummary}>{d.summary}</Text>
+            </View>
+          ))}
         </View>
-      ) : (
+      </View>
+
+      {!isPremium && !doshaPeekUnlocked ? (
         <PremiumGateCard
-          title="Dosha & Sade Sati Analysis"
+          title="Unlock Remaining 2 Dosha & Sade Sati Checks"
           fomoQuote={
             insights.activeDoshaCount > 0
-              ? `${insights.activeDoshaCount}/3 Doshas active in your chart right now — tap to reveal which ones & when they clear!`
-              : '0/3 major Doshas active right now — rare green-flag window! Unlock to see your exact timing shifts.'
+              ? `${insights.activeDoshaCount}/3 Doshas active in your chart right now — reveal Kaal Sarp & Shani Sade Sati!`
+              : 'Mangal Dosha is shown above — unlock Kaal Sarp Dosha & Shani Sade Sati timing shifts.'
           }
-          description="Check Mangal Dosha, Kaal Sarp Dosha, and active Shani Sade Sati phases from your Sidereal Moon."
+          description="Reveal Kaal Sarp Dosha and active Shani Sade Sati phases from your Sidereal Moon."
           onUnlockPress={onUnlockPress}
           tokenCtaLabel={
             tokensBalance >= 5
@@ -617,24 +617,30 @@ export function VedicKundliCard({
           }
           onTokenUnlockPress={onPeekDoshaWithTokens}
         />
-      )}
+      ) : null}
 
-      {isPremium && insights.love ? (
-        <View style={styles.card}>
-          <Text style={styles.sectionTitle}>Life Areas & Vibe Check</Text>
-          {insights.love ? <InsightBlock planet="venus" title="Love & Connections" text={insights.love} /> : null}
-          {insights.career ? <InsightBlock planet="mercury" title="Career & Focus" text={insights.career} /> : null}
-          {insights.health ? <InsightBlock planet="mars" title="Health & Social Battery" text={insights.health} /> : null}
-          {insights.wealth ? <InsightBlock planet="jupiter" title="Wealth & Opportunities" text={insights.wealth} /> : null}
-          {insights.obstacles ? <InsightBlock planet="saturn" title="Obstacles & Plot Twists" text={insights.obstacles} /> : null}
-        </View>
-      ) : (
+      <View style={styles.card}>
+        <Text style={styles.sectionTitle}>Life Areas & Vibe Check</Text>
+        {insights.love ? <InsightBlock planet="venus" title="Love & Connections" text={insights.love} /> : null}
+        {insights.career ? <InsightBlock planet="mercury" title="Career & Focus" text={insights.career} /> : null}
+        {isPremium && insights.health ? (
+          <InsightBlock planet="mars" title="Health & Social Battery" text={insights.health} />
+        ) : null}
+        {isPremium && insights.wealth ? (
+          <InsightBlock planet="jupiter" title="Wealth & Opportunities" text={insights.wealth} />
+        ) : null}
+        {isPremium && insights.obstacles ? (
+          <InsightBlock planet="saturn" title="Obstacles & Plot Twists" text={insights.obstacles} />
+        ) : null}
+      </View>
+
+      {!isPremium ? (
         <PremiumGateCard
-          title="Love, Career, Health, Wealth & Plot Twists"
-          description="Unlock all 5 life-area readings, exact house placements, and when your current blockers shift into a better cycle."
+          title="Unlock Health, Wealth & Plot Twists"
+          description="Love & Career are free above — unlock Health & Social Battery, Wealth & Opportunities, and Obstacles & Plot Twists with Cosmic Plus."
           onUnlockPress={onUnlockPress}
         />
-      )}
+      ) : null}
     </View>
   );
 }
