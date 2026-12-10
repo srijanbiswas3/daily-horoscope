@@ -7,6 +7,7 @@ import {
   Text,
   View,
 } from 'react-native';
+import { LegalModal, LegalTab } from '../components/LegalModal';
 import { COLORS } from '../theme/colors';
 import { FONTS } from '../theme/fonts';
 import { useCosmicTheme } from '../theme/ThemeContext';
@@ -100,6 +101,7 @@ export function WelcomeScreen({
 }: WelcomeScreenProps) {
   const { theme } = useCosmicTheme();
   const [step, setStep] = useState(0);
+  const [legalTab, setLegalTab] = useState<LegalTab | null>(null);
   const slide = SLIDES[step];
   const isLast = step === SLIDES.length - 1;
 
@@ -234,7 +236,26 @@ export function WelcomeScreen({
             </Pressable>
           </>
         )}
+
+        <View style={styles.legalRow}>
+          <Pressable onPress={() => setLegalTab('privacy')}>
+            <Text style={styles.legalLink}>Privacy Policy</Text>
+          </Pressable>
+          <Text style={styles.legalDot}>·</Text>
+          <Pressable onPress={() => setLegalTab('terms')}>
+            <Text style={styles.legalLink}>Terms</Text>
+          </Pressable>
+          <Text style={styles.legalDot}>·</Text>
+          <Pressable onPress={() => setLegalTab('disclaimer')}>
+            <Text style={styles.legalLink}>13+ & Disclaimer</Text>
+          </Pressable>
+        </View>
       </View>
+      <LegalModal
+        visible={legalTab !== null}
+        initialTab={legalTab ?? 'privacy'}
+        onClose={() => setLegalTab(null)}
+      />
     </ScrollView>
   );
 }
@@ -242,6 +263,23 @@ export function WelcomeScreen({
 const styles = StyleSheet.create({
   flex: {
     flex: 1,
+  },
+  legalRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: 8,
+    marginTop: 4,
+    flexWrap: 'wrap',
+  },
+  legalLink: {
+    fontSize: 12,
+    color: COLORS.textSecondary,
+    textDecorationLine: 'underline',
+  },
+  legalDot: {
+    fontSize: 12,
+    color: COLORS.textMuted,
   },
   container: {
     flexGrow: 1,

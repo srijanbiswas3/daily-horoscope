@@ -1,5 +1,6 @@
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { toLocalIsoDate } from '../utils/date';
+import { commercialHoroscopeApiProvider } from './providers/commercialHoroscopeApi';
 import { freeHoroscopeApiProvider } from './providers/freeHoroscopeApi';
 import { horoscopeAppApiProvider } from './providers/horoscopeAppApi';
 import { ohmandaApiProvider } from './providers/ohmandaApi';
@@ -8,14 +9,16 @@ import { HoroscopeProvider, HoroscopeReading, HoroscopeRequest } from './types';
 export const CACHE_PREFIX = 'horoscope_cache_v1:';
 
 const DEFAULT_PROVIDERS: readonly HoroscopeProvider[] = [
+  commercialHoroscopeApiProvider,
   freeHoroscopeApiProvider,
   ohmandaApiProvider,
   horoscopeAppApiProvider,
 ];
 
 function buildLastKnownKey(request: HoroscopeRequest): string {
+  const sys = request.system ?? 'vedic';
   const dayKey = request.period === 'daily' ? request.day ?? 'today' : 'none';
-  return `${CACHE_PREFIX}last:${request.sign}:${request.period}:${dayKey}`;
+  return `${CACHE_PREFIX}last:${sys}:${request.sign}:${request.period}:${dayKey}`;
 }
 
 export interface GetHoroscopeOptions {
@@ -32,8 +35,9 @@ export async function getHoroscopeReading(
   options: GetHoroscopeOptions = {}
 ): Promise<HoroscopeReading> {
   const localDate = toLocalIsoDate(new Date());
+  const sys = request.system ?? 'vedic';
   const dayKey = request.period === 'daily' ? request.day ?? 'today' : 'none';
-  const cacheKey = `${CACHE_PREFIX}${request.sign}:${request.period}:${dayKey}:${localDate}`;
+  const cacheKey = `${CACHE_PREFIX}${sys}:${request.sign}:${request.period}:${dayKey}:${localDate}`;
   const lastKnownKey = buildLastKnownKey(request);
 
   if (!options.forceRefresh) {

@@ -7,6 +7,7 @@ export interface HoroscopeRequest {
   sign: ZodiacSignId;
   period: HoroscopePeriod;
   day?: HoroscopeDayOffset;
+  system?: 'vedic' | 'western';
 }
 
 export interface HoroscopeReading {

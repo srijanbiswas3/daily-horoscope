@@ -11,6 +11,7 @@ import {
   TextInput,
   View,
 } from 'react-native';
+import { LegalModal, LegalTab } from '../components/LegalModal';
 import { getSupabaseClient, isSupabaseConfigured } from '../lib/supabase';
 import { COLORS } from '../theme/colors';
 import { FONTS } from '../theme/fonts';
@@ -28,6 +29,7 @@ export function AuthScreen({ onAuthenticated, onContinueLocal }: AuthScreenProps
   const [mode, setMode] = useState<'signin' | 'signup'>('signup');
   const [busy, setBusy] = useState(false);
   const [message, setMessage] = useState<string | null>(null);
+  const [legalTab, setLegalTab] = useState<LegalTab | null>(null);
   const [error, setError] = useState<string | null>(null);
 
   const supabaseEnabled = isSupabaseConfigured();
@@ -211,7 +213,26 @@ export function AuthScreen({ onAuthenticated, onContinueLocal }: AuthScreenProps
             ) : null}
           </View>
         )}
+
+        <View style={styles.legalRow}>
+          <Pressable onPress={() => setLegalTab('privacy')}>
+            <Text style={styles.legalLink}>Privacy Policy</Text>
+          </Pressable>
+          <Text style={styles.legalDot}>·</Text>
+          <Pressable onPress={() => setLegalTab('terms')}>
+            <Text style={styles.legalLink}>Terms</Text>
+          </Pressable>
+          <Text style={styles.legalDot}>·</Text>
+          <Pressable onPress={() => setLegalTab('disclaimer')}>
+            <Text style={styles.legalLink}>13+ & Disclaimer</Text>
+          </Pressable>
+        </View>
       </ScrollView>
+      <LegalModal
+        visible={legalTab !== null}
+        initialTab={legalTab ?? 'privacy'}
+        onClose={() => setLegalTab(null)}
+      />
     </KeyboardAvoidingView>
   );
 }
@@ -314,6 +335,23 @@ const styles = StyleSheet.create({
     fontSize: 15,
     fontWeight: '700',
     color: COLORS.bg,
+  },
+  legalRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: 8,
+    marginTop: 4,
+    flexWrap: 'wrap',
+  },
+  legalLink: {
+    fontSize: 12,
+    color: COLORS.textSecondary,
+    textDecorationLine: 'underline',
+  },
+  legalDot: {
+    fontSize: 12,
+    color: COLORS.textMuted,
   },
   switchBtn: {
     minHeight: 44,

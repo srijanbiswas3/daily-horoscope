@@ -1,4 +1,13 @@
-import { Box, Button, Column, LinearProgressIndicator, Row, Spacer, Text } from '@expo/ui/jetpack-compose';
+import {
+  Box,
+  Button,
+  Column,
+  Image,
+  LinearProgressIndicator,
+  Row,
+  Spacer,
+  Text,
+} from '@expo/ui/jetpack-compose';
 import {
   background,
   cornerRadius,
@@ -19,28 +28,22 @@ const MoonPhaseWidget = createWidget<MoonPhaseWidgetProps>(
     const moonName = props?.moonName || 'Lunar Phase';
     const illuminationPct = props?.illuminationPct ?? 50;
     const streak = props?.streak ?? 0;
+    const signName = props?.signName || 'Your Sky';
 
     return (
       <Button
         modifiers={[fillMaxSize(), cornerRadius(22)]}
-        colors={{ containerColor: '#2E215E' }}
+        colors={{ containerColor: '#00000000' }}
         onClick={() => {}}
       >
-        <Box
-          modifiers={[
-            fillMaxSize(),
-            background('#2E215E'),
-            cornerRadius(22),
-            paddingAll(2),
-          ]}
-        >
+        <Box modifiers={[fillMaxSize(), cornerRadius(22)]}>
+          <Image
+            source={{ uri: 'widget_bg_moon' }}
+            contentScale="fillBounds"
+            modifiers={[fillMaxSize(), cornerRadius(22)]}
+          />
           <Column
-            modifiers={[
-              fillMaxSize(),
-              background('#130E30'),
-              cornerRadius(20),
-              paddingAll(14),
-            ]}
+            modifiers={[fillMaxSize(), paddingAll(14)]}
             verticalArrangement="spaceBetween"
           >
             <Row modifiers={[fillMaxWidth()]} verticalAlignment="center">
@@ -48,13 +51,13 @@ const MoonPhaseWidget = createWidget<MoonPhaseWidgetProps>(
               <Spacer modifiers={[weight(1)]} />
               <Box
                 modifiers={[
-                  background('#241A4E'),
+                  background('#26326E'),
                   cornerRadius(999),
                   padding(9, 4, 9, 4),
                 ]}
               >
                 <Text
-                  color="#E8C97A"
+                  color="#F4D37C"
                   maxLines={1}
                   style={{ fontSize: 11, fontWeight: '700' }}
                 >
@@ -65,14 +68,14 @@ const MoonPhaseWidget = createWidget<MoonPhaseWidgetProps>(
 
             <Column modifiers={[fillMaxWidth()]}>
               <Text
-                color="#B7AEE0"
+                color="#B8C4F2"
                 maxLines={1}
                 style={{ fontSize: 10, fontWeight: '700', letterSpacing: 0.7 }}
               >
-                LUNAR PHASE
+                {`LUNAR PHASE · ${signName.toUpperCase()}`}
               </Text>
               <Text
-                color="#F5EFE6"
+                color="#F8F3EC"
                 maxLines={1}
                 overflow="ellipsis"
                 style={{ fontSize: 14, fontWeight: '700' }}
@@ -80,17 +83,17 @@ const MoonPhaseWidget = createWidget<MoonPhaseWidgetProps>(
                 {moonName}
               </Text>
               <Text
-                color="#E8C97A"
+                color="#F4D37C"
                 maxLines={1}
                 style={{ fontSize: 11.5, fontWeight: '600' }}
               >
                 {`${illuminationPct}% illuminated`}
               </Text>
               <LinearProgressIndicator
-                progress={Math.max(0.03, Math.min(1, illuminationPct / 100))}
-                color="#E8C97A"
-                trackColor="#261D4F"
-                modifiers={[fillMaxWidth(), padding(0, 5, 0, 0)]}
+                progress={Math.max(0.04, Math.min(1, illuminationPct / 100))}
+                color="#F4D37C"
+                trackColor="#262E5E"
+                modifiers={[fillMaxWidth(), padding(0, 6, 0, 0)]}
               />
             </Column>
           </Column>

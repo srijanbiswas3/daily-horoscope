@@ -129,3 +129,20 @@ export function formatHumanPeriodLabel(
 
   return rawDateLabel;
 }
+
+/**
+ * Returns true when the given YYYY-MM-DD birth date is at least `minAge` years old.
+ */
+export function isAtLeastAge(
+  dobIso: string,
+  minAge = 13,
+  referenceDate: Date = new Date()
+): boolean {
+  const dob = parseLocalIsoDate(dobIso);
+  const cutoff = new Date(
+    referenceDate.getFullYear() - minAge,
+    referenceDate.getMonth(),
+    referenceDate.getDate()
+  );
+  return dob.getTime() <= cutoff.getTime();
+}

@@ -20,6 +20,7 @@ import { COLORS } from '../theme/colors';
 import { FONTS } from '../theme/fonts';
 import { useCosmicTheme } from '../theme/ThemeContext';
 import { getLifePathNumber } from '../utils/numerology';
+import { isAtLeastAge } from '../utils/date';
 import { getZodiacSignFromDob } from '../utils/zodiac';
 
 interface OnboardingScreenProps {
@@ -50,6 +51,10 @@ export function OnboardingScreen({ onComplete }: OnboardingScreenProps) {
     }
     if (!hasValidDob) {
       setError('Please select your date of birth.');
+      return;
+    }
+    if (!isAtLeastAge(dob, 13)) {
+      setError('You must be at least 13 years old to use Daily Horoscope.');
       return;
     }
 

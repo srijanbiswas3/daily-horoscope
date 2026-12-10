@@ -1,0 +1,242 @@
+import { Ionicons } from '@expo/vector-icons';
+import React, { useState } from 'react';
+import {
+  Modal,
+  Pressable,
+  ScrollView,
+  StyleSheet,
+  Text,
+  View,
+} from 'react-native';
+import { SafeAreaView } from 'react-native-safe-area-context';
+import { COLORS } from '../theme/colors';
+import { FONTS } from '../theme/fonts';
+import { useCosmicTheme } from '../theme/ThemeContext';
+import { CosmicBackdrop } from './CosmicBackdrop';
+
+export type LegalTab = 'privacy' | 'terms' | 'disclaimer';
+
+interface LegalModalProps {
+  visible: boolean;
+  initialTab?: LegalTab;
+  onClose: () => void;
+}
+
+export function LegalModal({
+  visible,
+  initialTab = 'privacy',
+  onClose,
+}: LegalModalProps) {
+  const { theme } = useCosmicTheme();
+  const [tab, setTab] = useState<LegalTab>(initialTab);
+
+  return (
+    <Modal
+      visible={visible}
+      animationType="slide"
+      onRequestClose={onClose}
+    >
+      <CosmicBackdrop>
+        <SafeAreaView style={styles.root} edges={['top', 'bottom']}>
+          <View style={styles.shell}>
+            <View style={styles.header}>
+              <Text style={styles.title}>Legal & Privacy</Text>
+              <Pressable
+                accessibilityRole="button"
+                accessibilityLabel="Close legal information"
+                onPress={onClose}
+                style={styles.closeBtn}
+              >
+                <Ionicons name="close" size={22} color={COLORS.textPrimary} />
+              </Pressable>
+            </View>
+
+            <View style={styles.tabRow}>
+              {(
+                [
+                  { id: 'privacy', label: 'Privacy Policy' },
+                  { id: 'terms', label: 'Terms' },
+                  { id: 'disclaimer', label: 'Disclaimer' },
+                ] as const
+              ).map((item) => {
+                const active = tab === item.id;
+                return (
+                  <Pressable
+                    key={item.id}
+                    accessibilityRole="tab"
+                    accessibilityState={{ selected: active }}
+                    onPress={() => setTab(item.id)}
+                    style={[
+                      styles.tabPill,
+                      active && { backgroundColor: theme.accent, borderColor: theme.accent },
+                    ]}
+                  >
+                    <Text
+                      style={[
+                        styles.tabText,
+                        active && { color: theme.bg, fontWeight: '700' },
+                      ]}
+                    >
+                      {item.label}
+                    </Text>
+                  </Pressable>
+                );
+              })}
+            </View>
+
+            <ScrollView
+              contentContainerStyle={styles.content}
+              showsVerticalScrollIndicator={false}
+            >
+              {tab === 'privacy' ? (
+                <View style={styles.section}>
+                  <Text style={styles.heading}>Privacy Policy</Text>
+                  <Text style={styles.meta}>Effective Date: December 2026</Text>
+                  <Text style={styles.body}>
+                    Daily Horoscope ("we", "our") respects your privacy. This policy explains how we collect, use, and protect your information.
+                  </Text>
+                  <Text style={styles.subheading}>1. Information We Collect</Text>
+                  <Text style={styles.body}>
+                    • Birth Details: Name, date of birth (13+ required), optional birth time, and optional birth city/coordinates used to calculate your Sun, Moon, Rising, Vedic Kundli, and Numerology readings.{'\n'}
+                    • Account Info: Email address and authentication ID when you sign up via Supabase Auth.{'\n'}
+                    • App Activity: Daily check-in streaks, Cosmic Token balance, unlocked insights, and optional questions asked in Ask the Stars.
+                  </Text>
+                  <Text style={styles.subheading}>2. Third-Party Services</Text>
+                  <Text style={styles.body}>
+                    • Supabase: Cloud authentication and encrypted profile/token storage.{'\n'}
+                    • Stripe / App Stores: Payment processing (we never store your full card number).{'\n'}
+                    • AI Providers (Google Gemini / OpenAI): Processes your Ask the Stars questions and sign context to generate responses.{'\n'}
+                    • OpenStreetMap Nominatim: Geocodes optional birth city searches into coordinates.
+                  </Text>
+                  <Text style={styles.subheading}>3. Age Requirement & Deletion</Text>
+                  <Text style={styles.body}>
+                    You must be at least 13 years old (or the minimum digital consent age in your region) to use this app. You can permanently delete your cloud account and profile data anytime from You → Delete Account.
+                  </Text>
+                </View>
+              ) : null}
+
+              {tab === 'terms' ? (
+                <View style={styles.section}>
+                  <Text style={styles.heading}>Terms of Service</Text>
+                  <Text style={styles.meta}>Last Updated: December 2026</Text>
+                  <Text style={styles.body}>
+                    By accessing or using Daily Horoscope, you agree to these Terms.
+                  </Text>
+                  <Text style={styles.subheading}>1. Accounts & Cosmic Tokens</Text>
+                  <Text style={styles.body}>
+                    New signed-up accounts receive 15 Cosmic Tokens and can earn 1 daily check-in token per day. Cosmic Tokens have no cash value, are non-transferable, and are tied to your account.
+                  </Text>
+                  <Text style={styles.subheading}>2. Subscriptions & Payments</Text>
+                  <Text style={styles.body}>
+                    Cosmic Plus subscriptions renew automatically unless canceled at least 24 hours before the end of the current billing period via your payment provider (App Store, Google Play, or Stripe billing portal).
+                  </Text>
+                  <Text style={styles.subheading}>3. Acceptable Use</Text>
+                  <Text style={styles.body}>
+                    You agree not to abuse API endpoints, bypass server-side token checks, or use automated scraping against the service.
+                  </Text>
+                </View>
+              ) : null}
+
+              {tab === 'disclaimer' ? (
+                <View style={styles.section}>
+                  <Text style={styles.heading}>Astrology & Entertainment Disclaimer</Text>
+                  <Text style={styles.body}>
+                    All horoscopes, Vedic/Western natal charts, doshas, numerology/Mulank insights, compatibility scores, and AI-generated Ask the Stars answers are provided strictly for entertainment, self-reflection, and personal wellness inspiration.
+                  </Text>
+                  <Text style={styles.body}>
+                    Nothing in Daily Horoscope constitutes medical, psychological, financial, investment, or legal advice. Always consult qualified professionals for important life, health, or financial decisions.
+                  </Text>
+                </View>
+              ) : null}
+            </ScrollView>
+          </View>
+        </SafeAreaView>
+      </CosmicBackdrop>
+    </Modal>
+  );
+}
+
+const styles = StyleSheet.create({
+  root: {
+    flex: 1,
+    alignItems: 'center',
+  },
+  shell: {
+    flex: 1,
+    width: '100%',
+    maxWidth: 520,
+    paddingHorizontal: 20,
+    paddingTop: 12,
+  },
+  header: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    marginBottom: 14,
+  },
+  title: {
+    fontFamily: FONTS.display,
+    fontSize: 20,
+    color: COLORS.textPrimary,
+  },
+  closeBtn: {
+    width: 38,
+    height: 38,
+    borderRadius: 19,
+    backgroundColor: 'rgba(255,255,255,0.08)',
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  tabRow: {
+    flexDirection: 'row',
+    gap: 8,
+    marginBottom: 16,
+  },
+  tabPill: {
+    flex: 1,
+    paddingVertical: 9,
+    borderRadius: 999,
+    borderWidth: 1,
+    borderColor: 'rgba(255,255,255,0.16)',
+    backgroundColor: 'rgba(255,255,255,0.05)',
+    alignItems: 'center',
+  },
+  tabText: {
+    fontFamily: FONTS.body,
+    fontSize: 12.5,
+    color: COLORS.textSecondary,
+  },
+  content: {
+    paddingBottom: 32,
+  },
+  section: {
+    gap: 10,
+    backgroundColor: 'rgba(18, 13, 42, 0.72)',
+    borderRadius: 18,
+    padding: 18,
+    borderWidth: 1,
+    borderColor: 'rgba(255,255,255,0.1)',
+  },
+  heading: {
+    fontFamily: FONTS.display,
+    fontSize: 18,
+    color: COLORS.textPrimary,
+  },
+  meta: {
+    fontFamily: FONTS.body,
+    fontSize: 12,
+    color: COLORS.textMuted,
+  },
+  subheading: {
+    fontFamily: FONTS.bodySemiBold,
+    fontSize: 14,
+    color: COLORS.accent,
+    marginTop: 6,
+  },
+  body: {
+    fontFamily: FONTS.body,
+    fontSize: 13.5,
+    lineHeight: 20,
+    color: COLORS.textSecondary,
+  },
+});

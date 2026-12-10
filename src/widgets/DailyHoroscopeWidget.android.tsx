@@ -1,4 +1,4 @@
-import { Box, Button, Column, Row, Spacer, Text } from '@expo/ui/jetpack-compose';
+import { Box, Button, Column, Image, Row, Spacer, Text } from '@expo/ui/jetpack-compose';
 import {
   background,
   cornerRadius,
@@ -17,42 +17,37 @@ const DailyHoroscopeWidget = createWidget<DailyHoroscopeWidgetProps>(
     'widget';
     const signName = props?.signName || 'Daily Horoscope';
     const streak = props?.streak ?? 0;
+    const moonSummary = props?.moonSummary || '🌙 Lunar Sky';
     const teaserLine =
-      props?.teaserLine || 'Tap to view today’s horoscope...';
+      props?.teaserLine ||
+      'Your daily cosmic forecast is ready — tap to reveal your full reading...';
 
     return (
       <Button
         modifiers={[fillMaxSize(), cornerRadius(22)]}
-        colors={{ containerColor: '#2E215E' }}
+        colors={{ containerColor: '#00000000' }}
         onClick={() => {}}
       >
-        <Box
-          modifiers={[
-            fillMaxSize(),
-            background('#2E215E'),
-            cornerRadius(22),
-            paddingAll(2),
-          ]}
-        >
+        <Box modifiers={[fillMaxSize(), cornerRadius(22)]}>
+          <Image
+            source={{ uri: 'widget_bg_horoscope' }}
+            contentScale="fillBounds"
+            modifiers={[fillMaxSize(), cornerRadius(22)]}
+          />
           <Column
-            modifiers={[
-              fillMaxSize(),
-              background('#110C29'),
-              cornerRadius(20),
-              paddingAll(14),
-            ]}
+            modifiers={[fillMaxSize(), paddingAll(14)]}
             verticalArrangement="spaceBetween"
           >
             <Row modifiers={[fillMaxWidth()]} verticalAlignment="center">
               <Box
                 modifiers={[
-                  background('#241A4E'),
+                  background('#362375'),
                   cornerRadius(999),
                   padding(10, 4, 10, 4),
                 ]}
               >
                 <Text
-                  color="#E8C97A"
+                  color="#F4D37C"
                   maxLines={1}
                   style={{ fontSize: 11, fontWeight: '700', letterSpacing: 0.6 }}
                 >
@@ -62,7 +57,7 @@ const DailyHoroscopeWidget = createWidget<DailyHoroscopeWidgetProps>(
               <Spacer modifiers={[weight(1)]} />
               <Box
                 modifiers={[
-                  background('#1F1642'),
+                  background('#261A54'),
                   cornerRadius(999),
                   padding(9, 4, 9, 4),
                 ]}
@@ -78,22 +73,42 @@ const DailyHoroscopeWidget = createWidget<DailyHoroscopeWidgetProps>(
             </Row>
 
             <Column modifiers={[fillMaxWidth()]}>
+              <Row modifiers={[fillMaxWidth(), padding(0, 0, 0, 3)]} verticalAlignment="center">
+                <Text
+                  color="#C8BDF2"
+                  maxLines={1}
+                  style={{ fontSize: 10, fontWeight: '700', letterSpacing: 0.8 }}
+                >
+                  TODAY’S FORECAST
+                </Text>
+                <Spacer modifiers={[weight(1)]} />
+                <Text
+                  color="#E8C97A"
+                  maxLines={1}
+                  style={{ fontSize: 10, fontWeight: '600' }}
+                >
+                  {moonSummary}
+                </Text>
+              </Row>
               <Text
-                color="#B7AEE0"
-                maxLines={1}
-                style={{ fontSize: 10, fontWeight: '700', letterSpacing: 0.8 }}
-              >
-                TODAY’S READING
-              </Text>
-              <Text
-                color="#F5EFE6"
-                maxLines={2}
+                color="#F8F3EC"
+                maxLines={3}
                 overflow="ellipsis"
                 style={{ fontSize: 13, fontWeight: '500', lineHeight: 18 }}
               >
                 {teaserLine}
               </Text>
             </Column>
+
+            <Row modifiers={[fillMaxWidth()]} verticalAlignment="center">
+              <Text
+                color="#A699D9"
+                maxLines={1}
+                style={{ fontSize: 10.5, fontWeight: '600' }}
+              >
+                Tap for full reading & lucky insights →
+              </Text>
+            </Row>
           </Column>
         </Box>
       </Button>
@@ -102,8 +117,8 @@ const DailyHoroscopeWidget = createWidget<DailyHoroscopeWidgetProps>(
   {
     signName: 'Daily Horoscope',
     streak: 0,
-    moonSummary: '🌙 Today',
-    teaserLine: 'Tap to view today’s horoscope...',
+    moonSummary: '🌙 Lunar Sky',
+    teaserLine: 'Your daily cosmic forecast is ready — tap to reveal your full reading...',
     deepLinkUrl: 'dailyhoroscope://today?from=widget',
   }
 );

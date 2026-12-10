@@ -164,6 +164,7 @@ export function TodayScreen({
             sign: sign.id,
             period: activeTimeframe.period,
             day: activeTimeframe.period === 'daily' ? 'today' : undefined,
+            system,
           },
           { forceRefresh }
         );

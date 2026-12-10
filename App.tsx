@@ -260,6 +260,7 @@ export default function App() {
     }
     setProfile(saved);
     setShowOnboardingModal(false);
+    syncNativeWidgetFromStorage().catch(() => {});
   };
 
   const handleSpendToken = async (

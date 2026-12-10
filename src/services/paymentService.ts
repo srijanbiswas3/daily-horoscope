@@ -27,6 +27,17 @@ export async function startPaymentGatewayCheckout(params: {
   couponCode?: string;
   streakDays?: number;
 }): Promise<CheckoutSessionResult> {
+  if (
+    Platform.OS !== 'web' &&
+    process.env.EXPO_PUBLIC_ALLOW_WEB_CHECKOUT_ON_NATIVE !== 'true'
+  ) {
+    return {
+      gatewayConfigured: false,
+      error:
+        'Mobile store builds require native In-App Purchases (Apple StoreKit / Google Play Billing). Use Web checkout or configure RevenueCat IAP keys before store submission.',
+    };
+  }
+
   const returnUrl =
     Platform.OS === 'web' && typeof window !== 'undefined'
       ? window.location.origin

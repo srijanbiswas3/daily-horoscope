@@ -19,6 +19,7 @@ import { FONTS } from '../theme/fonts';
 import { useCosmicTheme } from '../theme/ThemeContext';
 import { CosmicBackdrop } from './CosmicBackdrop';
 import { CosmicTokenIcon } from './CosmicIcons';
+import { LegalModal, LegalTab } from './LegalModal';
 
 interface PaywallModalProps {
   visible: boolean;
@@ -100,6 +101,7 @@ export function PaywallModal({
   const [couponCode, setCouponCode] = useState('');
   const [couponError, setCouponError] = useState<string | null>(null);
   const [gatewayNotice, setGatewayNotice] = useState<string | null>(null);
+  const [legalTab, setLegalTab] = useState<LegalTab | null>(null);
 
   const hasLoyaltyDiscount = currentStreak >= 20;
   const activeCombo =
@@ -447,9 +449,33 @@ export function PaywallModal({
                   </View>
                 </>
               )}
+
+              <View style={styles.legalFooter}>
+                <Text style={styles.legalRenewalNote}>
+                  Subscriptions auto-renew unless canceled at least 24 hours before renewal. For entertainment & personal reflection only.
+                </Text>
+                <View style={styles.legalLinksRow}>
+                  <Pressable onPress={() => setLegalTab('privacy')}>
+                    <Text style={styles.legalLink}>Privacy Policy</Text>
+                  </Pressable>
+                  <Text style={styles.legalDot}>·</Text>
+                  <Pressable onPress={() => setLegalTab('terms')}>
+                    <Text style={styles.legalLink}>Terms</Text>
+                  </Pressable>
+                  <Text style={styles.legalDot}>·</Text>
+                  <Pressable onPress={() => setLegalTab('disclaimer')}>
+                    <Text style={styles.legalLink}>Disclaimer</Text>
+                  </Pressable>
+                </View>
+              </View>
             </ScrollView>
           </View>
         </View>
+        <LegalModal
+          visible={legalTab !== null}
+          initialTab={legalTab ?? 'terms'}
+          onClose={() => setLegalTab(null)}
+        />
       </CosmicBackdrop>
     </Modal>
   );
@@ -750,5 +776,31 @@ const styles = StyleSheet.create({
     fontSize: 14,
     fontWeight: '700',
     color: COLORS.accent,
+  },
+  legalFooter: {
+    gap: 8,
+    paddingTop: 6,
+    alignItems: 'center',
+  },
+  legalRenewalNote: {
+    fontSize: 11.5,
+    lineHeight: 16,
+    color: COLORS.textMuted,
+    textAlign: 'center',
+  },
+  legalLinksRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: 8,
+  },
+  legalLink: {
+    fontSize: 12,
+    color: COLORS.textSecondary,
+    textDecorationLine: 'underline',
+  },
+  legalDot: {
+    fontSize: 12,
+    color: COLORS.textMuted,
   },
 });

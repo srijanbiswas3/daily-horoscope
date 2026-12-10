@@ -371,3 +371,21 @@ drop trigger if exists on_auth_user_created on auth.users;
 create trigger on_auth_user_created
   after insert on auth.users
   for each row execute function public.handle_new_auth_user();
+
+-- 10. Server-Cached Daily/Weekly/Monthly Readings (1 AI/commercial generation per sign+system+day)
+create table if not exists public.daily_readings (
+  reading_date date not null,
+  system text not null check (system in ('vedic', 'western')),
+  sign text not null,
+  period text not null check (period in ('daily', 'weekly', 'monthly')),
+  reading_text text not null,
+  provider text not null default 'cosmic-engine',
+  created_at timestamptz not null default now(),
+  primary key (reading_date, system, sign, period)
+);
+
+alter table public.daily_readings enable row level security;
+
+create policy "Anyone can read daily readings"
+  on public.daily_readings for select
+  using (true);

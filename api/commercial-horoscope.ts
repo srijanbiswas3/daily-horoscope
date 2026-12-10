@@ -1,6 +1,7 @@
-// Commercial Astrology API Proxy (Vercel Serverless Function)
-// Supports Navamsha (10,000 free calls/mo, $12/mo commercial) or Prokerala (5,000 free credits/mo, $19/mo commercial)
-// Set NAVAMSHA_API_KEY or PROKERALA_CLIENT_ID + PROKERALA_CLIENT_SECRET in Vercel Environment Variables.
+// Commercial & Server-Cached Astrology API Proxy (Vercel Serverless Function)
+// 1) Checks Supabase `public.daily_readings` cache for (reading_date, system, sign, period).
+// 2) On cache miss, uses NAVAMSHA_API_KEY, PROKERALA_CLIENT_ID/SECRET, GEMINI_API_KEY, or OPENAI_API_KEY,
+//    then caches the reading in Supabase so 1 generation serves all users for that sign+system+day.
 
 interface ReqLike {
   method?: string;
@@ -14,6 +15,95 @@ interface ResLike {
   end: () => void;
 }
 
+const ALLOWED_SIGNS = new Set([
+  'aries',
+  'taurus',
+  'gemini',
+  'cancer',
+  'leo',
+  'virgo',
+  'libra',
+  'scorpio',
+  'sagittarius',
+  'capricorn',
+  'aquarius',
+  'pisces',
+]);
+
+function resolveReadingDate(dayParam?: string): string {
+  const now = new Date();
+  if (dayParam === 'yesterday') {
+    now.setUTCDate(now.getUTCDate() - 1);
+  } else if (dayParam === 'tomorrow') {
+    now.setUTCDate(now.getUTCDate() + 1);
+  }
+  return now.toISOString().slice(0, 10);
+}
+
+async function generateWithAi(params: {
+  sign: string;
+  system: 'vedic' | 'western';
+  period: 'daily' | 'weekly' | 'monthly';
+  readingDate: string;
+  geminiKey?: string;
+  openaiKey?: string;
+}): Promise<{ text: string; provider: string } | null> {
+  const systemTone =
+    params.system === 'vedic'
+      ? 'Vedic (Sidereal Lahiri / Jyotish) perspective referencing Rashi energy, karma, and mindful timing'
+      : 'Western (Tropical) astrology perspective referencing Sun/planetary transits, mindset, and relationships';
+
+  const prompt = `Write a concise, engaging ${params.period} horoscope for ${params.sign.toUpperCase()} for ${params.readingDate} using a ${systemTone}. Keep it 3-4 sentences (55-85 words), grounded, relatable, modern, and practical. No markdown, no bullet points, no hashtags.`;
+
+  if (params.geminiKey) {
+    const model = process.env.GEMINI_MODEL?.trim() || 'gemini-2.5-flash';
+    const res = await fetch(
+      `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(model)}:generateContent?key=${encodeURIComponent(params.geminiKey)}`,
+      {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          contents: [{ role: 'user', parts: [{ text: prompt }] }],
+          generationConfig: { temperature: 0.75, maxOutputTokens: 220 },
+        }),
+      }
+    );
+    if (res.ok) {
+      const json = (await res.json()) as {
+        candidates?: { content?: { parts?: { text?: string }[] } }[];
+      };
+      const text = json.candidates?.[0]?.content?.parts?.[0]?.text?.trim();
+      if (text) return { text, provider: 'Cosmic AI (Gemini)' };
+    }
+  }
+
+  if (params.openaiKey) {
+    const model = process.env.OPENAI_MODEL?.trim() || 'gpt-4o-mini';
+    const res = await fetch('https://api.openai.com/v1/chat/completions', {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        Authorization: `Bearer ${params.openaiKey}`,
+      },
+      body: JSON.stringify({
+        model,
+        messages: [{ role: 'user', content: prompt }],
+        temperature: 0.75,
+        max_tokens: 200,
+      }),
+    });
+    if (res.ok) {
+      const json = (await res.json()) as {
+        choices?: { message?: { content?: string } }[];
+      };
+      const text = json.choices?.[0]?.message?.content?.trim();
+      if (text) return { text, provider: 'Cosmic AI (OpenAI)' };
+    }
+  }
+
+  return null;
+}
+
 export default async function handler(req: ReqLike, res: ResLike) {
   res.setHeader('Access-Control-Allow-Origin', '*');
   res.setHeader('Access-Control-Allow-Methods', 'GET, OPTIONS');
@@ -24,22 +114,76 @@ export default async function handler(req: ReqLike, res: ResLike) {
     return;
   }
 
+  const rawSign = (req.query?.sign ?? 'aries').toLowerCase().trim();
+  const sign = ALLOWED_SIGNS.has(rawSign) ? rawSign : 'aries';
+  const system: 'vedic' | 'western' =
+    req.query?.system === 'western' ? 'western' : 'vedic';
+  const period: 'daily' | 'weekly' | 'monthly' =
+    req.query?.period === 'weekly' || req.query?.period === 'monthly'
+      ? req.query.period
+      : 'daily';
+  const readingDate = resolveReadingDate(req.query?.day);
+
+  const supabaseUrl = process.env.SUPABASE_URL?.trim();
+  const serviceKey = process.env.SUPABASE_SERVICE_ROLE_KEY?.trim();
   const navamshaKey = process.env.NAVAMSHA_API_KEY?.trim();
   const prokeralaId = process.env.PROKERALA_CLIENT_ID?.trim();
   const prokeralaSecret = process.env.PROKERALA_CLIENT_SECRET?.trim();
+  const geminiKey = process.env.GEMINI_API_KEY?.trim();
+  const openaiKey = process.env.OPENAI_API_KEY?.trim();
 
-  if (!navamshaKey && (!prokeralaId || !prokeralaSecret)) {
+  // 1. Check Supabase cache first
+  if (supabaseUrl && serviceKey) {
+    try {
+      const cacheRes = await fetch(
+        `${supabaseUrl.replace(/\/$/, '')}/rest/v1/daily_readings?select=reading_text,provider&reading_date=eq.${readingDate}&system=eq.${system}&sign=eq.${sign}&period=eq.${period}&limit=1`,
+        {
+          headers: {
+            apikey: serviceKey,
+            Authorization: `Bearer ${serviceKey}`,
+          },
+        }
+      );
+      if (cacheRes.ok) {
+        const rows = (await cacheRes.json()) as {
+          reading_text?: string;
+          provider?: string;
+        }[];
+        const hit = rows?.[0];
+        if (hit?.reading_text) {
+          res.status(200).json({
+            commercialConfigured: true,
+            cached: true,
+            provider: hit.provider || 'Cosmic Daily Engine',
+            dateLabel: readingDate,
+            readingText: hit.reading_text,
+          });
+          return;
+        }
+      }
+    } catch {
+      // Continue to upstream generation on cache miss/error
+    }
+  }
+
+  if (
+    !navamshaKey &&
+    (!prokeralaId || !prokeralaSecret) &&
+    !geminiKey &&
+    !openaiKey
+  ) {
     res.status(200).json({
       commercialConfigured: false,
-      supportedProviders: ['navamsha', 'prokerala'],
+      supportedProviders: ['navamsha', 'prokerala', 'gemini', 'openai'],
     });
     return;
   }
 
-  const sign = (req.query?.sign ?? 'aries').toLowerCase();
-
   try {
-    if (navamshaKey) {
+    let readingText = '';
+    let provider = 'Cosmic Daily Engine';
+
+    if (navamshaKey && system === 'vedic') {
       const upstream = await fetch(
         `https://api.navamsha.in/v1/horoscope/daily?sign=${encodeURIComponent(sign)}`,
         {
@@ -49,42 +193,93 @@ export default async function handler(req: ReqLike, res: ResLike) {
           },
         }
       );
-      if (!upstream.ok) {
-        throw new Error(`Navamsha API error (${upstream.status})`);
+      if (upstream.ok) {
+        const data = (await upstream.json()) as {
+          prediction?: string;
+          horoscope?: string;
+        };
+        readingText = (data.prediction || data.horoscope || '').trim();
+        provider = 'Navamsha Vedic';
       }
-      const data = await upstream.json();
-      res.status(200).json({ commercialConfigured: true, provider: 'navamsha', data });
+    } else if (prokeralaId && prokeralaSecret) {
+      const tokenRes = await fetch('https://api.prokerala.com/token', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
+        body: new URLSearchParams({
+          grant_type: 'client_credentials',
+          client_id: prokeralaId,
+          client_secret: prokeralaSecret,
+        }).toString(),
+      });
+      if (tokenRes.ok) {
+        const tokenJson = (await tokenRes.json()) as { access_token?: string };
+        const horoscopeRes = await fetch(
+          `https://api.prokerala.com/v2/horoscope/daily?sign=${encodeURIComponent(sign)}&datetime=${encodeURIComponent(new Date().toISOString())}`,
+          {
+            headers: {
+              Accept: 'application/json',
+              Authorization: `Bearer ${tokenJson.access_token}`,
+            },
+          }
+        );
+        if (horoscopeRes.ok) {
+          const data = (await horoscopeRes.json()) as {
+            data?: { daily_prediction?: { prediction?: string } };
+          };
+          readingText = data.data?.daily_prediction?.prediction?.trim() || '';
+          provider = 'Prokerala';
+        }
+      }
+    }
+
+    if (!readingText && (geminiKey || openaiKey)) {
+      const ai = await generateWithAi({
+        sign,
+        system,
+        period,
+        readingDate,
+        geminiKey,
+        openaiKey,
+      });
+      if (ai) {
+        readingText = ai.text;
+        provider = ai.provider;
+      }
+    }
+
+    if (!readingText) {
+      res.status(200).json({ commercialConfigured: false });
       return;
     }
 
-    // Prokerala OAuth2 client_credentials token exchange
-    const tokenRes = await fetch('https://api.prokerala.com/token', {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
-      body: new URLSearchParams({
-        grant_type: 'client_credentials',
-        client_id: prokeralaId!,
-        client_secret: prokeralaSecret!,
-      }).toString(),
-    });
-    if (!tokenRes.ok) {
-      throw new Error(`Prokerala auth failed (${tokenRes.status})`);
-    }
-    const tokenJson = (await tokenRes.json()) as { access_token?: string };
-    const horoscopeRes = await fetch(
-      `https://api.prokerala.com/v2/horoscope/daily?sign=${encodeURIComponent(sign)}&datetime=${encodeURIComponent(new Date().toISOString())}`,
-      {
+    // Store in Supabase cache so all users of this sign+system+day share 1 generation
+    if (supabaseUrl && serviceKey) {
+      await fetch(`${supabaseUrl.replace(/\/$/, '')}/rest/v1/daily_readings`, {
+        method: 'POST',
         headers: {
-          Accept: 'application/json',
-          Authorization: `Bearer ${tokenJson.access_token}`,
+          'Content-Type': 'application/json',
+          apikey: serviceKey,
+          Authorization: `Bearer ${serviceKey}`,
+          Prefer: 'resolution=merge-duplicates',
         },
-      }
-    );
-    if (!horoscopeRes.ok) {
-      throw new Error(`Prokerala API error (${horoscopeRes.status})`);
+        body: JSON.stringify({
+          reading_date: readingDate,
+          system,
+          sign,
+          period,
+          reading_text: readingText,
+          provider,
+        }),
+      }).catch(() => {});
     }
-    const data = await horoscopeRes.json();
-    res.status(200).json({ commercialConfigured: true, provider: 'prokerala', data });
+
+    res.status(200).json({
+      commercialConfigured: true,
+      cached: false,
+      provider,
+      dateLabel: readingDate,
+      readingText,
+    });
   } catch (err) {
     res.status(502).json({
       commercialConfigured: true,

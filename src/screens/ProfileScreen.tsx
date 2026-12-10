@@ -16,6 +16,7 @@ import { BirthTimeField } from '../components/BirthTimeField';
 import { CosmicTokenIcon } from '../components/CosmicIcons';
 import { DobField } from '../components/DobField';
 import { InfoTooltipButton } from '../components/InfoTooltipButton';
+import { LegalModal, LegalTab } from '../components/LegalModal';
 import { SignBadge } from '../components/SignBadge';
 import { getSupabaseClient, isSupabaseConfigured } from '../lib/supabase';
 import {
@@ -45,6 +46,7 @@ import { FONTS } from '../theme/fonts';
 import { useCosmicTheme } from '../theme/ThemeContext';
 import { useAstrologySystem } from '../context/AstrologyContext';
 import { calculateMoonSign, calculateRisingSign, calculateSunSign } from '../utils/astronomy';
+import { isAtLeastAge } from '../utils/date';
 import { getPersonalizedChartData, PlanetBody } from '../api/natalChartService';
 import { getZodiacSignById, getZodiacSignFromDob, ZodiacSignId } from '../utils/zodiac';
 
@@ -111,6 +113,7 @@ export function ProfileScreen({
   const [alreadyRedeemedRef, setAlreadyRedeemedRef] = useState<boolean>(false);
   const [statusMessage, setStatusMessage] = useState<string | null>(null);
   const [previewMoon, setPreviewMoon] = useState<PlanetBody | null>(null);
+  const [legalTab, setLegalTab] = useState<LegalTab | null>(null);
 
   useEffect(() => {
     loadNotificationsEnabled().then(setNotifEnabled);
@@ -209,6 +212,10 @@ export function ProfileScreen({
     }
     if (!hasValidDob) {
       setStatusMessage('Please select your date of birth.');
+      return;
+    }
+    if (!isAtLeastAge(dob, 13)) {
+      setStatusMessage('You must be at least 13 years old to use Daily Horoscope.');
       return;
     }
 
@@ -663,6 +670,24 @@ export function ProfileScreen({
             >
               <Text style={styles.dangerBtnText}>Delete Account</Text>
             </Pressable>
+            <View style={{ flexDirection: 'row', justifyContent: 'center', gap: 10, paddingTop: 6, flexWrap: 'wrap' }}>
+              <Pressable onPress={() => setLegalTab('privacy')}>
+                <Text style={{ fontSize: 12, color: COLORS.textSecondary, textDecorationLine: 'underline' }}>Privacy Policy</Text>
+              </Pressable>
+              <Text style={{ fontSize: 12, color: COLORS.textMuted }}>·</Text>
+              <Pressable onPress={() => setLegalTab('terms')}>
+                <Text style={{ fontSize: 12, color: COLORS.textSecondary, textDecorationLine: 'underline' }}>Terms</Text>
+              </Pressable>
+              <Text style={{ fontSize: 12, color: COLORS.textMuted }}>·</Text>
+              <Pressable onPress={() => setLegalTab('disclaimer')}>
+                <Text style={{ fontSize: 12, color: COLORS.textSecondary, textDecorationLine: 'underline' }}>Disclaimer</Text>
+              </Pressable>
+            </View>
+            <LegalModal
+              visible={legalTab !== null}
+              initialTab={legalTab ?? 'privacy'}
+              onClose={() => setLegalTab(null)}
+            />
           </View>
         ) : (
           <View style={styles.authBlock}>

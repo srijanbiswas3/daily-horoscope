@@ -14,6 +14,45 @@ const WIDGET_INFO_XMLS = [
   'big_three_widget_info.xml',
 ];
 
+const WIDGET_GRADIENT_DRAWABLES = {
+  'widget_bg_horoscope.xml': `<?xml version="1.0" encoding="utf-8"?>
+<shape xmlns:android="http://schemas.android.com/apk/res/android" android:shape="rectangle">
+  <gradient
+    android:type="linear"
+    android:angle="315"
+    android:startColor="#2F1C6A"
+    android:centerColor="#17103B"
+    android:endColor="#09071A" />
+  <corners android:radius="22dp" />
+  <stroke android:width="1.5dp" android:color="#6D52B5" />
+</shape>
+`,
+  'widget_bg_moon.xml': `<?xml version="1.0" encoding="utf-8"?>
+<shape xmlns:android="http://schemas.android.com/apk/res/android" android:shape="rectangle">
+  <gradient
+    android:type="linear"
+    android:angle="315"
+    android:startColor="#1E2B68"
+    android:centerColor="#11153B"
+    android:endColor="#08071A" />
+  <corners android:radius="22dp" />
+  <stroke android:width="1.5dp" android:color="#5368B8" />
+</shape>
+`,
+  'widget_bg_big3.xml': `<?xml version="1.0" encoding="utf-8"?>
+<shape xmlns:android="http://schemas.android.com/apk/res/android" android:shape="rectangle">
+  <gradient
+    android:type="linear"
+    android:angle="315"
+    android:startColor="#3A1E6B"
+    android:centerColor="#1C103E"
+    android:endColor="#0A071B" />
+  <corners android:radius="22dp" />
+  <stroke android:width="1.5dp" android:color="#825EC2" />
+</shape>
+`,
+};
+
 function buildProviderSource(widgetName) {
   const className = `${widgetName}Provider`;
   return `package com.dailyhoroscope.app
@@ -118,6 +157,14 @@ if (System.properties['os.name'].toLowerCase().contains('windows')) {
             fs.writeFileSync(xmlPath, updatedXml, 'utf8');
           }
         }
+      }
+
+      const drawableDir = path.join(projectRoot, 'app', 'src', 'main', 'res', 'drawable');
+      if (!fs.existsSync(drawableDir)) {
+        fs.mkdirSync(drawableDir, { recursive: true });
+      }
+      for (const [fileName, xmlContent] of Object.entries(WIDGET_GRADIENT_DRAWABLES)) {
+        fs.writeFileSync(path.join(drawableDir, fileName), xmlContent, 'utf8');
       }
 
       return modConfig;
