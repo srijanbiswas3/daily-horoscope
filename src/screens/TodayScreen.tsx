@@ -38,6 +38,7 @@ import { COLORS } from '../theme/colors';
 import { FONTS } from '../theme/fonts';
 import { useCosmicTheme } from '../theme/ThemeContext';
 import { useAstrologySystem } from '../context/AstrologyContext';
+import { useLanguage } from '../context/LanguageContext';
 import {
   calculateMoonSign,
   calculateRisingSign,
@@ -87,6 +88,13 @@ export function TodayScreen({
 }: TodayScreenProps) {
   const { theme } = useCosmicTheme();
   const { system, toggleSystem } = useAstrologySystem();
+  const { language, t } = useLanguage();
+  const greetingText = (() => {
+    const h = new Date().getHours();
+    if (h < 12) return t.greetings.morning;
+    if (h < 17) return t.greetings.afternoon;
+    return t.greetings.evening;
+  })();
   const [selectedKey, setSelectedKey] = useState<string>('today');
   const [reading, setReading] = useState<HoroscopeReading | null>(null);
   const [chartData, setChartData] = useState<PersonalizedChartData | null>(null);
@@ -165,6 +173,7 @@ export function TodayScreen({
             period: activeTimeframe.period,
             day: activeTimeframe.period === 'daily' ? 'today' : undefined,
             system,
+            language,
           },
           { forceRefresh }
         );
@@ -221,6 +230,7 @@ export function TodayScreen({
 
             const aiData = await fetchAiHoroscope({
               sign: sign.name,
+              language,
               element: sign.element,
               rulingPlanet: sign.rulingPlanet,
               quality: sign.quality,
@@ -273,6 +283,7 @@ export function TodayScreen({
       userId,
       isPremium,
       system,
+      language,
     ]
   );
 
@@ -334,7 +345,7 @@ export function TodayScreen({
     return (
       <ScrollView style={styles.scroll} contentContainerStyle={styles.container}>
         <View style={styles.header}>
-          <Text style={styles.greeting}>{getTimeGreeting()}</Text>
+          <Text style={styles.greeting}>{greetingText}</Text>
           <Text style={styles.todayDate}>{formatDisplayDate(new Date())}</Text>
           <View style={styles.triadRow}>
             <View style={styles.triadChip}>
@@ -410,7 +421,7 @@ export function TodayScreen({
         <View style={styles.headerTop}>
           <View style={styles.greetingBlock}>
             <Text style={styles.greeting}>
-              {getTimeGreeting()}, {profile.name.split(' ')[0]}
+              {greetingText}, {profile.name.split(' ')[0]}
             </Text>
             <Text style={styles.todayDate}>{formatDisplayDate(new Date())}</Text>
           </View>
@@ -463,10 +474,7 @@ export function TodayScreen({
           onPress={toggleSystem}
         >
           <Text style={styles.systemHintText}>
-            Not matching?{' '}
-            <Text style={{ color: theme.accent, fontWeight: '600' }}>
-              Try changing to {system === 'vedic' ? 'Western' : 'Vedic'}
-            </Text>
+            {system === 'vedic' ? t.today.switchHintVedic : t.today.switchHintWestern}
           </Text>
         </Pressable>
 
@@ -530,7 +538,11 @@ export function TodayScreen({
                   isActive && { color: theme.bg, fontFamily: FONTS.bodyBold },
                 ]}
               >
-                {item.label}
+                {item.period === 'daily'
+                  ? t.today.daily
+                  : item.period === 'weekly'
+                  ? t.today.weekly
+                  : t.today.monthly}
               </Text>
             </Pressable>
           );

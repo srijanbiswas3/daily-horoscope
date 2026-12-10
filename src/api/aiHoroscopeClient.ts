@@ -36,6 +36,7 @@ export interface AiRequestParams {
   natalSummary?: string;
   activeTransits?: string[];
   question?: string;
+  language?: 'en' | 'hi' | 'es' | 'fr';
 }
 
 const AI_CACHE_PREFIX = 'ai_horoscope_cache_v1:';
@@ -60,7 +61,8 @@ export async function fetchAiHoroscope(
   const isQuestion = Boolean(params.question && params.question.trim().length > 0);
   const localDate = toLocalIsoDate(new Date());
   const timeKey = params.time?.trim() || 'notime';
-  const cacheKey = `${AI_CACHE_PREFIX}${params.sign}:${params.period}:${timeKey}:${localDate}`;
+  const langKey = params.language ?? 'en';
+  const cacheKey = `${AI_CACHE_PREFIX}${langKey}:${params.sign}:${params.period}:${timeKey}:${localDate}`;
 
   if (!isQuestion) {
     try {

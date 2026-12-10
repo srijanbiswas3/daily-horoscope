@@ -17,8 +17,9 @@ const DEFAULT_PROVIDERS: readonly HoroscopeProvider[] = [
 
 function buildLastKnownKey(request: HoroscopeRequest): string {
   const sys = request.system ?? 'vedic';
+  const lang = request.language ?? 'en';
   const dayKey = request.period === 'daily' ? request.day ?? 'today' : 'none';
-  return `${CACHE_PREFIX}last:${sys}:${request.sign}:${request.period}:${dayKey}`;
+  return `${CACHE_PREFIX}last:${lang}:${sys}:${request.sign}:${request.period}:${dayKey}`;
 }
 
 export interface GetHoroscopeOptions {
@@ -36,8 +37,9 @@ export async function getHoroscopeReading(
 ): Promise<HoroscopeReading> {
   const localDate = toLocalIsoDate(new Date());
   const sys = request.system ?? 'vedic';
+  const lang = request.language ?? 'en';
   const dayKey = request.period === 'daily' ? request.day ?? 'today' : 'none';
-  const cacheKey = `${CACHE_PREFIX}${sys}:${request.sign}:${request.period}:${dayKey}:${localDate}`;
+  const cacheKey = `${CACHE_PREFIX}${lang}:${sys}:${request.sign}:${request.period}:${dayKey}:${localDate}`;
   const lastKnownKey = buildLastKnownKey(request);
 
   if (!options.forceRefresh) {

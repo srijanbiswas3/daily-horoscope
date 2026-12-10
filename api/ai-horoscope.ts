@@ -4,6 +4,7 @@
 import { applySecurityCors, checkRateLimit, getClientIp } from './_security';
 
 interface RequestBody {
+  language?: string;
   sign?: string;
   element?: string;
   rulingPlanet?: string;
@@ -128,12 +129,21 @@ interface ResLike {
   end: () => void;
 }
 
-function buildSystemPrompt(): string {
+function buildSystemPrompt(language?: string): string {
+  const langInstruction =
+    language === 'hi'
+      ? 'Respond in natural Hindi (Devanagari script), while keeping Zodiac sign names, Mulank, Kundli, and Cosmic Tokens in English.'
+      : language === 'es'
+      ? 'Respond in natural Spanish, while keeping Zodiac sign names, Mulank, Kundli, and Cosmic Tokens in English.'
+      : language === 'fr'
+      ? 'Respond in natural French, while keeping Zodiac sign names, Mulank, Kundli, and Cosmic Tokens in English.'
+      : 'Respond in English.';
   return [
     'You are an astrology-savvy, witty bestie and cosmic translator.',
     'Rewrite/answer using ONLY the real astrological & numerology facts provided in the prompt plus the live horoscope text.',
     'STRICT GUARDRAILS: Never invent planetary transits, degrees, or medical/legal/financial advice. Never make fatalistic claims. Never label or refer to yourself or the style as "Gen-Z" or any generational label.',
     'Style rules: Speak naturally in a sharp, modern, conversational, relatable voice that feels effortless and witty, include ONE clever cosmic pun, and provide "receipts" (convincing real evidence tying their Name, Birthday, Birth Time if provided, Sun Sign, Element, Ruling Planet, Life Path, Name Destiny, and the live reading together).',
+    langInstruction,
     'Return ONLY valid JSON with keys: vibeCheck (string, 2 sentences), pun (string, 1 punchy pun), receipts (string, 2 sentences citing real evidence), love (string, 1-2 sentences), career (string, 1-2 sentences), money (string, 1-2 sentences), wellness (string, 1-2 sentences), nextMove (string, 1 concrete action), answer (string, direct witty answer if a question was asked, else empty string).',
   ].join(' ');
 }
@@ -278,7 +288,7 @@ export default async function handler(req: ReqLike, res: ResLike) {
     return;
   }
 
-  const systemPrompt = buildSystemPrompt();
+  const systemPrompt = buildSystemPrompt(body.language);
   const userPrompt = buildUserPrompt(body);
 
   try {

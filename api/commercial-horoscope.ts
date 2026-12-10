@@ -45,6 +45,7 @@ async function generateWithAi(params: {
   system: 'vedic' | 'western';
   period: 'daily' | 'weekly' | 'monthly';
   readingDate: string;
+  language: string;
   geminiKey?: string;
   openaiKey?: string;
 }): Promise<{ text: string; provider: string } | null> {
@@ -53,7 +54,16 @@ async function generateWithAi(params: {
       ? 'Vedic (Sidereal Lahiri / Jyotish) perspective referencing Rashi energy, karma, and mindful timing'
       : 'Western (Tropical) astrology perspective referencing Sun/planetary transits, mindset, and relationships';
 
-  const prompt = `Write a concise, engaging ${params.period} horoscope for ${params.sign.toUpperCase()} for ${params.readingDate} using a ${systemTone}. Keep it 3-4 sentences (55-85 words), grounded, relatable, modern, and practical. No markdown, no bullet points, no hashtags.`;
+  const langRule =
+    params.language === 'hi'
+      ? 'Write the response in natural Hindi (Devanagari), keeping the Zodiac sign name in English.'
+      : params.language === 'es'
+      ? 'Write the response in natural Spanish, keeping the Zodiac sign name in English.'
+      : params.language === 'fr'
+      ? 'Write the response in natural French, keeping the Zodiac sign name in English.'
+      : 'Write the response in English.';
+
+  const prompt = `Write a concise, engaging ${params.period} horoscope for ${params.sign.toUpperCase()} for ${params.readingDate} using a ${systemTone}. ${langRule} Keep it 3-4 sentences (55-85 words), grounded, relatable, modern, and practical. No markdown, no bullet points, no hashtags.`;
 
   if (params.geminiKey) {
     const model = process.env.GEMINI_MODEL?.trim() || 'gemini-2.5-flash';
@@ -122,6 +132,9 @@ export default async function handler(req: ReqLike, res: ResLike) {
     req.query?.period === 'weekly' || req.query?.period === 'monthly'
       ? req.query.period
       : 'daily';
+  const language = ['en', 'hi', 'es', 'fr'].includes(req.query?.lang ?? '')
+    ? (req.query?.lang as string)
+    : 'en';
   const readingDate = resolveReadingDate(req.query?.day);
 
   const supabaseUrl = process.env.SUPABASE_URL?.trim();
@@ -132,8 +145,8 @@ export default async function handler(req: ReqLike, res: ResLike) {
   const geminiKey = process.env.GEMINI_API_KEY?.trim();
   const openaiKey = process.env.OPENAI_API_KEY?.trim();
 
-  // 1. Check Supabase cache first
-  if (supabaseUrl && serviceKey) {
+  // 1. Check Supabase cache first (for English; non-English falls through to localized AI generation)
+  if (supabaseUrl && serviceKey && language === 'en') {
     try {
       const cacheRes = await fetch(
         `${supabaseUrl.replace(/\/$/, '')}/rest/v1/daily_readings?select=reading_text,provider&reading_date=eq.${readingDate}&system=eq.${system}&sign=eq.${sign}&period=eq.${period}&limit=1`,
@@ -238,6 +251,7 @@ export default async function handler(req: ReqLike, res: ResLike) {
         system,
         period,
         readingDate,
+        language,
         geminiKey,
         openaiKey,
       });
@@ -253,7 +267,7 @@ export default async function handler(req: ReqLike, res: ResLike) {
     }
 
     // Store in Supabase cache so all users of this sign+system+day share 1 generation
-    if (supabaseUrl && serviceKey) {
+    if (supabaseUrl && serviceKey && language === 'en') {
       await fetch(`${supabaseUrl.replace(/\/$/, '')}/rest/v1/daily_readings`, {
         method: 'POST',
         headers: {

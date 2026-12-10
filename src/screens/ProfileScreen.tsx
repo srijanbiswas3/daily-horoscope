@@ -45,6 +45,7 @@ import { COLORS, CosmicThemeId } from '../theme/colors';
 import { FONTS } from '../theme/fonts';
 import { useCosmicTheme } from '../theme/ThemeContext';
 import { useAstrologySystem } from '../context/AstrologyContext';
+import { SUPPORTED_LANGUAGES, useLanguage } from '../context/LanguageContext';
 import { calculateMoonSign, calculateRisingSign, calculateSunSign } from '../utils/astronomy';
 import { isAtLeastAge } from '../utils/date';
 import { getPersonalizedChartData, PlanetBody } from '../api/natalChartService';
@@ -89,6 +90,7 @@ export function ProfileScreen({
 }: ProfileScreenProps) {
   const { theme, themeId, setThemeId, unlockedThemes, unlockTheme, themes } = useCosmicTheme();
   const { system, setSystem } = useAstrologySystem();
+  const { language, setLanguage, t } = useLanguage();
   const [pendingThemeId, setPendingThemeId] = useState<string | null>(null);
   const [name, setName] = useState(profile?.name ?? '');
   const [dob, setDob] = useState(profile?.dob ?? '');
@@ -463,6 +465,38 @@ export function ProfileScreen({
           </Text>
         </Pressable>
 
+        <View style={{ gap: 8, marginTop: 4 }}>
+          <Text style={styles.label}>{t.profile.languageTitle}</Text>
+          <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8 }}>
+            {SUPPORTED_LANGUAGES.map((item) => {
+              const selected = language === item.code;
+              return (
+                <Pressable
+                  key={item.code}
+                  accessibilityRole="button"
+                  accessibilityLabel={`Switch language to ${item.englishName}`}
+                  accessibilityState={{ selected }}
+                  onPress={() => setLanguage(item.code)}
+                  style={[
+                    styles.systemPill,
+                    selected && { backgroundColor: theme.accent },
+                  ]}
+                >
+                  <Text
+                    style={[
+                      styles.systemPillText,
+                      selected && { color: theme.bg, fontWeight: '800' },
+                    ]}
+                  >
+                    {item.nativeLabel}
+                  </Text>
+                </Pressable>
+              );
+            })}
+          </View>
+          <Text style={styles.systemHintText}>{t.profile.languageHint}</Text>
+        </View>
+
         {previewSign ? (
           <View style={styles.signRow}>
             <Text style={styles.signLabel}>Sun Sign</Text>
@@ -660,7 +694,7 @@ export function ProfileScreen({
               style={styles.secondaryBtn}
               onPress={handleSignOut}
             >
-              <Text style={styles.secondaryBtnText}>Sign Out</Text>
+              <Text style={styles.secondaryBtnText}>{t.profile.signOut}</Text>
             </Pressable>
             <Pressable
               accessibilityRole="button"
@@ -668,19 +702,19 @@ export function ProfileScreen({
               style={styles.dangerBtn}
               onPress={handleDeleteAccount}
             >
-              <Text style={styles.dangerBtnText}>Delete Account</Text>
+              <Text style={styles.dangerBtnText}>{t.profile.deleteAccount}</Text>
             </Pressable>
             <View style={{ flexDirection: 'row', justifyContent: 'center', gap: 10, paddingTop: 6, flexWrap: 'wrap' }}>
               <Pressable onPress={() => setLegalTab('privacy')}>
-                <Text style={{ fontSize: 12, color: COLORS.textSecondary, textDecorationLine: 'underline' }}>Privacy Policy</Text>
+                <Text style={{ fontSize: 12, color: COLORS.textSecondary, textDecorationLine: 'underline' }}>{t.profile.privacyPolicy}</Text>
               </Pressable>
               <Text style={{ fontSize: 12, color: COLORS.textMuted }}>·</Text>
               <Pressable onPress={() => setLegalTab('terms')}>
-                <Text style={{ fontSize: 12, color: COLORS.textSecondary, textDecorationLine: 'underline' }}>Terms</Text>
+                <Text style={{ fontSize: 12, color: COLORS.textSecondary, textDecorationLine: 'underline' }}>{t.profile.terms}</Text>
               </Pressable>
               <Text style={{ fontSize: 12, color: COLORS.textMuted }}>·</Text>
               <Pressable onPress={() => setLegalTab('disclaimer')}>
-                <Text style={{ fontSize: 12, color: COLORS.textSecondary, textDecorationLine: 'underline' }}>Disclaimer</Text>
+                <Text style={{ fontSize: 12, color: COLORS.textSecondary, textDecorationLine: 'underline' }}>{t.profile.disclaimer}</Text>
               </Pressable>
             </View>
             <LegalModal

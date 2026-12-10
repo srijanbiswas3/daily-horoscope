@@ -31,6 +31,7 @@ import { CosmicBackdrop } from './src/components/CosmicBackdrop';
 import { PaywallModal } from './src/components/PaywallModal';
 import { syncNativeWidgetFromStorage } from './src/services/widgetService';
 import { AstrologyProvider } from './src/context/AstrologyContext';
+import { LanguageProvider, useLanguage } from './src/context/LanguageContext';
 import { getSupabaseClient, isSupabaseConfigured } from './src/lib/supabase';
 import { AuthScreen } from './src/screens/AuthScreen';
 import { ExploreScreen } from './src/screens/ExploreScreen';
@@ -290,6 +291,7 @@ export default function App() {
   const isPremium = planTier === 'premium';
 
   return (
+    <LanguageProvider>
     <AstrologyProvider>
     <ThemeProvider>
       <SafeAreaProvider>
@@ -384,6 +386,7 @@ export default function App() {
 
                 <View style={styles.tabBar} accessibilityRole="tablist">
                   <TabButton
+                    tabKey="today"
                     label="Today"
                     icon="sparkles-outline"
                     activeIcon="sparkles"
@@ -391,6 +394,7 @@ export default function App() {
                     onPress={() => handleSelectTab('today')}
                   />
                   <TabButton
+                    tabKey="chart"
                     label="Chart"
                     icon="sunny-outline"
                     activeIcon="sunny"
@@ -398,6 +402,7 @@ export default function App() {
                     onPress={() => handleSelectTab('vedic')}
                   />
                   <TabButton
+                    tabKey="explore"
                     label="Explore"
                     icon="planet-outline"
                     activeIcon="planet"
@@ -405,6 +410,7 @@ export default function App() {
                     onPress={() => handleSelectTab('explore')}
                   />
                   <TabButton
+                    tabKey="you"
                     label="You"
                     icon="person-outline"
                     activeIcon="person"
@@ -502,10 +508,12 @@ export default function App() {
     </SafeAreaProvider>
     </ThemeProvider>
     </AstrologyProvider>
+    </LanguageProvider>
   );
 }
 
 interface TabButtonProps {
+  tabKey: 'today' | 'chart' | 'explore' | 'you';
   label: string;
   icon: keyof typeof Ionicons.glyphMap;
   activeIcon: keyof typeof Ionicons.glyphMap;
@@ -513,12 +521,14 @@ interface TabButtonProps {
   onPress: () => void;
 }
 
-function TabButton({ label, icon, activeIcon, active, onPress }: TabButtonProps) {
+function TabButton({ tabKey, label, icon, activeIcon, active, onPress }: TabButtonProps) {
   const { theme } = useCosmicTheme();
+  const { t } = useLanguage();
+  const displayLabel = t.tabs[tabKey] || label;
   return (
     <Pressable
       accessibilityRole="tab"
-      accessibilityLabel={label}
+      accessibilityLabel={displayLabel}
       accessibilityState={{ selected: active }}
       style={styles.tabBtn}
       onPress={onPress}
@@ -534,7 +544,7 @@ function TabButton({ label, icon, activeIcon, active, onPress }: TabButtonProps)
           active && { color: theme.accent, fontWeight: '700' },
         ]}
       >
-        {label}
+        {displayLabel}
       </Text>
     </Pressable>
   );

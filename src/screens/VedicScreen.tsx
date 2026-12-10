@@ -17,6 +17,7 @@ import {
 } from '../services/subscriptionService';
 import { UserProfile } from '../storage/profileStorage';
 import { useAstrologySystem } from '../context/AstrologyContext';
+import { useLanguage } from '../context/LanguageContext';
 import { getCosmicLoadingPun } from '../utils/loadingPuns';
 import { COLORS } from '../theme/colors';
 import { FONTS } from '../theme/fonts';
@@ -49,6 +50,7 @@ export function VedicScreen({
 }: VedicScreenProps) {
   const { theme } = useCosmicTheme();
   const { system } = useAstrologySystem();
+  const { t } = useLanguage();
   const [insights, setInsights] = useState<VedicInsights | null>(null);
   const [doshaPeekUnlocked, setDoshaPeekUnlocked] = useState(false);
   const todayIso = toLocalIsoDate(new Date());
@@ -154,13 +156,11 @@ export function VedicScreen({
       }
     >
       <View style={styles.header}>
-        <Text style={styles.title}>
-          {system === 'western' ? 'Western Natal Chart' : 'Vedic Chandra Kundli'}
-        </Text>
+        <Text style={styles.title}>{t.chart.title}</Text>
         <Text style={styles.subtitle}>
           {system === 'western'
-            ? `Tropical Natal Wheel, placements, and life-area guidance for ${profile.name.split(' ')[0]}.`
-            : `Sidereal (Lahiri) Kundli, dosha checks, and life-area guidance for ${profile.name.split(' ')[0]}.`}
+            ? t.chart.subtitleWestern
+            : t.chart.subtitleVedic}
         </Text>
       </View>
 
@@ -179,7 +179,7 @@ export function VedicScreen({
             style={[styles.retryBtn, { backgroundColor: theme.accent }]}
             onPress={() => loadVedic(true)}
           >
-            <Text style={[styles.retryText, { color: theme.bg }]}>Try Again</Text>
+            <Text style={[styles.retryText, { color: theme.bg }]}>{t.today.retry}</Text>
           </Pressable>
         </View>
       ) : insights ? (

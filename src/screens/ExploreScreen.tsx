@@ -23,6 +23,7 @@ import {
   TokenUnlockFeature,
 } from '../services/subscriptionService';
 import { useAstrologySystem } from '../context/AstrologyContext';
+import { useLanguage } from '../context/LanguageContext';
 import { COLORS } from '../theme/colors';
 import { FONTS } from '../theme/fonts';
 import { useCosmicTheme } from '../theme/ThemeContext';
@@ -58,6 +59,7 @@ export function ExploreScreen({
 }: ExploreScreenProps) {
   const { theme } = useCosmicTheme();
   const { system } = useAstrologySystem();
+  const { t } = useLanguage();
   const [unlockedPairs, setUnlockedPairs] = useState<string[]>([]);
   const [checkingMatch, setCheckingMatch] = useState(false);
   const [selectedSign, setSelectedSign] = useState<ZodiacSignInfo | null>(null);
@@ -165,9 +167,9 @@ export function ExploreScreen({
     <View style={styles.container}>
       <ScrollView contentContainerStyle={styles.scrollContent}>
         <View style={styles.header}>
-          <Text style={styles.title}>Explore</Text>
+          <Text style={styles.title}>{t.explore.title}</Text>
           <Text style={styles.subtitle}>
-            Moon phase, sign compatibility, and today’s readings for all 12 signs.
+            Moon phase, {t.explore.compatibility.toLowerCase()}, and today’s readings for all 12 signs.
           </Text>
         </View>
 

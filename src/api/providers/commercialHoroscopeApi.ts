@@ -25,8 +25,9 @@ export const commercialHoroscopeApiProvider: HoroscopeProvider = {
     request: HoroscopeRequest
   ): Promise<Omit<HoroscopeReading, 'fromCache'>> {
     const system = request.system === 'western' ? 'western' : 'vedic';
+    const lang = request.language ?? 'en';
     const day = request.period === 'daily' ? request.day ?? 'today' : 'today';
-    const url = `${getCommercialEndpoint()}?sign=${encodeURIComponent(request.sign)}&system=${encodeURIComponent(system)}&period=${encodeURIComponent(request.period)}&day=${encodeURIComponent(day)}`;
+    const url = `${getCommercialEndpoint()}?sign=${encodeURIComponent(request.sign)}&system=${encodeURIComponent(system)}&period=${encodeURIComponent(request.period)}&day=${encodeURIComponent(day)}&lang=${encodeURIComponent(lang)}`;
 
     const res = await fetchWithTimeout(
       url,

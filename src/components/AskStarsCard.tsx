@@ -9,6 +9,7 @@ import {
 } from 'react-native';
 import { AiHoroscopeInsight, fetchAiHoroscope } from '../api/aiHoroscopeClient';
 import { HoroscopePeriod } from '../api/types';
+import { useLanguage } from '../context/LanguageContext';
 import { TOKEN_COST_PER_QUESTION } from '../services/subscriptionService';
 import { getCosmicLoadingPun } from '../utils/loadingPuns';
 import { COLORS } from '../theme/colors';
@@ -143,6 +144,7 @@ export function AskStarsCard({
   onQuestionAsked,
 }: AskStarsCardProps) {
   const { theme } = useCosmicTheme();
+  const { language } = useLanguage();
   const [question, setQuestion] = useState('');
   const [loading, setLoading] = useState(false);
   const [reply, setReply] = useState<AiHoroscopeInsight | null>(null);
@@ -167,6 +169,7 @@ export function AskStarsCard({
     try {
       const res = await fetchAiHoroscope({
         sign: sign.name,
+        language,
         element: sign.element,
         rulingPlanet: sign.rulingPlanet,
         quality: sign.quality,
