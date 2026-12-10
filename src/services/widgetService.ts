@@ -57,7 +57,7 @@ function pushToNativeWidget(payload: WidgetTeaserData): void {
       illuminationPct: moon.illuminationPct,
       streak: payload.streak,
       signName: payload.signName,
-      deepLinkUrl: 'dailyhoroscope://today?from=moon_widget',
+      deepLinkUrl: 'dailyhoroscope://explore?from=moon_widget',
     };
 
     const bigThreeProps = {
@@ -65,7 +65,7 @@ function pushToNativeWidget(payload: WidgetTeaserData): void {
       moonSign: payload.moonSign || '—',
       risingSign: payload.risingSign || '—',
       systemLabel: payload.systemLabel || 'Vedic',
-      deepLinkUrl: 'dailyhoroscope://today?from=big3_widget',
+      deepLinkUrl: 'dailyhoroscope://chart?from=big3_widget',
     };
 
     if (

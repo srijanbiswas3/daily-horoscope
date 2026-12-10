@@ -128,7 +128,7 @@ const BigThreeWidget = createWidget<BigThreeWidgetProps>(
     moonSign: '—',
     risingSign: '—',
     systemLabel: 'Vedic',
-    deepLinkUrl: 'dailyhoroscope://today?from=big3_widget',
+    deepLinkUrl: 'dailyhoroscope://chart?from=big3_widget',
   }
 );
 

@@ -107,7 +107,7 @@ const MoonPhaseWidget = createWidget<MoonPhaseWidgetProps>(
     illuminationPct: 50,
     streak: 0,
     signName: 'Daily Horoscope',
-    deepLinkUrl: 'dailyhoroscope://today?from=moon_widget',
+    deepLinkUrl: 'dailyhoroscope://explore?from=moon_widget',
   }
 );
 

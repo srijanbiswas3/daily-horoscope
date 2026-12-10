@@ -20,7 +20,7 @@ const BigThreeWidget = createWidget<BigThreeWidgetProps>(
     const moonSign = props?.moonSign || '—';
     const risingSign = props?.risingSign || '—';
     const systemLabel = props?.systemLabel || 'Vedic';
-    const deepLinkUrl = props?.deepLinkUrl || 'dailyhoroscope://today?from=big3_widget';
+    const deepLinkUrl = props?.deepLinkUrl || 'dailyhoroscope://chart?from=big3_widget';
     const isAccessory = environment.widgetFamily === 'accessoryRectangular';
 
     if (isAccessory) {
@@ -121,7 +121,7 @@ const BigThreeWidget = createWidget<BigThreeWidgetProps>(
     moonSign: '—',
     risingSign: '—',
     systemLabel: 'Vedic',
-    deepLinkUrl: 'dailyhoroscope://today?from=big3_widget',
+    deepLinkUrl: 'dailyhoroscope://chart?from=big3_widget',
   }
 );
 

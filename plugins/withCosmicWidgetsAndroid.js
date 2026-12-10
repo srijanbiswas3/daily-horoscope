@@ -3,9 +3,21 @@ const path = require('path');
 const { withAppBuildGradle, withDangerousMod } = require('expo/config-plugins');
 
 const WIDGET_PROVIDERS = [
-  { fileName: 'DailyHoroscopeWidgetProvider.kt', widgetName: 'DailyHoroscopeWidget' },
-  { fileName: 'MoonPhaseWidgetProvider.kt', widgetName: 'MoonPhaseWidget' },
-  { fileName: 'BigThreeWidgetProvider.kt', widgetName: 'BigThreeWidget' },
+  {
+    fileName: 'DailyHoroscopeWidgetProvider.kt',
+    widgetName: 'DailyHoroscopeWidget',
+    deepLinkUrl: 'dailyhoroscope://today?from=widget',
+  },
+  {
+    fileName: 'MoonPhaseWidgetProvider.kt',
+    widgetName: 'MoonPhaseWidget',
+    deepLinkUrl: 'dailyhoroscope://explore?from=moon_widget',
+  },
+  {
+    fileName: 'BigThreeWidgetProvider.kt',
+    widgetName: 'BigThreeWidget',
+    deepLinkUrl: 'dailyhoroscope://chart?from=big3_widget',
+  },
 ];
 
 const WIDGET_INFO_XMLS = [
@@ -53,22 +65,36 @@ const WIDGET_GRADIENT_DRAWABLES = {
 `,
 };
 
-function buildProviderSource(widgetName) {
+function buildProviderSource(widgetName, deepLinkUrl) {
   const className = `${widgetName}Provider`;
   return `package com.dailyhoroscope.app
 
 import android.content.Context
 import android.content.Intent
+import android.net.Uri
 import expo.modules.widgets.ExpoWidgetsAppWidgetProvider
 
 class ${className} : ExpoWidgetsAppWidgetProvider("${widgetName}") {
   override fun onReceive(context: Context, intent: Intent) {
     if (intent.action == "expo.modules.widgets.ACTION_WIDGET_INTERACTION") {
-      val launchIntent = context.packageManager.getLaunchIntentForPackage(context.packageName)?.apply {
-        addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP)
+      val deepLinkIntent = Intent(Intent.ACTION_VIEW, Uri.parse("${deepLinkUrl}")).apply {
+        setPackage(context.packageName)
+        addFlags(
+          Intent.FLAG_ACTIVITY_NEW_TASK or
+            Intent.FLAG_ACTIVITY_CLEAR_TOP or
+            Intent.FLAG_ACTIVITY_SINGLE_TOP
+        )
       }
-      if (launchIntent != null) {
-        context.startActivity(launchIntent)
+      val resolved = deepLinkIntent.resolveActivity(context.packageManager)
+      if (resolved != null) {
+        context.startActivity(deepLinkIntent)
+      } else {
+        val launchIntent = context.packageManager.getLaunchIntentForPackage(context.packageName)?.apply {
+          addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP)
+        }
+        if (launchIntent != null) {
+          context.startActivity(launchIntent)
+        }
       }
       return
     }
@@ -137,10 +163,10 @@ if (System.properties['os.name'].toLowerCase().contains('windows')) {
         'app'
       );
 
-      for (const { fileName, widgetName } of WIDGET_PROVIDERS) {
+      for (const { fileName, widgetName, deepLinkUrl } of WIDGET_PROVIDERS) {
         const providerPath = path.join(javaDir, fileName);
         if (fs.existsSync(providerPath)) {
-          fs.writeFileSync(providerPath, buildProviderSource(widgetName), 'utf8');
+          fs.writeFileSync(providerPath, buildProviderSource(widgetName, deepLinkUrl), 'utf8');
         }
       }
 

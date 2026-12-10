@@ -167,7 +167,21 @@ export default function App() {
 
     const handleDeepLink = async (url: string | null | undefined) => {
       if (!url) return;
-      if (url.includes('today')) {
+      const lower = url.toLowerCase();
+      if (lower.includes('explore') || lower.includes('from=moon_widget')) {
+        setActiveTab('explore');
+        setVisitedTabs((prev) => (prev.explore ? prev : { ...prev, explore: true }));
+      } else if (
+        lower.includes('chart') ||
+        lower.includes('vedic') ||
+        lower.includes('from=big3_widget')
+      ) {
+        setActiveTab('vedic');
+        setVisitedTabs((prev) => (prev.vedic ? prev : { ...prev, vedic: true }));
+      } else if (lower.includes('profile')) {
+        setActiveTab('profile');
+        setVisitedTabs((prev) => (prev.profile ? prev : { ...prev, profile: true }));
+      } else if (lower.includes('today')) {
         setActiveTab('today');
         setVisitedTabs((prev) => (prev.today ? prev : { ...prev, today: true }));
       }
