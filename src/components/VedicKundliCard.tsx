@@ -619,14 +619,14 @@ export function VedicKundliCard({
         />
       )}
 
-      {isPremium ? (
+      {isPremium && insights.love ? (
         <View style={styles.card}>
           <Text style={styles.sectionTitle}>Life Areas & Vibe Check</Text>
-          <InsightBlock planet="venus" title="Love & Connections" text={insights.love} />
-          <InsightBlock planet="mercury" title="Career & Focus" text={insights.career} />
-          <InsightBlock planet="mars" title="Health & Social Battery" text={insights.health} />
-          <InsightBlock planet="jupiter" title="Wealth & Opportunities" text={insights.wealth} />
-          <InsightBlock planet="saturn" title="Obstacles & Plot Twists" text={insights.obstacles} />
+          {insights.love ? <InsightBlock planet="venus" title="Love & Connections" text={insights.love} /> : null}
+          {insights.career ? <InsightBlock planet="mercury" title="Career & Focus" text={insights.career} /> : null}
+          {insights.health ? <InsightBlock planet="mars" title="Health & Social Battery" text={insights.health} /> : null}
+          {insights.wealth ? <InsightBlock planet="jupiter" title="Wealth & Opportunities" text={insights.wealth} /> : null}
+          {insights.obstacles ? <InsightBlock planet="saturn" title="Obstacles & Plot Twists" text={insights.obstacles} /> : null}
         </View>
       ) : (
         <PremiumGateCard

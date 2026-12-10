@@ -187,11 +187,12 @@ export async function getVedicChartInsights(
   const { isoUtc, timeKnown, displayTime } = toBirthUtcIso(dobIso, rawBirthTime);
   const includePremium = options.includePremiumInsights ?? false;
 
-  const [natal, tropicalNatal, sky] = await Promise.all([
+  const [natal, tropicalNatal, liveSky] = await Promise.all([
     getCachedNatalSidereal(isoUtc),
     getCachedOrFetchNatal(isoUtc).catch(() => null),
     getCachedSkySidereal().catch(() => null),
   ]);
+  const sky = liveSky ?? (await getCachedNatalSidereal(new Date().toISOString()));
 
   const moon = natal.bodies.moon;
   const sun = natal.bodies.sun;
@@ -249,7 +250,7 @@ export async function getVedicChartInsights(
   const activeDoshaCount =
     Number(mangalPresent) + Number(kaalSarpPresent) + Number(sadeSatiActive);
 
-  if (!includePremium || !sky || !skySaturn) {
+  if (!includePremium) {
     return {
       timeKnown,
       displayTime,
