@@ -1,3 +1,4 @@
+import { Ionicons } from '@expo/vector-icons';
 import React, { useState } from 'react';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 import Svg, {
@@ -623,24 +624,39 @@ export function VedicKundliCard({
         <Text style={styles.sectionTitle}>Life Areas & Vibe Check</Text>
         {insights.love ? <InsightBlock planet="venus" title="Love & Connections" text={insights.love} /> : null}
         {insights.career ? <InsightBlock planet="mercury" title="Career & Focus" text={insights.career} /> : null}
-        {isPremium && insights.health ? (
-          <InsightBlock planet="mars" title="Health & Social Battery" text={insights.health} />
-        ) : null}
-        {isPremium && insights.wealth ? (
-          <InsightBlock planet="jupiter" title="Wealth & Opportunities" text={insights.wealth} />
-        ) : null}
-        {isPremium && insights.obstacles ? (
-          <InsightBlock planet="saturn" title="Obstacles & Plot Twists" text={insights.obstacles} />
-        ) : null}
+        {isPremium ? (
+          <>
+            {insights.health ? (
+              <InsightBlock planet="mars" title="Health & Social Battery" text={insights.health} />
+            ) : null}
+            {insights.wealth ? (
+              <InsightBlock planet="jupiter" title="Wealth & Opportunities" text={insights.wealth} />
+            ) : null}
+            {insights.obstacles ? (
+              <InsightBlock planet="saturn" title="Obstacles & Plot Twists" text={insights.obstacles} />
+            ) : null}
+          </>
+        ) : (
+          <>
+            <LockedInsightRow planet="mars" title="Health & Social Battery" accent={theme.accent} accentSoft={theme.accentSoft} />
+            <LockedInsightRow planet="jupiter" title="Wealth & Opportunities" accent={theme.accent} accentSoft={theme.accentSoft} />
+            <LockedInsightRow planet="saturn" title="Obstacles & Plot Twists" accent={theme.accent} accentSoft={theme.accentSoft} />
+            {onUnlockPress ? (
+              <Pressable
+                accessibilityRole="button"
+                accessibilityLabel="Unlock Health, Wealth & Plot Twists with Cosmic Plus"
+                style={[styles.inlineUnlockBtn, { backgroundColor: theme.accent }]}
+                onPress={onUnlockPress}
+              >
+                <Ionicons name="lock-open-outline" size={15} color={theme.bg} />
+                <Text style={[styles.inlineUnlockText, { color: theme.bg }]}>
+                  Unlock All 5 with Cosmic Plus
+                </Text>
+              </Pressable>
+            ) : null}
+          </>
+        )}
       </View>
-
-      {!isPremium ? (
-        <PremiumGateCard
-          title="Unlock Health, Wealth & Plot Twists"
-          description="Love & Career are free above — unlock Health & Social Battery, Wealth & Opportunities, and Obstacles & Plot Twists with Cosmic Plus."
-          onUnlockPress={onUnlockPress}
-        />
-      ) : null}
     </View>
   );
 }
@@ -661,6 +677,31 @@ function InsightBlock({
         <Text style={styles.insightTitle}>{title}</Text>
       </View>
       <Text style={styles.insightText}>{text}</Text>
+    </View>
+  );
+}
+
+function LockedInsightRow({
+  planet,
+  title,
+  accent,
+  accentSoft,
+}: {
+  planet: PlanetIconId;
+  title: string;
+  accent: string;
+  accentSoft: string;
+}) {
+  return (
+    <View style={styles.lockedInsightRow}>
+      <View style={styles.insightHeader}>
+        <PlanetIcon planet={planet} size={18} />
+        <Text style={styles.insightTitle}>{title}</Text>
+      </View>
+      <View style={[styles.lockPill, { backgroundColor: accentSoft }]}>
+        <Ionicons name="lock-closed" size={11} color={accent} />
+        <Text style={[styles.lockPillText, { color: accent }]}>Plus</Text>
+      </View>
     </View>
   );
 }
@@ -846,5 +887,40 @@ const styles = StyleSheet.create({
     fontSize: 12,
     lineHeight: 17,
     fontWeight: '600',
+  },
+  lockedInsightRow: {
+    borderTopWidth: 1,
+    borderTopColor: COLORS.border,
+    paddingTop: 10,
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    gap: 8,
+  },
+  lockPill: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 4,
+    paddingHorizontal: 9,
+    paddingVertical: 4,
+    borderRadius: 999,
+  },
+  lockPillText: {
+    fontSize: 11,
+    fontWeight: '700',
+  },
+  inlineUnlockBtn: {
+    marginTop: 6,
+    minHeight: 42,
+    borderRadius: 12,
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: 6,
+    paddingHorizontal: 14,
+  },
+  inlineUnlockText: {
+    fontSize: 13.5,
+    fontWeight: '700',
   },
 });
