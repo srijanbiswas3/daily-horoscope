@@ -6,15 +6,18 @@ export interface GeocodedPlace {
   timezone?: string;
 }
 
-interface OpenMeteoResponse {
-  results?: Array<{
-    id: number;
-    name: string;
-    admin1?: string;
-    country?: string;
-    latitude: number;
-    longitude: number;
-    timezone?: string;
+interface PhotonResponse {
+  features?: Array<{
+    properties?: {
+      osm_id?: number;
+      name?: string;
+      city?: string;
+      state?: string;
+      country?: string;
+    };
+    geometry?: {
+      coordinates?: [number, number]; // [lon, lat]
+    };
   }>;
 }
 
@@ -64,7 +67,7 @@ function fetchWithTimeout(url: string, headers: Record<string, string>, ms = 800
 }
 
 /**
- * Searches cities/places using Open-Meteo Geocoding API,
+ * Searches cities/places using commercial-safe OpenStreetMap Photon API,
  * falling back to OpenStreetMap Nominatim and major-city offline coordinates.
  */
 export async function searchBirthPlaces(
@@ -74,24 +77,32 @@ export async function searchBirthPlaces(
   const trimmed = query.trim();
   if (trimmed.length < 2) return [];
 
-  // 1. Primary: Open-Meteo Geocoding
+  // 1. Primary: Photon (Komoot / OpenStreetMap — free for commercial use with OSM attribution)
   try {
-    const url = `https://geocoding-api.open-meteo.com/v1/search?name=${encodeURIComponent(
+    const url = `https://photon.komoot.io/api/?q=${encodeURIComponent(
       trimmed
-    )}&count=6&language=en&format=json`;
+    )}&limit=6&lang=en`;
     const response = await fetchWithTimeout(url, { Accept: 'application/json' }, 7000);
     if (response.ok) {
-      const json = (await response.json()) as OpenMeteoResponse;
-      const mapped = (json.results ?? []).map((item) => {
-        const parts = [item.name, item.admin1, item.country].filter(Boolean);
-        return {
-          id: item.id,
-          label: parts.join(', '),
-          latitude: item.latitude,
-          longitude: item.longitude,
-          timezone: item.timezone,
-        };
-      });
+      const json = (await response.json()) as PhotonResponse;
+      const seen = new Set<string>();
+      const mapped = (json.features ?? [])
+        .map((feat, idx) => {
+          const coords = feat.geometry?.coordinates;
+          const props = feat.properties;
+          if (!coords || coords.length < 2 || !props?.name) return null;
+          const parts = [props.name, props.state, props.country].filter(Boolean);
+          const label = parts.join(', ');
+          if (!label || seen.has(label)) return null;
+          seen.add(label);
+          return {
+            id: props.osm_id ?? idx + 1,
+            label,
+            latitude: coords[1],
+            longitude: coords[0],
+          };
+        })
+        .filter((p): p is GeocodedPlace => Boolean(p && Number.isFinite(p.latitude) && Number.isFinite(p.longitude)));
       if (mapped.length > 0) return mapped;
     }
   } catch {

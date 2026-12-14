@@ -12,8 +12,8 @@ export const CACHE_PREFIX = 'horoscope_cache_v1:';
 const DEFAULT_PROVIDERS: readonly HoroscopeProvider[] = [
   commercialHoroscopeApiProvider,
   freeHoroscopeApiProvider,
-  ohmandaApiProvider,
   horoscopeAppApiProvider,
+  ohmandaApiProvider,
 ];
 
 function buildLastKnownKey(request: HoroscopeRequest): string {

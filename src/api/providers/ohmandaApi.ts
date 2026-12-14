@@ -22,7 +22,7 @@ export const ohmandaApiProvider: HoroscopeProvider = {
       throw new Error('Ohmanda API only supports today daily readings');
     }
 
-    const url = `${BASE_URL}/${request.sign.toLowerCase()}`;
+    const url = `${BASE_URL}/${request.sign.toLowerCase()}/`;
     const response = await fetchWithTimeout(
       url,
       { method: 'GET', headers: { Accept: 'application/json' } },
@@ -35,8 +35,9 @@ export const ohmandaApiProvider: HoroscopeProvider = {
     }
 
     const json = (await response.json()) as OhmandaPayload;
-    if (!json.horoscope || typeof json.horoscope !== 'string' || !json.horoscope.trim()) {
-      throw new Error('Ohmanda API returned an empty reading');
+    const text = json.horoscope?.trim() ?? '';
+    if (text.length < 20 || text.toUpperCase() === 'NEW') {
+      throw new Error('Ohmanda API returned an empty or placeholder reading');
     }
 
     return {
@@ -44,7 +45,7 @@ export const ohmandaApiProvider: HoroscopeProvider = {
       period: 'daily',
       day: 'today',
       dateLabel: json.date ?? 'Today',
-      text: json.horoscope.trim(),
+      text,
       providerName: this.name,
       fetchedAt: new Date().toISOString(),
     };
