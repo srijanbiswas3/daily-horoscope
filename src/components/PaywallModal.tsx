@@ -89,7 +89,7 @@ export function PaywallModal({
   onRedeemSuccess,
 }: PaywallModalProps) {
   const { theme } = useCosmicTheme();
-  const { t } = useLanguage();
+  const { language, t } = useLanguage();
   const insets = useSafeAreaInsets();
   const topInset = Math.max(
     insets.top,
@@ -367,9 +367,39 @@ export function PaywallModal({
                       </Text>
                     </View>
                     <View style={styles.featuresList}>
-                      <FeatureLine text="Natal Placements (5 planets) & Active Sky Transits" />
-                      <FeatureLine text="Vedic Dosha & Sade Sati + Future Shift Timelines" />
-                      <FeatureLine text="Sign Compatibility + Bonus Cosmic Tokens" />
+                      <FeatureLine
+                        text={
+                          language === 'hi'
+                            ? 'व्यक्तिगत कॉस्मिक सार, ज्योतिषीय आधार और जीवन क्षेत्र विश्लेषण'
+                            : language === 'es'
+                            ? 'Lectura cósmica personalizada, evidencia y áreas de vida'
+                            : language === 'fr'
+                            ? 'Synthèse cosmique personnalisée, preuves et domaines de vie'
+                            : 'Personalized Cosmic Vibe Check, Receipts & Area Insights'
+                        }
+                      />
+                      <FeatureLine
+                        text={
+                          language === 'hi'
+                            ? 'Vedic Dosha, Shani Sade Sati और सभी 5 जीवन क्षेत्र अनलॉक'
+                            : language === 'es'
+                            ? 'Vedic Dosha, Sade Sati y las 5 áreas de vida completas'
+                            : language === 'fr'
+                            ? 'Vedic Dosha, Sade Sati et les 5 domaines de vie complets'
+                            : 'Vedic Dosha, Sade Sati & All 5 Life-Area Insights'
+                        }
+                      />
+                      <FeatureLine
+                        text={
+                          language === 'hi'
+                            ? 'असीमित राशि मिलान + बोनस Cosmic Tokens'
+                            : language === 'es'
+                            ? 'Compatibilidad ilimitada + Cosmic Tokens extra'
+                            : language === 'fr'
+                            ? 'Compatibilité illimitée + Cosmic Tokens bonus'
+                            : 'Unlimited Sign Compatibility + Bonus Cosmic Tokens'
+                        }
+                      />
                     </View>
 
                     <View style={styles.comboList}>
@@ -413,9 +443,15 @@ export function PaywallModal({
                   </View>
 
                   <View style={styles.plusCard}>
-                    <Text style={styles.plusTitle}>Cosmic Token Vault</Text>
+                    <Text style={styles.plusTitle}>{t.paywall.tokenPacks}</Text>
                     <Text style={styles.currentMeta}>
-                      Top up tokens anytime without needing a subscription.
+                      {language === 'hi'
+                        ? 'बिना किसी सब्सक्रिप्शन के कभी भी Cosmic Tokens जोड़ें।'
+                        : language === 'es'
+                        ? 'Recarga tokens en cualquier momento sin suscripción.'
+                        : language === 'fr'
+                        ? 'Rechargez vos tokens à tout moment sans abonnement.'
+                        : 'Top up tokens anytime without needing a subscription.'}
                     </Text>
 
                     <View style={styles.packsRow}>

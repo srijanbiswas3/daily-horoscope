@@ -8,6 +8,7 @@ import {
   View,
 } from 'react-native';
 import { GeocodedPlace, searchBirthPlaces } from '../api/geocodingService';
+import { useLanguage } from '../context/LanguageContext';
 import { COLORS } from '../theme/colors';
 import { ConstellationLoader } from './ConstellationLoader';
 
@@ -37,6 +38,7 @@ export function BirthPlaceField({
   longitude,
   onSelectPlace,
 }: BirthPlaceFieldProps) {
+  const { language, t } = useLanguage();
   const [query, setQuery] = useState(value);
   const [latText, setLatText] = useState(
     typeof latitude === 'number' ? String(latitude) : ''
@@ -158,13 +160,21 @@ export function BirthPlaceField({
 
   return (
     <View style={styles.container}>
-      <Text style={styles.label}>Birth Place (optional, unlocks Rising Sign)</Text>
+      <Text style={styles.label}>{t.profile.birthCityLabel}</Text>
       <View style={styles.inputWrap}>
         <Ionicons name="location-outline" size={17} color={COLORS.accent} />
         <TextInput
           style={styles.input}
           accessibilityLabel="Birth Place"
-          placeholder="Search city (e.g. Mumbai, London)"
+          placeholder={
+            language === 'hi'
+              ? 'शहर खोजें (जैसे Mumbai, London)'
+              : language === 'es'
+              ? 'Buscar ciudad (ej. Madrid, Mexico City)'
+              : language === 'fr'
+              ? 'Rechercher une ville (ex. Paris, Lyon)'
+              : 'Search city (e.g. Mumbai, London)'
+          }
           placeholderTextColor={COLORS.textMuted}
           value={query}
           onChangeText={handleSearch}

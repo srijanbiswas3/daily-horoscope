@@ -562,7 +562,7 @@ export function ProfileScreen({
 
       <View style={styles.card}>
         <View style={styles.headingWithInfo}>
-          <Text style={styles.sectionHeading}>Cosmic Nebula Theme</Text>
+          <Text style={styles.sectionHeading}>{t.profile.themeTitle}</Text>
           <InfoTooltipButton
             title="Cosmic Nebula Themes"
             message="Cosmic Nebula is free. Unlock extra palettes permanently for 25 Cosmic Tokens each, or unlock all palettes with Plus."
@@ -788,9 +788,17 @@ export function ProfileScreen({
       <View style={styles.card}>
         <View style={styles.planRow}>
           <View style={styles.notifTextBlock}>
-            <Text style={styles.sectionHeading}>Daily Reminder ({reminderTime})</Text>
+            <Text style={styles.sectionHeading}>
+              {t.profile.notifications} ({reminderTime})
+            </Text>
             <Text style={styles.infoText}>
-              Get a daily cosmic ping to keep your streak alive and claim +1 token.
+              {language === 'hi'
+                ? 'अपनी स्ट्रीक बनाए रखने और रोज़ +1 token पाने के लिए दैनिक रिमाइंडर पाएं।'
+                : language === 'es'
+                ? 'Recibe un aviso diario para mantener tu racha y ganar +1 token.'
+                : language === 'fr'
+                ? 'Recevez un rappel quotidien pour garder votre série et gagner +1 token.'
+                : 'Get a daily cosmic ping to keep your streak alive and claim +1 token.'}
             </Text>
           </View>
           <Switch
@@ -806,7 +814,7 @@ export function ProfileScreen({
           />
         </View>
         <BirthTimeField
-          label="Reminder Time"
+          label={t.profile.reminderTime}
           placeholder="08:00 AM"
           value={reminderTime}
           onChange={async (nextTime) => {
@@ -822,7 +830,7 @@ export function ProfileScreen({
 
       <View style={styles.card}>
         <View style={styles.headingWithInfo}>
-          <Text style={styles.sectionHeading}>Refer a Friend (+5 Tokens Each)</Text>
+          <Text style={styles.sectionHeading}>{t.profile.inviteFriends} (+5 Tokens)</Text>
           <InfoTooltipButton
             title="Referral Bonus"
             message="Share your unique invite code after signing in. When a friend signs up and applies it, you both receive +5 Cosmic Tokens!"

@@ -91,14 +91,16 @@ export function ExploreScreen({
         signA,
         signB,
         isPremium ? genderA : undefined,
-        isPremium ? genderB : undefined
+        isPremium ? genderB : undefined,
+        language
       )
       : getMulankCompatibility(
         mulankAInfo.number,
         mulankBInfo.number,
         isPremium ? genderA : undefined,
         isPremium ? genderB : undefined,
-        system
+        system,
+        language
       );
   const currentPairKey =
     compatMode === 'zodiac'

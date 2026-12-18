@@ -3,6 +3,7 @@ import { Ionicons } from '@expo/vector-icons';
 import React, { useMemo, useState } from 'react';
 import { Platform, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { COLORS } from '../theme/colors';
+import { useLanguage } from '../context/LanguageContext';
 import { useCosmicTheme } from '../theme/ThemeContext';
 import { formatDisplayDate, parseLocalIsoDate, toLocalIsoDate } from '../utils/date';
 
@@ -33,10 +34,21 @@ const WEEKDAYS = ['Su', 'Mo', 'Tu', 'We', 'Th', 'Fr', 'Sa'] as const;
 export function DobField({
   valueIso,
   onChangeIso,
-  label = 'Date of Birth',
-  placeholder = 'Select your birth date',
+  label: customLabel,
+  placeholder: customPlaceholder,
 }: DobFieldProps) {
   const { theme } = useCosmicTheme();
+  const { language, t } = useLanguage();
+  const label = customLabel ?? t.profile.dobLabel;
+  const placeholder =
+    customPlaceholder ??
+    (language === 'hi'
+      ? 'अपनी जन्म तिथि चुनें'
+      : language === 'es'
+      ? 'Selecciona tu fecha de nacimiento'
+      : language === 'fr'
+      ? 'Sélectionnez votre date de naissance'
+      : 'Select your birth date');
   const [showPicker, setShowPicker] = useState(false);
   const [pickingYear, setPickingYear] = useState(false);
 

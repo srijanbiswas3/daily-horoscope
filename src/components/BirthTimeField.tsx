@@ -3,6 +3,7 @@ import { Ionicons } from '@expo/vector-icons';
 import React, { useState } from 'react';
 import { Platform, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { COLORS } from '../theme/colors';
+import { useLanguage } from '../context/LanguageContext';
 import { useCosmicTheme } from '../theme/ThemeContext';
 import { parseBirthTime } from '../utils/birthTime';
 
@@ -30,10 +31,21 @@ function to24Hour(hour12: number, meridiem: 'AM' | 'PM'): number {
 export function BirthTimeField({
   value,
   onChange,
-  label = 'Birth Time (optional)',
-  placeholder = 'Default (12:00 PM) · Tap to add',
+  label: customLabel,
+  placeholder: customPlaceholder,
 }: BirthTimeFieldProps) {
   const { theme } = useCosmicTheme();
+  const { language, t } = useLanguage();
+  const label = customLabel ?? t.profile.birthTimeLabel;
+  const placeholder =
+    customPlaceholder ??
+    (language === 'hi'
+      ? 'डिफ़ॉल्ट (12:00 PM) · जोड़ने के लिए टैप करें'
+      : language === 'es'
+      ? 'Por defecto (12:00 PM) · Toca para añadir'
+      : language === 'fr'
+      ? 'Par défaut (12:00 PM) · Appuyez pour ajouter'
+      : 'Default (12:00 PM) · Tap to add');
   const [showPicker, setShowPicker] = useState(false);
 
   const parsed = parseBirthTime(value);
