@@ -82,6 +82,7 @@ export function calculateRisingSign(params: {
   lat?: number;
   lng?: number;
   system?: 'vedic' | 'western';
+  utcOffsetMinutes?: number;
 }): { sign: string; degree: number } | null {
   const parsedTime = parseBirthTime(params.birthTime);
   if (!parsedTime || typeof params.lat !== 'number' || typeof params.lng !== 'number') {
@@ -89,14 +90,27 @@ export function calculateRisingSign(params: {
   }
 
   const d = parseLocalIsoDate(params.dobIso);
-  const localInstant = new Date(
-    d.getFullYear(),
-    d.getMonth(),
-    d.getDate(),
-    parsedTime.hours,
-    parsedTime.minutes,
-    0
-  );
+  const localInstant =
+    typeof params.utcOffsetMinutes === 'number'
+      ? new Date(
+          Date.UTC(
+            d.getFullYear(),
+            d.getMonth(),
+            d.getDate(),
+            parsedTime.hours,
+            parsedTime.minutes,
+            0
+          ) -
+            params.utcOffsetMinutes * 60 * 1000
+        )
+      : new Date(
+          d.getFullYear(),
+          d.getMonth(),
+          d.getDate(),
+          parsedTime.hours,
+          parsedTime.minutes,
+          0
+        );
 
   const jd = toJulianDay(localInstant);
   const t = (jd - 2451545.0) / 36525.0;
@@ -115,8 +129,8 @@ export function calculateRisingSign(params: {
   const latRad = (params.lat * Math.PI) / 180;
   const obliquityRad = ((23.439291 - 0.0130042 * t) * Math.PI) / 180;
 
-  const y = -Math.cos(lstRad);
-  const x = Math.sin(lstRad) * Math.cos(obliquityRad) + Math.tan(latRad) * Math.sin(obliquityRad);
+  const y = Math.cos(lstRad);
+  const x = -(Math.sin(lstRad) * Math.cos(obliquityRad) + Math.tan(latRad) * Math.sin(obliquityRad));
   let ascDeg = (Math.atan2(y, x) * 180) / Math.PI;
   if (params.system === 'vedic') {
     ascDeg -= getLahiriAyanamsa(jd);

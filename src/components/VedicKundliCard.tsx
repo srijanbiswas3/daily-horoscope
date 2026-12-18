@@ -410,46 +410,10 @@ export function VedicKundliCard({
 }: VedicKundliCardProps) {
   const { theme } = useCosmicTheme();
   const { system, setSystem } = useAstrologySystem();
-  const [showSymbols, setShowSymbols] = useState(true);
 
   return (
     <View style={styles.container}>
       <View style={styles.card}>
-        <View style={styles.headerRow}>
-          <View style={styles.headerTextWrap}>
-            <Text style={styles.title}>
-              {system === 'vedic'
-                ? 'Chandra Kundli (Sidereal / Lahiri)'
-                : 'Western Natal Wheel (Tropical)'}
-            </Text>
-            <Text style={styles.subtitle}>
-              {system === 'vedic'
-                ? `Rashi: ${insights.rashi} · ${insights.nakshatra} (Pada ${insights.pada})`
-                : `Sun: ${insights.westernSunSign} · Moon: ${insights.westernMoonSign}`}
-            </Text>
-          </View>
-          <Text style={[styles.badge, { color: theme.accent, backgroundColor: theme.accentSoft }]}>
-            {insights.displayTime}
-          </Text>
-        </View>
-
-        {!insights.timeKnown || missingPlace ? (
-          <View
-            style={[
-              styles.accuracyNoteBox,
-              { backgroundColor: theme.accentSoft, borderColor: theme.accentBorder },
-            ]}
-          >
-            <Text style={[styles.accuracyNoteText, { color: theme.accent }]}>
-              {!insights.timeKnown && missingPlace
-                ? 'Note: Birth time & city not set — houses & Moon Pada use a 12:00 estimate. Add both in You → Settings for exact accuracy.'
-                : !insights.timeKnown
-                ? 'Note: Birth time not set — Moon Pada & house cusps use a 12:00 estimate. Add your birth time in You → Settings.'
-                : 'Note: Birth city not set — add your birth location in You → Settings for exact local coordinates.'}
-            </Text>
-          </View>
-        ) : null}
-
         <View style={styles.modeSwitchRow}>
           <Text style={styles.modeSwitchLabel}>System</Text>
           <View style={styles.modePillGroup}>
@@ -491,81 +455,6 @@ export function VedicKundliCard({
             </Pressable>
           </View>
         </View>
-
-        <View style={styles.modeSwitchRow}>
-          <Text style={styles.modeSwitchLabel}>Planet View</Text>
-          <View style={styles.modePillGroup}>
-            <Pressable
-              accessibilityRole="button"
-              accessibilityLabel="Show pictorial planet symbols"
-              style={[
-                styles.modePill,
-                showSymbols && { backgroundColor: theme.accent },
-              ]}
-              onPress={() => setShowSymbols(true)}
-            >
-              <Text
-                style={[
-                  styles.modePillText,
-                  showSymbols && { color: theme.bg, fontWeight: '800' },
-                ]}
-              >
-                Symbols
-              </Text>
-            </Pressable>
-            <Pressable
-              accessibilityRole="button"
-              accessibilityLabel="Show short planet codes"
-              style={[
-                styles.modePill,
-                !showSymbols && { backgroundColor: theme.accent },
-              ]}
-              onPress={() => setShowSymbols(false)}
-            >
-              <Text
-                style={[
-                  styles.modePillText,
-                  !showSymbols && { color: theme.bg, fontWeight: '800' },
-                ]}
-              >
-                Codes
-              </Text>
-            </Pressable>
-          </View>
-        </View>
-
-        {system === 'vedic' ? (
-          <NorthIndianKundliSvg
-            houses={insights.houses}
-            showSymbols={showSymbols}
-            accentColor={theme.accent}
-          />
-        ) : (
-          <WesternNatalWheelSvg
-            houses={insights.westernHouses}
-            sunSign={insights.westernSunSign}
-            moonSign={insights.westernMoonSign}
-            showSymbols={showSymbols}
-            accentColor={theme.accent}
-          />
-        )}
-
-        {showSymbols ? (
-          <View style={styles.symbolLegend}>
-            {GRAHA_LEGEND.map((item) => (
-              <View key={item.code} style={styles.legendChip}>
-                <Svg width={14} height={14} viewBox="-7 -7 14 14">
-                  <GrahaGlyph rawCode={item.code} x={0} y={0} />
-                </Svg>
-                <Text style={styles.legendChipText}>{item.label}</Text>
-              </View>
-            ))}
-          </View>
-        ) : (
-          <Text style={styles.legend}>
-            Su: Sun · Mo: Moon · Ma: Mars · Me: Mercury · Ju: Jupiter · Ve: Venus · Sa: Saturn · Ra/Ke: Nodes
-          </Text>
-        )}
       </View>
 
       <View style={styles.card}>

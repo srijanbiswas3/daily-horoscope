@@ -163,7 +163,6 @@ export async function syncNativeWidgetFromStorage(): Promise<void> {
         system,
       });
       const fallbackSign = getZodiacSignFromDob(profile.dob);
-      const signName = sunCalc?.sign ?? fallbackSign?.name ?? 'Aries';
       const moonCalc = calculateMoonSign({
         dobIso: profile.dob,
         birthTime: profile.birthTime,
@@ -181,6 +180,10 @@ export async function syncNativeWidgetFromStorage(): Promise<void> {
               system,
             })
           : null;
+      const signName =
+        system === 'vedic'
+          ? risingCalc?.sign ?? moonCalc?.sign ?? sunCalc?.sign ?? fallbackSign?.name ?? 'Aries'
+          : sunCalc?.sign ?? fallbackSign?.name ?? 'Aries';
 
       await updateWidgetTeaser({
         signName,

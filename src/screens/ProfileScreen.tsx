@@ -517,7 +517,9 @@ export function ProfileScreen({
 
         {previewRising ? (
           <View style={styles.signRow}>
-            <Text style={styles.signLabel}>{t.profile.risingSignLabel}</Text>
+            <Text style={styles.signLabel}>
+              {system === 'vedic' ? 'Lagna (Ascendant)' : t.profile.risingSignLabel}
+            </Text>
             <Text style={styles.risingValue}>
               {previewRising.sign} ({previewRising.degree}°)
             </Text>

@@ -123,13 +123,6 @@ export function TodayScreen({
       system,
     })
     : null;
-  const resolvedSunName =
-    system === 'vedic'
-      ? chartData?.natal.sun.sign ?? fallbackSun?.sign ?? westernSign?.name
-      : westernSign?.name;
-  const sign = resolvedSunName
-    ? getZodiacSignById(resolvedSunName.toLowerCase() as ZodiacSignId)
-    : westernSign;
   const rising = profile
     ? calculateRisingSign({
       dobIso: profile.dob,
@@ -144,6 +137,15 @@ export function TodayScreen({
     ? calculateMoonSign({ dobIso: profile.dob, birthTime: profile.birthTime, system })
     : null;
   const natalMoonSign = chartData?.natal.moon.sign ?? fallbackMoon?.sign ?? null;
+  const vedicSunName = chartData?.natal.sun.sign ?? fallbackSun?.sign ?? westernSign?.name;
+  // In Vedic astrology, people read by Lagna (Ascendant) if known, else Chandra Rashi (Moon); in Western, by Sun Sign.
+  const resolvedPrimaryName =
+    system === 'vedic'
+      ? rising?.sign ?? natalMoonSign ?? vedicSunName
+      : westernSign?.name;
+  const sign = resolvedPrimaryName
+    ? getZodiacSignById(resolvedPrimaryName.toLowerCase() as ZodiacSignId)
+    : westernSign;
   const activeTimeframe = TIMEFRAMES.find((t) => t.key === selectedKey) ?? TIMEFRAMES[0];
 
   const loadReading = useCallback(
@@ -445,9 +447,16 @@ export function TodayScreen({
         </View>
 
         <View style={styles.triadRow}>
+          {system === 'vedic' && rising ? (
+            <View style={styles.triadChip}>
+              <Text style={styles.triadText}>↑ {rising.sign} Lagna</Text>
+            </View>
+          ) : null}
           <View style={styles.triadChip}>
             <PlanetIcon planet="sun" size={14} />
-            <Text style={styles.triadText}>{sign.name}</Text>
+            <Text style={styles.triadText}>
+              {system === 'vedic' ? vedicSunName ?? sign.name : sign.name}
+            </Text>
           </View>
           {natalMoonSign ? (
             <View style={styles.triadChip}>
@@ -455,7 +464,7 @@ export function TodayScreen({
               <Text style={styles.triadText}>{natalMoonSign}</Text>
             </View>
           ) : null}
-          {rising ? (
+          {system === 'western' && rising ? (
             <View style={styles.triadChip}>
               <Text style={styles.triadText}>↑ {rising.sign} Rising</Text>
             </View>
