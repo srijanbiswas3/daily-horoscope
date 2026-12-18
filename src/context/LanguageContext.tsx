@@ -377,7 +377,7 @@ const TRANSLATIONS: Record<AppLanguage, TranslationStrings> = {
       next: 'Next',
     },
     auth: {
-      title: 'Daily Horoscope',
+      title: 'AstroDrop',
       subtitle: 'Sign in with Google or Email to preserve your birth chart, Vedic doshas, streaks, and reading history across devices.',
       continueGoogle: 'Continue with Google',
       emailPlaceholder: 'Email address',
@@ -389,7 +389,7 @@ const TRANSLATIONS: Record<AppLanguage, TranslationStrings> = {
       continueDevice: 'Continue on This Device',
     },
     onboarding: {
-      title: 'Daily Horoscope',
+      title: 'AstroDrop',
       subtitle: 'Enter your name and birth date to unlock your daily cosmic briefing, pun-filled vibe check, and real astrological receipts.',
       nameLabel: 'Your Name',
       submitBtn: 'Reveal My Horoscope',
@@ -565,7 +565,7 @@ const TRANSLATIONS: Record<AppLanguage, TranslationStrings> = {
       next: 'आगे बढ़ें',
     },
     auth: {
-      title: 'Daily Horoscope',
+      title: 'AstroDrop',
       subtitle: 'सभी डिवाइस पर अपनी कुंडली, Dosha, स्ट्रीक और इतिहास सुरक्षित रखने के लिए Google या ईमेल से साइन इन करें।',
       continueGoogle: 'Google के साथ जारी रखें',
       emailPlaceholder: 'ईमेल पता',
@@ -577,7 +577,7 @@ const TRANSLATIONS: Record<AppLanguage, TranslationStrings> = {
       continueDevice: 'इसी डिवाइस पर जारी रखें',
     },
     onboarding: {
-      title: 'Daily Horoscope',
+      title: 'AstroDrop',
       subtitle: 'अपना दैनिक राशिफल और व्यक्तिगत ज्योतिषीय विश्लेषण पाने के लिए नाम और जन्म तिथि दर्ज करें।',
       nameLabel: 'आपका नाम',
       submitBtn: 'मेरा राशिफल दिखाएं',
@@ -753,7 +753,7 @@ const TRANSLATIONS: Record<AppLanguage, TranslationStrings> = {
       next: 'Siguiente',
     },
     auth: {
-      title: 'Daily Horoscope',
+      title: 'AstroDrop',
       subtitle: 'Inicia sesión con Google o Correo para guardar tu carta natal, doshas, rachas e historial.',
       continueGoogle: 'Continuar con Google',
       emailPlaceholder: 'Correo electrónico',
@@ -765,7 +765,7 @@ const TRANSLATIONS: Record<AppLanguage, TranslationStrings> = {
       continueDevice: 'Continuar en Este Dispositivo',
     },
     onboarding: {
-      title: 'Daily Horoscope',
+      title: 'AstroDrop',
       subtitle: 'Ingresa tu nombre y fecha de nacimiento para desbloquear tu horóscopo diario y análisis cósmico.',
       nameLabel: 'Tu Nombre',
       submitBtn: 'Ver Mi Horóscopo',
@@ -941,7 +941,7 @@ const TRANSLATIONS: Record<AppLanguage, TranslationStrings> = {
       next: 'Suivant',
     },
     auth: {
-      title: 'Daily Horoscope',
+      title: 'AstroDrop',
       subtitle: 'Connectez-vous avec Google ou Email pour sauvegarder votre thème, vos doshas et vos séries.',
       continueGoogle: 'Continuer avec Google',
       emailPlaceholder: 'Adresse e-mail',
@@ -953,7 +953,7 @@ const TRANSLATIONS: Record<AppLanguage, TranslationStrings> = {
       continueDevice: 'Continuer sur Cet Appareil',
     },
     onboarding: {
-      title: 'Daily Horoscope',
+      title: 'AstroDrop',
       subtitle: 'Entrez votre nom et date de naissance pour débloquer votre horoscope quotidien et vos prévisions.',
       nameLabel: 'Votre Nom',
       submitBtn: 'Voir Mon Horoscope',

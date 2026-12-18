@@ -56,7 +56,7 @@ export function OnboardingScreen({ onComplete }: OnboardingScreenProps) {
       return;
     }
     if (!isAtLeastAge(dob, 13)) {
-      setError('You must be at least 13 years old to use Daily Horoscope.');
+      setError('You must be at least 13 years old to use AstroDrop.');
       return;
     }
 

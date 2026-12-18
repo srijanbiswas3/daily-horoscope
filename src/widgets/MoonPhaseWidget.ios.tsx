@@ -113,7 +113,7 @@ const MoonPhaseWidget = createWidget<MoonPhaseWidgetProps>(
     moonName: 'Lunar Phase',
     illuminationPct: 50,
     streak: 0,
-    signName: 'Daily Horoscope',
+    signName: 'AstroDrop',
     deepLinkUrl: 'dailyhoroscope://explore?from=moon_widget',
   }
 );

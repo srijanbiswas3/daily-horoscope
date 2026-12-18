@@ -1,6 +1,6 @@
 {
   "expo": {
-    "name": "Daily Horoscope",
+    "name": "AstroDrop",
     "slug": "daily-horoscope",
     "scheme": "dailyhoroscope",
     "version": "1.0.0",
@@ -49,7 +49,7 @@
           "widgets": [
             {
               "name": "DailyHoroscopeWidget",
-              "displayName": "Daily Horoscope",
+              "displayName": "AstroDrop · Daily",
               "description": "Shows your cosmic streak, moon phase, and daily reading teaser.",
               "supportedFamilies": [
                 "systemSmall",

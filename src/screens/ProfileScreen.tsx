@@ -217,7 +217,7 @@ export function ProfileScreen({
       return;
     }
     if (!isAtLeastAge(dob, 13)) {
-      setStatusMessage('You must be at least 13 years old to use Daily Horoscope.');
+      setStatusMessage('You must be at least 13 years old to use AstroDrop.');
       return;
     }
 
@@ -845,7 +845,7 @@ export function ProfileScreen({
                 accessibilityLabel="Share referral invite"
                 style={[styles.shareInviteBtn, { backgroundColor: theme.accent }]}
                 onPress={async () => {
-                  const inviteMsg = `Join me on Daily Horoscope! Use my invite code ${myReferralCode} when you sign up and we both get +5 Cosmic Tokens: https://daily-horoscope-sigma.vercel.app?ref=${myReferralCode}`;
+                  const inviteMsg = `Join me on AstroDrop! Use my invite code ${myReferralCode} when you sign up and we both get +5 Cosmic Tokens: https://daily-horoscope-sigma.vercel.app?ref=${myReferralCode}`;
                   if (Platform.OS === 'web' && typeof navigator !== 'undefined' && navigator.clipboard) {
                     try {
                       await navigator.clipboard.writeText(inviteMsg);
@@ -928,7 +928,7 @@ export function ProfileScreen({
           onPress={onJumpToToday}
         >
           <Text style={styles.widgetPreviewTitle}>
-            {widgetTeaser?.moonSummary ?? '🌙 Daily Horoscope'}
+            {widgetTeaser?.moonSummary ?? '🌙 AstroDrop'}
           </Text>
           <Text style={styles.widgetPreviewLine}>
             {widgetTeaser?.teaserLine ??

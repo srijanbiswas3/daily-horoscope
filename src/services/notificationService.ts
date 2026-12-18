@@ -81,7 +81,7 @@ export async function setDailyReminderEnabled(
 
   if (Platform.OS === 'android') {
     await Notifications.setNotificationChannelAsync(ANDROID_CHANNEL_ID, {
-      name: 'Daily Horoscope',
+      name: 'AstroDrop',
       importance: Notifications.AndroidImportance.DEFAULT,
       vibrationPattern: [0, 200, 100, 200],
       lightColor: '#E8C97A',
@@ -91,7 +91,7 @@ export async function setDailyReminderEnabled(
   await Notifications.cancelAllScheduledNotificationsAsync();
   await Notifications.scheduleNotificationAsync({
     content: {
-      title: signName ? `${signName} · Your Daily Shift Is Ready` : 'Your Daily Horoscope Is Ready',
+      title: signName ? `${signName} · Your Daily Shift Is Ready` : 'Your AstroDrop Is Ready',
       body: 'Tap to reveal today’s reading & claim your +1 Cosmic Token!',
       data: { route: 'today' },
     },

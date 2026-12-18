@@ -93,7 +93,7 @@ export function LegalModal({
                   <Text style={styles.heading}>Privacy Policy</Text>
                   <Text style={styles.meta}>Effective Date: December 2026</Text>
                   <Text style={styles.body}>
-                    Daily Horoscope ("we", "our") respects your privacy. This policy explains how we collect, use, and protect your information.
+                    AstroDrop ("we", "our") respects your privacy. This policy explains how we collect, use, and protect your information.
                   </Text>
                   <Text style={styles.subheading}>1. Information We Collect</Text>
                   <Text style={styles.body}>
@@ -120,7 +120,7 @@ export function LegalModal({
                   <Text style={styles.heading}>Terms of Service</Text>
                   <Text style={styles.meta}>Last Updated: December 2026</Text>
                   <Text style={styles.body}>
-                    By accessing or using Daily Horoscope, you agree to these Terms.
+                    By accessing or using AstroDrop, you agree to these Terms.
                   </Text>
                   <Text style={styles.subheading}>1. Accounts & Cosmic Tokens</Text>
                   <Text style={styles.body}>
@@ -144,7 +144,7 @@ export function LegalModal({
                     All horoscopes, Vedic/Western natal charts, doshas, numerology/Mulank insights, compatibility scores, and AI-generated Ask the Stars answers are provided strictly for entertainment, self-reflection, and personal wellness inspiration.
                   </Text>
                   <Text style={styles.body}>
-                    Nothing in Daily Horoscope constitutes medical, psychological, financial, investment, or legal advice. Always consult qualified professionals for important life, health, or financial decisions.
+                    Nothing in AstroDrop constitutes medical, psychological, financial, investment, or legal advice. Always consult qualified professionals for important life, health, or financial decisions.
                   </Text>
                 </View>
               ) : null}

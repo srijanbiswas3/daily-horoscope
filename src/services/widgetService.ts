@@ -142,7 +142,7 @@ export async function loadWidgetTeaser(): Promise<WidgetTeaserData | null> {
 
 export async function syncNativeWidgetFromStorage(): Promise<void> {
   const cached = await loadWidgetTeaser();
-  if (cached && cached.signName && cached.signName !== 'Daily Horoscope') {
+  if (cached && cached.signName && cached.signName !== 'AstroDrop') {
     pushToNativeWidget(cached);
     return;
   }
@@ -199,7 +199,7 @@ export async function syncNativeWidgetFromStorage(): Promise<void> {
     }
 
     pushToNativeWidget({
-      signName: 'Daily Horoscope',
+      signName: 'AstroDrop',
       moonSign: '—',
       risingSign: '—',
       systemLabel: system === 'vedic' ? 'Vedic' : 'Western',

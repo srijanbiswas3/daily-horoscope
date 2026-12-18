@@ -341,7 +341,7 @@ export function TodayScreen({
         ? `${aiInsight.vibeCheck}${aiInsight.pun ? `\n\n✨ ${aiInsight.pun}` : ''}`
         : reading.text;
 
-    const shareMessage = `${sign.symbol} ${sign.name} (${activeTimeframe.label})\n\n${bodyText}\n\n— Daily Horoscope`;
+    const shareMessage = `${sign.symbol} ${sign.name} (${activeTimeframe.label})\n\n${bodyText}\n\n— AstroDrop`;
 
     if (Platform.OS === 'web' && typeof navigator !== 'undefined' && navigator.clipboard) {
       try {

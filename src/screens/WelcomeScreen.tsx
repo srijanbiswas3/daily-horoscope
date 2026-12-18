@@ -226,7 +226,7 @@ export function WelcomeScreen({
           ]}
         >
           <Ionicons name="planet" size={14} color={theme.accent} />
-          <Text style={[styles.brandText, { color: theme.accent }]}>COSMIC DAILY</Text>
+          <Text style={[styles.brandText, { color: theme.accent }]}>ASTRODROP</Text>
         </View>
 
         <Pressable

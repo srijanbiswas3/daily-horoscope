@@ -15,7 +15,7 @@ const DailyHoroscopeWidget = createWidget<DailyHoroscopeWidgetProps>(
   'DailyHoroscopeWidget',
   (props) => {
     'widget';
-    const signName = props?.signName || 'Daily Horoscope';
+    const signName = props?.signName || 'AstroDrop';
     const streak = props?.streak ?? 0;
     const moonSummary = props?.moonSummary || '🌙 Lunar Sky';
     const teaserLine =
@@ -115,7 +115,7 @@ const DailyHoroscopeWidget = createWidget<DailyHoroscopeWidgetProps>(
     );
   },
   {
-    signName: 'Daily Horoscope',
+    signName: 'AstroDrop',
     streak: 0,
     moonSummary: '🌙 Lunar Sky',
     teaserLine: 'Your daily cosmic forecast is ready — tap to reveal your full reading...',
