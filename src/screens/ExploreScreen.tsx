@@ -188,10 +188,10 @@ export function ExploreScreen({
             <View style={styles.compatTitleRow}>
               <Text style={styles.compatTitle}>
                 {compatMode === 'zodiac'
-                  ? 'Sign Compatibility'
+                  ? t.explore.signCompat
                   : system === 'western'
-                  ? 'Birth Number Compatibility'
-                  : 'Mulank Compatibility'}
+                  ? t.explore.birthNoCompat
+                  : t.explore.mulankCompat}
               </Text>
               <InfoTooltipButton
                 title="Compatibility Modes"
@@ -209,7 +209,7 @@ export function ExploreScreen({
                   { color: theme.accent, backgroundColor: theme.accentSoft },
                 ]}
               >
-                {compatibility.score}% Match
+                {compatibility.score}{t.explore.matchSuffix}
               </Text>
             ) : (
               <View
@@ -245,7 +245,7 @@ export function ExploreScreen({
                   compatMode === 'zodiac' && { color: theme.bg, fontWeight: '800' },
                 ]}
               >
-                Zodiac
+                {t.explore.zodiacTab}
               </Text>
             </Pressable>
             <Pressable
@@ -266,7 +266,7 @@ export function ExploreScreen({
                   compatMode === 'mulank' && { color: theme.bg, fontWeight: '800' },
                 ]}
               >
-                {system === 'western' ? 'Birth Number' : 'Mulank'}
+                {system === 'western' ? t.explore.birthNumberTab : t.explore.mulankTab}
               </Text>
             </Pressable>
           </View>
@@ -523,7 +523,7 @@ export function ExploreScreen({
           )}
         </View>
 
-        <Text style={styles.sectionHeading}>All 12 Zodiac Signs</Text>
+        <Text style={styles.sectionHeading}>{t.explore.allSignsTitle}</Text>
         <View style={styles.grid}>
           {ORDERED_ZODIAC_SIGNS.map((sign) => (
             <Pressable

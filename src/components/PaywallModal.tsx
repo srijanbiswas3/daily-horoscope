@@ -184,7 +184,7 @@ export function PaywallModal({
           <View style={styles.shell}>
             <View style={styles.topBar}>
               <Text style={styles.topTitle}>
-                {checkout ? 'Checkout' : t.paywall.title}
+                {checkout ? t.paywall.checkoutTitle : t.paywall.title}
               </Text>
               <Pressable
                 accessibilityRole="button"
@@ -295,7 +295,7 @@ export function PaywallModal({
                     >
                       <Ionicons name="card-outline" size={18} color={theme.bg} />
                       <Text style={[styles.primaryBtnText, { color: theme.bg }]}>
-                        Continue to Payment Gateway
+                        {t.paywall.continuePayment}
                       </Text>
                     </Pressable>
                   )}
@@ -335,7 +335,7 @@ export function PaywallModal({
                       setCouponError(null);
                     }}
                   >
-                    <Text style={styles.secondaryBtnText}>Back to Plans</Text>
+                    <Text style={styles.secondaryBtnText}>{t.paywall.backToPlans}</Text>
                   </Pressable>
                 </View>
               ) : (
@@ -358,7 +358,7 @@ export function PaywallModal({
                   </View>
 
                   <View style={styles.plusCard}>
-                    <Text style={styles.plusTitle}>Combo Bundles (Plus + Tokens)</Text>
+                    <Text style={styles.plusTitle}>{t.paywall.comboBundles}</Text>
                     <View style={styles.loyaltyBanner}>
                       <Text style={styles.loyaltyText}>
                         {hasLoyaltyDiscount
@@ -454,7 +454,7 @@ export function PaywallModal({
 
               <View style={styles.legalFooter}>
                 <Text style={styles.legalRenewalNote}>
-                  Subscriptions auto-renew unless canceled at least 24 hours before renewal. For entertainment & personal reflection only.
+                  {t.paywall.renewalNote}
                 </Text>
                 <View style={styles.legalLinksRow}>
                   <Pressable onPress={() => setLegalTab('privacy')}>

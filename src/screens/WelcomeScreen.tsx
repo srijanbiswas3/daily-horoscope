@@ -8,6 +8,7 @@ import {
   View,
 } from 'react-native';
 import { LegalModal, LegalTab } from '../components/LegalModal';
+import { useLanguage } from '../context/LanguageContext';
 import { COLORS } from '../theme/colors';
 import { FONTS } from '../theme/fonts';
 import { useCosmicTheme } from '../theme/ThemeContext';
@@ -100,6 +101,7 @@ export function WelcomeScreen({
   onSkipToBasic,
 }: WelcomeScreenProps) {
   const { theme } = useCosmicTheme();
+  const { t } = useLanguage();
   const [step, setStep] = useState(0);
   const [legalTab, setLegalTab] = useState<LegalTab | null>(null);
   const slide = SLIDES[step];
@@ -197,7 +199,7 @@ export function WelcomeScreen({
             >
               <Ionicons name="log-in-outline" size={18} color={theme.bg} />
               <Text style={[styles.primaryBtnText, { color: theme.bg }]}>
-                Sign Up & Claim 15 Free Tokens
+                {t.welcome.ctaSignup}
               </Text>
             </Pressable>
 
@@ -207,7 +209,7 @@ export function WelcomeScreen({
               onPress={onSkipToBasic}
               style={({ pressed }) => [styles.secondaryBtn, pressed && styles.pressed]}
             >
-              <Text style={styles.secondaryBtnText}>Explore First</Text>
+              <Text style={styles.secondaryBtnText}>{t.welcome.exploreFirst}</Text>
             </Pressable>
           </>
         ) : (
@@ -222,7 +224,7 @@ export function WelcomeScreen({
                 pressed && styles.pressed,
               ]}
             >
-              <Text style={[styles.primaryBtnText, { color: theme.bg }]}>Next</Text>
+              <Text style={[styles.primaryBtnText, { color: theme.bg }]}>{t.welcome.next}</Text>
               <Ionicons name="arrow-forward" size={18} color={theme.bg} />
             </Pressable>
 
@@ -232,7 +234,7 @@ export function WelcomeScreen({
               onPress={onSkipToBasic}
               style={({ pressed }) => [styles.secondaryBtn, pressed && styles.pressed]}
             >
-              <Text style={styles.secondaryBtnText}>Explore First</Text>
+              <Text style={styles.secondaryBtnText}>{t.welcome.exploreFirst}</Text>
             </Pressable>
           </>
         )}

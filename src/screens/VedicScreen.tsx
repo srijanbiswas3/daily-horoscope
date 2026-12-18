@@ -131,18 +131,18 @@ export function VedicScreen({
     return (
       <ScrollView style={styles.scroll} contentContainerStyle={styles.container}>
         <View style={styles.header}>
-          <Text style={styles.title}>Vedic & Western Charts</Text>
+          <Text style={styles.title}>{t.chart.title}</Text>
           <Text style={styles.subtitle}>
-            Switch between Sidereal (Lahiri) Chandra Kundli and Western Tropical Natal Wheel, plus Dosha checks & Love, Career, Health, Wealth & Plot Twists.
+            {t.chart.subtitle}
           </Text>
         </View>
 
         <View style={styles.guestCard}>
           <Text style={styles.moonText}>
-            {moonPhase.emoji} Current Moon: {moonPhase.name} ({moonPhase.illuminationPct}%)
+            {moonPhase.emoji} {moonPhase.name} ({moonPhase.illuminationPct}%)
           </Text>
           <Text style={styles.guestBody}>
-            Add your birth date and time to generate your 12-house Chandra Kundli and personal dosha analysis.
+            {t.today.guestBody}
           </Text>
           <Pressable
             accessibilityRole="button"
@@ -150,7 +150,7 @@ export function VedicScreen({
             style={[styles.retryBtn, { backgroundColor: theme.accent }]}
             onPress={onRequestPersonalize}
           >
-            <Text style={[styles.retryText, { color: theme.bg }]}>Enter Birth Details</Text>
+            <Text style={[styles.retryText, { color: theme.bg }]}>{t.chart.guestCta}</Text>
           </Pressable>
         </View>
       </ScrollView>

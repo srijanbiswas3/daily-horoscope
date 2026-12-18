@@ -75,9 +75,9 @@ export function HoroscopeCard({
     return (
       <View style={[styles.card, styles.errorCard]}>
         <Ionicons name="cloud-offline-outline" size={26} color={COLORS.error} />
-        <Text style={styles.errorTitle}>Couldn’t load your reading</Text>
+        <Text style={styles.errorTitle}>{t.card.loadErrorTitle}</Text>
         <Text style={styles.errorMessage}>
-          Check your internet connection and try again.
+          {t.card.loadErrorBody}
         </Text>
         <Pressable
           accessibilityRole="button"
@@ -86,7 +86,7 @@ export function HoroscopeCard({
           onPress={onRetry}
         >
           <Ionicons name="refresh" size={16} color={COLORS.bg} />
-          <Text style={styles.retryText}>Try Again</Text>
+          <Text style={styles.retryText}>{t.today.retry}</Text>
         </Pressable>
       </View>
     );
@@ -115,7 +115,7 @@ export function HoroscopeCard({
 
           {aiInsight.pun ? (
             <View style={styles.punBox}>
-              <Text style={styles.punLabel}>Cosmic Pun</Text>
+              <Text style={styles.punLabel}>{t.card.cosmicPun}</Text>
               <Text style={styles.punText}>{aiInsight.pun}</Text>
             </View>
           ) : null}

@@ -13,6 +13,7 @@ import Svg, {
 } from 'react-native-svg';
 import { VedicHouse, VedicInsights } from '../api/vedicChartService';
 import { useAstrologySystem } from '../context/AstrologyContext';
+import { useLanguage } from '../context/LanguageContext';
 import { COLORS } from '../theme/colors';
 import { useCosmicTheme } from '../theme/ThemeContext';
 import { EnragingSunFlare, PlanetIcon, PlanetIconId } from './CosmicIcons';
@@ -410,6 +411,7 @@ export function VedicKundliCard({
 }: VedicKundliCardProps) {
   const { theme } = useCosmicTheme();
   const { system, setSystem } = useAstrologySystem();
+  const { t } = useLanguage();
   const [showSymbols, setShowSymbols] = useState(true);
 
   return (
@@ -451,7 +453,7 @@ export function VedicKundliCard({
         ) : null}
 
         <View style={styles.modeSwitchRow}>
-          <Text style={styles.modeSwitchLabel}>System</Text>
+          <Text style={styles.modeSwitchLabel}>{t.chart.systemLabel}</Text>
           <View style={styles.modePillGroup}>
             <Pressable
               accessibilityRole="button"
@@ -493,7 +495,7 @@ export function VedicKundliCard({
         </View>
 
         <View style={styles.modeSwitchRow}>
-          <Text style={styles.modeSwitchLabel}>Planet View</Text>
+          <Text style={styles.modeSwitchLabel}>{t.chart.planetViewLabel}</Text>
           <View style={styles.modePillGroup}>
             <Pressable
               accessibilityRole="button"
@@ -510,7 +512,7 @@ export function VedicKundliCard({
                   showSymbols && { color: theme.bg, fontWeight: '800' },
                 ]}
               >
-                Symbols
+                {t.chart.symbols}
               </Text>
             </Pressable>
             <Pressable
@@ -528,7 +530,7 @@ export function VedicKundliCard({
                   !showSymbols && { color: theme.bg, fontWeight: '800' },
                 ]}
               >
-                Codes
+                {t.chart.codes}
               </Text>
             </Pressable>
           </View>
@@ -569,7 +571,7 @@ export function VedicKundliCard({
       </View>
 
       <View style={styles.card}>
-        <Text style={styles.sectionTitle}>Dosha & Transit Check</Text>
+        <Text style={styles.sectionTitle}>{t.chart.doshaTitle}</Text>
         <View style={styles.doshaList}>
           {insights.doshas.map((d) => (
             <View key={d.name} style={styles.doshaRow}>
@@ -590,7 +592,7 @@ export function VedicKundliCard({
                       { color: d.present ? COLORS.accent : COLORS.success },
                     ]}
                   >
-                    {d.present ? 'Present' : 'Clear'}
+                    {d.present ? t.chart.present : t.chart.clear}
                   </Text>
                 </View>
               </View>
@@ -601,14 +603,14 @@ export function VedicKundliCard({
           {!isPremium && !doshaPeekUnlocked ? (
             <>
               <View style={styles.lockedInsightRow}>
-                <Text style={styles.doshaName}>Hidden Dosha Check #2</Text>
+                <Text style={styles.doshaName}>{t.chart.hiddenDosha2}</Text>
                 <View style={[styles.lockPill, { backgroundColor: theme.accentSoft }]}>
                   <Ionicons name="lock-closed" size={11} color={theme.accent} />
                   <Text style={[styles.lockPillText, { color: theme.accent }]}>Plus</Text>
                 </View>
               </View>
               <View style={styles.lockedInsightRow}>
-                <Text style={styles.doshaName}>Hidden Dosha Check #3</Text>
+                <Text style={styles.doshaName}>{t.chart.hiddenDosha3}</Text>
                 <View style={[styles.lockPill, { backgroundColor: theme.accentSoft }]}>
                   <Ionicons name="lock-closed" size={11} color={theme.accent} />
                   <Text style={[styles.lockPillText, { color: theme.accent }]}>Plus</Text>
@@ -632,8 +634,8 @@ export function VedicKundliCard({
                     <Ionicons name="sparkles-outline" size={15} color={theme.accent} />
                     <Text style={[styles.inlineUnlockText, { color: theme.accent }]}>
                       {tokensBalance >= 5
-                        ? `Reveal Doshas (5 / ${tokensBalance} tokens)`
-                        : `Need 5 Tokens (${tokensBalance} left)`}
+                        ? `${t.chart.revealDoshasPrefix} (5 / ${tokensBalance} tokens)`
+                        : `${t.chart.needTokensPrefix} (${tokensBalance})`}
                     </Text>
                   </Pressable>
                 ) : null}
@@ -646,7 +648,7 @@ export function VedicKundliCard({
                   >
                     <Ionicons name="lock-open-outline" size={15} color={theme.bg} />
                     <Text style={[styles.inlineUnlockText, { color: theme.bg }]}>
-                      Unlock All 3 with Cosmic Plus
+                      {t.chart.unlockAllDoshas}
                     </Text>
                   </Pressable>
                 ) : null}
@@ -657,26 +659,26 @@ export function VedicKundliCard({
       </View>
 
       <View style={styles.card}>
-        <Text style={styles.sectionTitle}>Life Areas & Vibe Check</Text>
-        {insights.love ? <InsightBlock planet="venus" title="Love & Connections" text={insights.love} /> : null}
-        {insights.career ? <InsightBlock planet="mercury" title="Career & Focus" text={insights.career} /> : null}
+        <Text style={styles.sectionTitle}>{t.chart.lifeAreasTitle}</Text>
+        {insights.love ? <InsightBlock planet="venus" title={t.chart.loveConnections} text={insights.love} /> : null}
+        {insights.career ? <InsightBlock planet="mercury" title={t.chart.careerFocus} text={insights.career} /> : null}
         {isPremium ? (
           <>
             {insights.health ? (
-              <InsightBlock planet="mars" title="Health & Social Battery" text={insights.health} />
+              <InsightBlock planet="mars" title={t.chart.healthBattery} text={insights.health} />
             ) : null}
             {insights.wealth ? (
-              <InsightBlock planet="jupiter" title="Wealth & Opportunities" text={insights.wealth} />
+              <InsightBlock planet="jupiter" title={t.chart.wealthOpps} text={insights.wealth} />
             ) : null}
             {insights.obstacles ? (
-              <InsightBlock planet="saturn" title="Obstacles & Plot Twists" text={insights.obstacles} />
+              <InsightBlock planet="saturn" title={t.chart.obstaclesTwists} text={insights.obstacles} />
             ) : null}
           </>
         ) : (
           <>
-            <LockedInsightRow planet="mars" title="Health & Social Battery" accent={theme.accent} accentSoft={theme.accentSoft} />
-            <LockedInsightRow planet="jupiter" title="Wealth & Opportunities" accent={theme.accent} accentSoft={theme.accentSoft} />
-            <LockedInsightRow planet="saturn" title="Obstacles & Plot Twists" accent={theme.accent} accentSoft={theme.accentSoft} />
+            <LockedInsightRow planet="mars" title={t.chart.healthBattery} accent={theme.accent} accentSoft={theme.accentSoft} />
+            <LockedInsightRow planet="jupiter" title={t.chart.wealthOpps} accent={theme.accent} accentSoft={theme.accentSoft} />
+            <LockedInsightRow planet="saturn" title={t.chart.obstaclesTwists} accent={theme.accent} accentSoft={theme.accentSoft} />
             {onUnlockPress ? (
               <Pressable
                 accessibilityRole="button"
@@ -686,7 +688,7 @@ export function VedicKundliCard({
               >
                 <Ionicons name="lock-open-outline" size={15} color={theme.bg} />
                 <Text style={[styles.inlineUnlockText, { color: theme.bg }]}>
-                  Unlock All 5 with Cosmic Plus
+                  {t.chart.unlockAll5}
                 </Text>
               </Pressable>
             ) : null}

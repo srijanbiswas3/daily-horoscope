@@ -18,6 +18,7 @@ import { ZodiacConstellation } from '../components/ZodiacConstellation';
 import { ProfileExtraFields } from '../storage/profileStorage';
 import { COLORS } from '../theme/colors';
 import { FONTS } from '../theme/fonts';
+import { useLanguage } from '../context/LanguageContext';
 import { useCosmicTheme } from '../theme/ThemeContext';
 import { getLifePathNumber } from '../utils/numerology';
 import { isAtLeastAge } from '../utils/date';
@@ -29,6 +30,7 @@ interface OnboardingScreenProps {
 
 export function OnboardingScreen({ onComplete }: OnboardingScreenProps) {
   const { theme } = useCosmicTheme();
+  const { t } = useLanguage();
   const [name, setName] = useState('');
   const [dob, setDob] = useState('');
   const [birthTime, setBirthTime] = useState('');
@@ -87,15 +89,15 @@ export function OnboardingScreen({ onComplete }: OnboardingScreenProps) {
           <View style={styles.iconCircle}>
             <Ionicons name="sparkles" size={28} color={COLORS.accent} />
           </View>
-          <Text style={styles.title}>Daily Horoscope</Text>
+          <Text style={styles.title}>{t.onboarding.title}</Text>
           <Text style={styles.subtitle}>
-            Enter your name and birth date to unlock your daily cosmic briefing, pun-filled vibe check, and real astrological receipts.
+            {t.onboarding.subtitle}
           </Text>
         </View>
 
         <View style={styles.form}>
           <View style={styles.fieldGroup}>
-            <Text style={styles.label}>Your Name</Text>
+            <Text style={styles.label}>{t.onboarding.nameLabel}</Text>
             <TextInput
               style={styles.input}
               accessibilityLabel="Your Name"
@@ -168,7 +170,7 @@ export function OnboardingScreen({ onComplete }: OnboardingScreenProps) {
             onPress={handleSubmit}
           >
             <Text style={[styles.ctaText, { color: theme.bg }]}>
-              {submitting ? 'Saving...' : 'Reveal My Horoscope'}
+              {submitting ? t.profile.saving : t.onboarding.submitBtn}
             </Text>
             <Ionicons name="arrow-forward" size={18} color={theme.bg} />
           </Pressable>

@@ -40,16 +40,22 @@ export function RetentionBar({ stats, vote, onVote }: RetentionBarProps) {
         <View style={styles.voteRow}>
           {VOTE_OPTIONS.map((opt) => {
             const active = vote === opt.key;
+            const localizedLabel =
+              opt.key === 'yes'
+                ? t.card.voteYes
+                : opt.key === 'kinda'
+                ? t.card.voteKinda
+                : t.card.voteNope;
             return (
               <Pressable
                 key={opt.key}
                 accessibilityRole="button"
-                accessibilityLabel={`Rate reading as ${opt.label}`}
+                accessibilityLabel={`Rate reading as ${localizedLabel}`}
                 style={[styles.voteBtn, active && styles.voteBtnActive]}
                 onPress={() => onVote(opt.key)}
               >
                 <Text style={[styles.voteText, active && styles.voteTextActive]}>
-                  {opt.label}
+                  {localizedLabel}
                 </Text>
               </Pressable>
             );

@@ -349,7 +349,7 @@ export function ProfileScreen({
             onPress={onOpenAuthModal}
           >
             <Text style={[styles.saveBtnText, { color: theme.bg }]}>
-              Sign In / Create Account (+15 Tokens)
+              {t.profile.signInPlusTokens}
             </Text>
           </Pressable>
         ) : null}
@@ -372,21 +372,21 @@ export function ProfileScreen({
                 : [styles.saveBtnText, { color: theme.bg }]
             }
           >
-            {planTier === 'premium' ? 'Buy More Cosmic Tokens' : 'Buy Plus Subscription & Tokens'}
+            {planTier === 'premium' ? t.profile.buyTokens : t.profile.buyPlusTokens}
           </Text>
         </Pressable>
       </View>
 
       <View style={styles.card}>
-        <Text style={styles.sectionHeading}>Birth Profile</Text>
+        <Text style={styles.sectionHeading}>{t.profile.birthProfileTitle}</Text>
         <View style={styles.fieldGroup}>
-          <Text style={styles.label}>Name</Text>
+          <Text style={styles.label}>{t.profile.nameLabel}</Text>
           <TextInput
             style={styles.input}
             accessibilityLabel="Name"
             value={name}
             onChangeText={setName}
-            placeholder="Your name"
+            placeholder={t.profile.namePlaceholder}
             placeholderTextColor={COLORS.textMuted}
             autoCapitalize="words"
           />
@@ -412,7 +412,7 @@ export function ProfileScreen({
         />
 
         <View style={styles.signRow}>
-          <Text style={styles.signLabel}>Zodiac System</Text>
+          <Text style={styles.signLabel}>{t.profile.astrologySystem}</Text>
           <View style={styles.systemPillGroup}>
             <Pressable
               accessibilityRole="button"
@@ -552,10 +552,10 @@ export function ProfileScreen({
         >
           <Text style={[styles.saveBtnText, { color: theme.bg }]}>
             {saving
-              ? 'Saving...'
+              ? t.profile.saving
               : hasChanges || !profile
-                ? 'Save & View Horoscope'
-                : 'View My Horoscope'}
+                ? t.profile.saveChanges
+                : t.profile.saveChanges}
           </Text>
         </Pressable>
       </View>
@@ -683,14 +683,14 @@ export function ProfileScreen({
       </View>
 
       <View style={styles.card}>
-        <Text style={styles.sectionHeading}>Account & Cloud Sync</Text>
+        <Text style={styles.sectionHeading}>{t.profile.accountTitle}</Text>
         {!supabaseEnabled ? (
           <Text style={styles.infoText}>
             Running in local-only mode. Add your Supabase URL and Anon Key in environment settings to enable encrypted cloud login, streak sync, and cross-device backup.
           </Text>
         ) : userEmail ? (
           <View style={styles.authBlock}>
-            <Text style={styles.infoText}>Signed in as {userEmail}</Text>
+            <Text style={styles.infoText}>{t.profile.signedInAs} {userEmail}</Text>
             <Pressable
               accessibilityRole="button"
               accessibilityLabel="Sign out"
@@ -742,10 +742,10 @@ export function ProfileScreen({
             >
               <Text style={[styles.saveBtnText, { color: theme.bg }]}>
                 {authBusy
-                  ? 'Please wait...'
+                  ? '...'
                   : authMode === 'signin'
-                    ? 'Sign In & Sync'
-                    : 'Create Cloud Account'}
+                    ? t.profile.signInSync
+                    : t.profile.createCloudAccount}
               </Text>
             </Pressable>
             <Pressable
@@ -758,8 +758,8 @@ export function ProfileScreen({
             >
               <Text style={styles.linkText}>
                 {authMode === 'signin'
-                  ? 'New here? Create an account'
-                  : 'Already have an account? Sign in'}
+                  ? t.profile.newHereCreate
+                  : t.profile.alreadyAccountSignIn}
               </Text>
             </Pressable>
           </View>

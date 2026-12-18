@@ -12,6 +12,7 @@ import {
   View,
 } from 'react-native';
 import { LegalModal, LegalTab } from '../components/LegalModal';
+import { useLanguage } from '../context/LanguageContext';
 import { getSupabaseClient, isSupabaseConfigured } from '../lib/supabase';
 import { COLORS } from '../theme/colors';
 import { FONTS } from '../theme/fonts';
@@ -24,6 +25,7 @@ interface AuthScreenProps {
 
 export function AuthScreen({ onAuthenticated, onContinueLocal }: AuthScreenProps) {
   const { theme } = useCosmicTheme();
+  const { t } = useLanguage();
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const [mode, setMode] = useState<'signin' | 'signup'>('signup');
@@ -115,9 +117,9 @@ export function AuthScreen({ onAuthenticated, onContinueLocal }: AuthScreenProps
           <View style={styles.iconCircle}>
             <Ionicons name="shield-checkmark-outline" size={28} color={COLORS.accent} />
           </View>
-          <Text style={styles.title}>Save Your Cosmic Chart</Text>
+          <Text style={styles.title}>{t.auth.title}</Text>
           <Text style={styles.subtitle}>
-            Sign in with Google or Email to preserve your birth chart, Vedic doshas, streaks, and reading history across devices.
+            {t.auth.subtitle}
           </Text>
         </View>
 
@@ -131,7 +133,7 @@ export function AuthScreen({ onAuthenticated, onContinueLocal }: AuthScreenProps
               onPress={handleGoogleSignIn}
             >
               <Ionicons name="logo-google" size={18} color={COLORS.bg} />
-              <Text style={styles.googleBtnText}>Continue with Google</Text>
+              <Text style={styles.googleBtnText}>{t.auth.continueGoogle}</Text>
             </Pressable>
 
             <View style={styles.dividerRow}>
@@ -143,7 +145,7 @@ export function AuthScreen({ onAuthenticated, onContinueLocal }: AuthScreenProps
             <TextInput
               style={styles.input}
               accessibilityLabel="Email address"
-              placeholder="Email address"
+              placeholder={t.auth.emailPlaceholder}
               placeholderTextColor={COLORS.textMuted}
               autoCapitalize="none"
               keyboardType="email-address"
@@ -153,7 +155,7 @@ export function AuthScreen({ onAuthenticated, onContinueLocal }: AuthScreenProps
             <TextInput
               style={styles.input}
               accessibilityLabel="Password"
-              placeholder="Password (6+ characters)"
+              placeholder={t.auth.passwordPlaceholder}
               placeholderTextColor={COLORS.textMuted}
               secureTextEntry
               value={password}
@@ -175,7 +177,7 @@ export function AuthScreen({ onAuthenticated, onContinueLocal }: AuthScreenProps
               onPress={handleEmailAuth}
             >
               <Text style={[styles.primaryBtnText, { color: theme.bg }]}>
-                {busy ? 'Please wait...' : mode === 'signup' ? 'Create Account' : 'Sign In'}
+                {busy ? '...' : mode === 'signup' ? t.auth.createAccount : t.auth.signIn}
               </Text>
             </Pressable>
 
@@ -191,8 +193,8 @@ export function AuthScreen({ onAuthenticated, onContinueLocal }: AuthScreenProps
             >
               <Text style={styles.switchText}>
                 {mode === 'signup'
-                  ? 'Already have an account? Sign in'
-                  : 'New here? Create an account'}
+                  ? t.auth.switchToSignIn
+                  : t.auth.switchToSignUp}
               </Text>
             </Pressable>
           </View>
@@ -208,7 +210,7 @@ export function AuthScreen({ onAuthenticated, onContinueLocal }: AuthScreenProps
                 style={styles.primaryBtn}
                 onPress={onContinueLocal}
               >
-                <Text style={styles.primaryBtnText}>Continue on This Device</Text>
+                <Text style={styles.primaryBtnText}>{t.auth.continueDevice}</Text>
               </Pressable>
             ) : null}
           </View>

@@ -198,7 +198,7 @@ export function AskStarsCard({
         setReply(res);
       }
     } catch {
-      setError('Couldn’t reach the cosmic Q&A right now. Try again in a moment.');
+      setError(t.askStars.errorReach);
     } finally {
       setLoading(false);
     }
@@ -234,11 +234,11 @@ export function AskStarsCard({
       </View>
 
       <Text style={styles.costNote}>
-        Each question uses {TOKEN_COST_PER_QUESTION} Cosmic Tokens.
+        {t.askStars.costNote}
       </Text>
 
       <View style={styles.chipsRow}>
-        {quickPrompts.map((chip) => (
+        {t.askStars.chips.map((chip) => (
           <Pressable
             key={chip}
             accessibilityRole="button"
