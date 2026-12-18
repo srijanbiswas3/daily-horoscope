@@ -17,9 +17,7 @@ import { getPersonalizedChartData, PersonalizedChartData } from '../api/natalCha
 import { HoroscopePeriod, HoroscopeReading } from '../api/types';
 import { AskStarsCard } from '../components/AskStarsCard';
 import { PlanetIcon } from '../components/CosmicIcons';
-import { CosmicSnapshot } from '../components/CosmicSnapshot';
 import { HoroscopeCard } from '../components/HoroscopeCard';
-import { PremiumGateCard } from '../components/PremiumGateCard';
 import { RetentionBar } from '../components/RetentionBar';
 import { SignBadge } from '../components/SignBadge';
 import { ZodiacConstellation } from '../components/ZodiacConstellation';
@@ -625,33 +623,6 @@ export function TodayScreen({
           onQuestionAsked={handleQuestionAsked}
         />
       ) : null}
-
-      {isPremium ? (
-        <CosmicSnapshot
-          name={profile.name}
-          dob={profile.dob}
-          sign={sign}
-          chartData={chartData}
-          isPremium={isPremium}
-          onUnlockPress={onOpenUpgrade}
-        />
-      ) : (
-        <>
-          <PremiumGateCard
-            title="Natal Placements & Active Transits"
-            description="Unlock your 5 personal planetary placements, exact degrees, retrogrades, and today’s live sky transits."
-            onUnlockPress={onOpenUpgrade}
-          />
-          <CosmicSnapshot
-            name={profile.name}
-            dob={profile.dob}
-            sign={sign}
-            chartData={null}
-            isPremium={false}
-            onUnlockPress={onOpenUpgrade}
-          />
-        </>
-      )}
     </ScrollView>
   );
 }
