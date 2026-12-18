@@ -51,7 +51,7 @@ export function VedicScreen({
 }: VedicScreenProps) {
   const { theme } = useCosmicTheme();
   const { system } = useAstrologySystem();
-  const { t } = useLanguage();
+  const { language, t } = useLanguage();
   const [insights, setInsights] = useState<VedicInsights | null>(null);
   const [doshaPeekUnlocked, setDoshaPeekUnlocked] = useState(false);
   const todayIso = toLocalIsoDate(new Date());
@@ -84,6 +84,7 @@ export function VedicScreen({
       try {
         const data = await getVedicChartInsights(profile.dob, profile.birthTime, {
           includePremiumInsights: isPremium || doshaPeekUnlocked,
+          language,
         });
         setInsights(data);
       } catch {
@@ -93,7 +94,7 @@ export function VedicScreen({
         setRefreshing(false);
       }
     },
-    [profile?.dob, profile?.birthTime, isPremium, doshaPeekUnlocked]
+    [profile?.dob, profile?.birthTime, isPremium, doshaPeekUnlocked, language]
   );
 
   const handlePeekDoshaWithTokens = async () => {

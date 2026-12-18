@@ -103,14 +103,21 @@ function getNextSignName(currentSign: string): string {
 
 function estimateSignShiftTimeline(
   degreesInSign: number,
-  avgDegPerDay: number
+  avgDegPerDay: number,
+  language: 'en' | 'hi' | 'es' | 'fr' = 'en'
 ): string {
   const remainingDeg = Math.max(0.5, 30 - degreesInSign);
   const days = Math.round(remainingDeg / avgDegPerDay);
   if (days >= 45) {
     const months = Math.max(1, Math.round(days / 30));
+    if (language === 'hi') return `लगभग ${months} माह में`;
+    if (language === 'es') return `~${months} mes${months > 1 ? 'es' : ''}`;
+    if (language === 'fr') return `~${months} mois`;
     return `~${months} month${months > 1 ? 's' : ''}`;
   }
+  if (language === 'hi') return `लगभग ${days} दिन में`;
+  if (language === 'es') return `~${days} día${days > 1 ? 's' : ''}`;
+  if (language === 'fr') return `~${days} jour${days > 1 ? 's' : ''}`;
   return `~${days} day${days > 1 ? 's' : ''}`;
 }
 
@@ -182,10 +189,14 @@ async function getCachedSkySidereal(): Promise<SiderealResponse> {
 export async function getVedicChartInsights(
   dobIso: string,
   rawBirthTime?: string,
-  options: { includePremiumInsights?: boolean } = {}
+  options: {
+    includePremiumInsights?: boolean;
+    language?: 'en' | 'hi' | 'es' | 'fr';
+  } = {}
 ): Promise<VedicInsights> {
   const { isoUtc, timeKnown, displayTime } = toBirthUtcIso(dobIso, rawBirthTime);
   const includePremium = options.includePremiumInsights ?? false;
+  const language = options.language ?? 'en';
 
   const [natal, tropicalNatal, liveSky] = await Promise.all([
     getCachedNatalSidereal(isoUtc),
@@ -253,9 +264,22 @@ export async function getVedicChartInsights(
   const mangalDosha: DoshaCheck = {
     name: 'Mangal Dosha',
     present: mangalPresent,
-    summary: mangalPresent
-      ? `Present — Natal Mars (${mars.sign}) sits in House ${marsHouse} from your Moon.`
-      : `Not present — Natal Mars (${mars.sign}) sits in House ${marsHouse} from your Moon.`,
+    summary:
+      language === 'hi'
+        ? mangalPresent
+          ? `सक्रिय — जन्म कुंडली में Mars (${mars.sign}) आपके Moon से भाव ${marsHouse} में स्थित है।`
+          : `सक्रिय नहीं — जन्म कुंडली में Mars (${mars.sign}) आपके Moon से भाव ${marsHouse} में स्थित है।`
+        : language === 'es'
+        ? mangalPresent
+          ? `Presente — Mars natal (${mars.sign}) está en la Casa ${marsHouse} desde tu Moon.`
+          : `Ausente — Mars natal (${mars.sign}) está en la Casa ${marsHouse} desde tu Moon.`
+        : language === 'fr'
+        ? mangalPresent
+          ? `Présent — Mars natal (${mars.sign}) se trouve en Maison ${marsHouse} depuis votre Moon.`
+          : `Absent — Mars natal (${mars.sign}) se trouve en Maison ${marsHouse} depuis votre Moon.`
+        : mangalPresent
+        ? `Present — Natal Mars (${mars.sign}) sits in House ${marsHouse} from your Moon.`
+        : `Not present — Natal Mars (${mars.sign}) sits in House ${marsHouse} from your Moon.`,
   };
 
   const doshas: DoshaCheck[] = [
@@ -263,16 +287,42 @@ export async function getVedicChartInsights(
     {
       name: 'Kaal Sarp Dosha',
       present: kaalSarpPresent,
-      summary: kaalSarpPresent
-        ? `Present — All classical grahas sit between Rahu (${rahu.sign}) and Ketu.`
-        : `Not present — Grahas are balanced outside the Rahu–Ketu axis.`,
+      summary:
+        language === 'hi'
+          ? kaalSarpPresent
+            ? `सक्रिय — सभी मुख्य ग्रह Rahu (${rahu.sign}) और Ketu के अक्ष के बीच स्थित हैं।`
+            : `सक्रिय नहीं — ग्रह Rahu–Ketu अक्ष के बाहर संतुलित स्थिति में हैं।`
+          : language === 'es'
+          ? kaalSarpPresent
+            ? `Presente — Todos los planetas clásicos están entre Rahu (${rahu.sign}) y Ketu.`
+            : `Ausente — Los planetas están equilibrados fuera del eje Rahu–Ketu.`
+          : language === 'fr'
+          ? kaalSarpPresent
+            ? `Présent — Toutes les planètes classiques se situent entre Rahu (${rahu.sign}) et Ketu.`
+            : `Absent — Les planètes sont équilibrées hors de l’axe Rahu–Ketu.`
+          : kaalSarpPresent
+          ? `Present — All classical grahas sit between Rahu (${rahu.sign}) and Ketu.`
+          : `Not present — Grahas are balanced outside the Rahu–Ketu axis.`,
     },
     {
       name: 'Shani Sade Sati',
       present: sadeSatiActive,
-      summary: sadeSatiActive
-        ? `Active — Today’s Saturn (${skySaturn.sign}) is transiting House ${saturnTransitHouse} from your Moon.`
-        : `Inactive — Today’s Saturn (${skySaturn.sign}) is in House ${saturnTransitHouse} from your Moon.`,
+      summary:
+        language === 'hi'
+          ? sadeSatiActive
+            ? `सक्रिय — आज के Saturn (${skySaturn.sign}) आपके Moon से भाव ${saturnTransitHouse} में गोचर कर रहे हैं।`
+            : `सक्रिय नहीं — आज के Saturn (${skySaturn.sign}) आपके Moon से भाव ${saturnTransitHouse} में हैं।`
+          : language === 'es'
+          ? sadeSatiActive
+            ? `Activo — Saturn actual (${skySaturn.sign}) transita la Casa ${saturnTransitHouse} desde tu Moon.`
+            : `Inactivo — Saturn actual (${skySaturn.sign}) está en la Casa ${saturnTransitHouse} desde tu Moon.`
+          : language === 'fr'
+          ? sadeSatiActive
+            ? `Actif — Saturn actuel (${skySaturn.sign}) transite la Maison ${saturnTransitHouse} depuis votre Moon.`
+            : `Inactif — Saturn actuel (${skySaturn.sign}) est en Maison ${saturnTransitHouse} depuis votre Moon.`
+          : sadeSatiActive
+          ? `Active — Today’s Saturn (${skySaturn.sign}) is transiting House ${saturnTransitHouse} from your Moon.`
+          : `Inactive — Today’s Saturn (${skySaturn.sign}) is in House ${saturnTransitHouse} from your Moon.`,
     },
   ];
 
@@ -291,34 +341,54 @@ export async function getVedicChartInsights(
 
   const saturnNextSign = getNextSignName(skySaturn.sign);
   const saturnNextHouse = getHouseFromMoon(saturnNextSign, moonSign);
-  const saturnShiftEta = estimateSignShiftTimeline(skySaturn.degrees_in_sign, 0.033);
+  const saturnShiftEta = estimateSignShiftTimeline(skySaturn.degrees_in_sign, 0.033, language);
 
   const jupiterNextSign = getNextSignName(skyJupiter.sign);
   const jupiterNextHouse = getHouseFromMoon(jupiterNextSign, moonSign);
-  const jupiterShiftEta = estimateSignShiftTimeline(skyJupiter.degrees_in_sign, 0.083);
+  const jupiterShiftEta = estimateSignShiftTimeline(skyJupiter.degrees_in_sign, 0.083, language);
 
   const marsNextSign = getNextSignName(skyMars.sign);
-  const marsShiftEta = estimateSignShiftTimeline(skyMars.degrees_in_sign, 0.52);
+  const marsShiftEta = estimateSignShiftTimeline(skyMars.degrees_in_sign, 0.52, language);
 
   const venusNextSign = getNextSignName(skyVenus.sign);
-  const venusShiftEta = estimateSignShiftTimeline(skyVenus.degrees_in_sign, 1.15);
+  const venusShiftEta = estimateSignShiftTimeline(skyVenus.degrees_in_sign, 1.15, language);
 
   const mercuryNextSign = getNextSignName(skyMercury.sign);
-  const mercuryShiftEta = estimateSignShiftTimeline(skyMercury.degrees_in_sign, 1.35);
+  const mercuryShiftEta = estimateSignShiftTimeline(skyMercury.degrees_in_sign, 1.35, language);
 
   const love =
-    `Venus (Shukra) sets your dating & attraction vibe, sitting natally in ${venus.sign} (House ${venusHouse}) alongside Mars in House ${marsHouse}. ` +
-    `Right now, transiting Venus at ${skyVenus.degrees_in_sign.toFixed(1)}° ${skyVenus.sign} activates House ${skyVenusHouse} from your Moon${
-      skyVenus.retrograde ? ' (retrograde — watch out for mixed signals or exes resurfacing)' : ' — green-flag energy for honest convos and deeper chemistry'
-    }. ` +
-    `When Venus moves into ${venusNextSign} in ${venusShiftEta}, relationship clarity and romantic momentum pick up.`;
+    language === 'hi'
+      ? `Venus (शुक्र) आपके प्रेम और आकर्षण का कारक है, जो जन्म कुंडली में ${venus.sign} (भाव ${venusHouse}) में और Mars भाव ${marsHouse} में है। अभी गोचर Venus (${skyVenus.degrees_in_sign.toFixed(1)}° ${skyVenus.sign}) आपके Moon से भाव ${skyVenusHouse} को सक्रिय कर रहा है${
+          skyVenus.retrograde ? ' (वक्री — पुराने रिश्तों या भ्रम से सावधान रहें)' : ' — सच्ची बातचीत और गहरे जुड़ाव के लिए सकारात्मक समय'
+        }। ${venusShiftEta} जब Venus ${venusNextSign} में प्रवेश करेगा, तो रिश्तों में स्पष्टता बढ़ेगी।`
+      : language === 'es'
+      ? `Venus marca tu vibra de amor y atracción desde ${venus.sign} (Casa ${venusHouse}), junto a Mars en la Casa ${marsHouse}. Hoy Venus en tránsito (${skyVenus.degrees_in_sign.toFixed(1)}° ${skyVenus.sign}) activa tu Casa ${skyVenusHouse} desde Moon${
+          skyVenus.retrograde ? ' (retrógrado — cuidado con señales mixtas o ex)' : ' — buena energía para conversaciones honestas y química real'
+        }. Cuando Venus pase a ${venusNextSign} en ${venusShiftEta}, crecerá la claridad sentimental.`
+      : language === 'fr'
+      ? `Venus régit votre charme depuis ${venus.sign} (Maison ${venusHouse}) avec Mars en Maison ${marsHouse}. Actuellement, Venus (${skyVenus.degrees_in_sign.toFixed(1)}° ${skyVenus.sign}) active la Maison ${skyVenusHouse} depuis votre Moon${
+          skyVenus.retrograde ? ' (rétrograde — attention aux signaux mixtes)' : ' — belle énergie pour des échanges sincères et complices'
+        }. Quand Venus entrera en ${venusNextSign} dans ${venusShiftEta}, la clarté amoureuse s’intensifiera.`
+      : `Venus (Shukra) sets your dating & attraction vibe, sitting natally in ${venus.sign} (House ${venusHouse}) alongside Mars in House ${marsHouse}. Right now, transiting Venus at ${skyVenus.degrees_in_sign.toFixed(1)}° ${skyVenus.sign} activates House ${skyVenusHouse} from your Moon${
+          skyVenus.retrograde ? ' (retrograde — watch out for mixed signals or exes resurfacing)' : ' — green-flag energy for honest convos and deeper chemistry'
+        }. When Venus moves into ${venusNextSign} in ${venusShiftEta}, relationship clarity and romantic momentum pick up.`;
 
   const career =
-    `Sun (Surya, House ${sunHouse}) drives your main-character ambition, while Mercury (Budha, House ${mercuryHouse}) sharpens focus, study, and side-hustle execution. ` +
-    `Today, transiting Mercury at ${skyMercury.degrees_in_sign.toFixed(1)}° ${skyMercury.sign} lights up House ${skyMercuryHouse}${
-      skyMercury.retrograde ? ' (retrograde — double-check DMs, deadlines, and contracts)' : ' — prime time to pitch ideas, network, or ship creative work'
-    }. ` +
-    `A fresh focus shift arrives when Mercury enters ${mercuryNextSign} in ${mercuryShiftEta}.`;
+    language === 'hi'
+      ? `Sun (भाव ${sunHouse}) आपकी महत्वाकांक्षा को ऊर्जा देता है, जबकि Mercury (${mercuryHouse}वाँ भाव) फोकस, अध्ययन और काम की गति बढ़ाता है। आज गोचर Mercury (${skyMercury.degrees_in_sign.toFixed(1)}° ${skyMercury.sign}) भाव ${skyMercuryHouse} को सक्रिय कर रहा है${
+          skyMercury.retrograde ? ' (वक्री — संदेश, डेडलाइन और समझौतों को दोबारा जांचें)' : ' — नए विचार साझा करने, नेटवर्किंग और काम आगे बढ़ाने का उत्तम समय'
+        }। ${mercuryShiftEta} जब Mercury ${mercuryNextSign} में जाएगा, करियर में नई स्पष्टता आएगी।`
+      : language === 'es'
+      ? `Sun (Casa ${sunHouse}) impulsa tu ambición mientras Mercury (Casa ${mercuryHouse}) afina tu enfoque y ejecución. Hoy Mercury en tránsito (${skyMercury.degrees_in_sign.toFixed(1)}° ${skyMercury.sign}) ilumina la Casa ${skyMercuryHouse}${
+          skyMercury.retrograde ? ' (retrógrado — revisa mensajes y fechas límite dos veces)' : ' — buen momento para presentar ideas y avanzar proyectos'
+        }. Habrá un nuevo impulso cuando Mercury entre en ${mercuryNextSign} en ${mercuryShiftEta}.`
+      : language === 'fr'
+      ? `Sun (Maison ${sunHouse}) porte votre ambition tandis que Mercury (Maison ${mercuryHouse}) aiguise votre concentration. Aujourd’hui Mercury (${skyMercury.degrees_in_sign.toFixed(1)}° ${skyMercury.sign}) éclaire la Maison ${skyMercuryHouse}${
+          skyMercury.retrograde ? ' (rétrograde — relisez vos messages et échéances)' : ' — moment idéal pour proposer des idées et avancer vos projets'
+        }. Un nouvel élan arrivera quand Mercury passera en ${mercuryNextSign} dans ${mercuryShiftEta}.`
+      : `Sun (Surya, House ${sunHouse}) drives your main-character ambition, while Mercury (Budha, House ${mercuryHouse}) sharpens focus, study, and side-hustle execution. Today, transiting Mercury at ${skyMercury.degrees_in_sign.toFixed(1)}° ${skyMercury.sign} lights up House ${skyMercuryHouse}${
+          skyMercury.retrograde ? ' (retrograde — double-check DMs, deadlines, and contracts)' : ' — prime time to pitch ideas, network, or ship creative work'
+        }. A fresh focus shift arrives when Mercury enters ${mercuryNextSign} in ${mercuryShiftEta}.`;
 
   if (!includePremium) {
     return {
@@ -343,26 +413,49 @@ export async function getVedicChartInsights(
   }
 
   const health =
-    `Mars (Mangal) fuels physical stamina while your Moon (${moonSign}, ${
-      moon.nakshatra ?? 'Sidereal'
-    } Pada ${moon.pada ?? 1}) governs sleep and your social battery. ` +
-    `Currently, transiting Mars is at ${skyMars.degrees_in_sign.toFixed(1)}° ${skyMars.sign} in House ${skyMarsHouse}${
-      skyMars.retrograde ? ' (retrograde — protect your peace and skip burnout)' : ''
-    }, alongside Natal Sun in ${sun.sign}. ` +
-    `As Mars moves into ${marsNextSign} in ${marsShiftEta}, physical energy stabilizes and your social battery recharges.`;
+    language === 'hi'
+      ? `Mars (मंगल) शारीरिक ऊर्जा देता है और आपका Moon (${moonSign}, ${moon.nakshatra ?? 'Sidereal'} Pada ${moon.pada ?? 1}) नींद व मानसिक शांति का कारक है। अभी गोचर Mars (${skyMars.degrees_in_sign.toFixed(1)}° ${skyMars.sign}) भाव ${skyMarsHouse} में है${
+          skyMars.retrograde ? ' (वक्री — थकान से बचें और आराम को प्राथमिकता दें)' : ''
+        }। ${marsShiftEta} जब Mars ${marsNextSign} में जाएगा, शारीरिक ऊर्जा और संतुलन बेहतर होगा।`
+      : language === 'es'
+      ? `Mars impulsa tu resistencia física y tu Moon (${moonSign}, Pada ${moon.pada ?? 1}) regula el descanso y tu batería social. Mars en tránsito (${skyMars.degrees_in_sign.toFixed(1)}° ${skyMars.sign}) está en la Casa ${skyMarsHouse}${
+          skyMars.retrograde ? ' (retrógrado — cuida tu descanso y evita el agotamiento)' : ''
+        }. Al entrar Mars en ${marsNextSign} en ${marsShiftEta}, tu vitalidad se estabilizará.`
+      : language === 'fr'
+      ? `Mars nourrit votre vitalité physique et votre Moon (${moonSign}, Pada ${moon.pada ?? 1}) régit le sommeil et l’énergie sociale. Mars (${skyMars.degrees_in_sign.toFixed(1)}° ${skyMars.sign}) se trouve en Maison ${skyMarsHouse}${
+          skyMars.retrograde ? ' (rétrograde — protégez votre énergie et évitez le surmenage)' : ''
+        }. Quand Mars entrera en ${marsNextSign} dans ${marsShiftEta}, votre tonus se stabilisera.`
+      : `Mars (Mangal) fuels physical stamina while your Moon (${moonSign}, ${
+          moon.nakshatra ?? 'Sidereal'
+        } Pada ${moon.pada ?? 1}) governs sleep and your social battery. Currently, transiting Mars is at ${skyMars.degrees_in_sign.toFixed(1)}° ${skyMars.sign} in House ${skyMarsHouse}${
+          skyMars.retrograde ? ' (retrograde — protect your peace and skip burnout)' : ''
+        }, alongside Natal Sun in ${sun.sign}. As Mars moves into ${marsNextSign} in ${marsShiftEta}, physical energy stabilizes and your social battery recharges.`;
 
   const wealth =
-    `Jupiter (Guru) governs long-term growth and big breaks, while Venus (Shukra) rules comfort and cash flow. ` +
-    `Your natal Jupiter sits in ${jupiter.sign} (House ${jupiterHouse}) and Venus in ${venus.sign} (House ${venusHouse}). ` +
-    `Today, transiting Jupiter at ${skyJupiter.degrees_in_sign.toFixed(1)}° ${skyJupiter.sign} activates House ${skyJupiterHouse} from your Moon, favoring smart budgeting and high-ROI skills. ` +
-    `When Jupiter shifts into ${jupiterNextSign} (House ${jupiterNextHouse}) in ${jupiterShiftEta}, new financial momentum and opportunities open up.`;
+    language === 'hi'
+      ? `Jupiter (बृहस्पति) दीर्घकालिक समृद्धि और अवसरों का कारक है, जबकि Venus धन प्रवाह को दर्शाता है। जन्म कुंडली में Jupiter ${jupiter.sign} (भाव ${jupiterHouse}) और Venus ${venus.sign} (भाव ${venusHouse}) में हैं। आज गोचर Jupiter (${skyJupiter.degrees_in_sign.toFixed(1)}° ${skyJupiter.sign}) भाव ${skyJupiterHouse} में रहकर सही निवेश और कौशल विकास में मदद कर रहा है। ${jupiterShiftEta} जब Jupiter ${jupiterNextSign} (भाव ${jupiterNextHouse}) में प्रवेश करेगा, नए आर्थिक अवसर खुलेंगे।`
+      : language === 'es'
+      ? `Jupiter rige el crecimiento a largo plazo y Venus el flujo de dinero. Tu Jupiter natal está en ${jupiter.sign} (Casa ${jupiterHouse}) y Venus en ${venus.sign} (Casa ${venusHouse}). Hoy Jupiter en tránsito (${skyJupiter.degrees_in_sign.toFixed(1)}° ${skyJupiter.sign}) activa la Casa ${skyJupiterHouse}, favoreciendo el ahorro y decisiones inteligentes. En ${jupiterShiftEta}, cuando Jupiter pase a ${jupiterNextSign}, llegarán nuevas oportunidades.`
+      : language === 'fr'
+      ? `Jupiter gouverne l’expansion durable et Venus la fluidité financière. Votre Jupiter natal est en ${jupiter.sign} (Maison ${jupiterHouse}) et Venus en ${venus.sign} (Maison ${venusHouse}). Aujourd’hui Jupiter (${skyJupiter.degrees_in_sign.toFixed(1)}° ${skyJupiter.sign}) active la Maison ${skyJupiterHouse}, favorisant une gestion avisée. Dans ${jupiterShiftEta}, son passage en ${jupiterNextSign} ouvrira de nouvelles opportunités.`
+      : `Jupiter (Guru) governs long-term growth and big breaks, while Venus (Shukra) rules comfort and cash flow. Your natal Jupiter sits in ${jupiter.sign} (House ${jupiterHouse}) and Venus in ${venus.sign} (House ${venusHouse}). Today, transiting Jupiter at ${skyJupiter.degrees_in_sign.toFixed(1)}° ${skyJupiter.sign} activates House ${skyJupiterHouse} from your Moon, favoring smart budgeting and high-ROI skills. When Jupiter shifts into ${jupiterNextSign} (House ${jupiterNextHouse}) in ${jupiterShiftEta}, new financial momentum and opportunities open up.`;
 
   const obstacles =
-    `Saturn (Shani) brings karma checks and plot twists that test your patience before leveling you up. ` +
-    `Currently, Saturn is at ${skySaturn.degrees_in_sign.toFixed(1)}° ${skySaturn.sign} in House ${saturnTransitHouse} from your Moon` +
-    `${skySaturn.retrograde ? ' (retrograde, bringing old pending tasks back for closure)' : ''}` +
-    `${sadeSatiActive ? ' — an active Sade Sati phase that rewards boundaries and steady pacing.' : '.'} ` +
-    `Saturn moves into ${saturnNextSign} (House ${saturnNextHouse}) in ${saturnShiftEta}, clearing slow-moving friction and unlocking your next chapter.`;
+    language === 'hi'
+      ? `Saturn (शनि) धैर्य और अनुशासन की परीक्षा लेकर जीवन में स्थिरता लाता है। अभी Saturn (${skySaturn.degrees_in_sign.toFixed(1)}° ${skySaturn.sign}) आपके Moon से भाव ${saturnTransitHouse} में है${
+          skySaturn.retrograde ? ' (वक्री — अधूरे कार्यों को पूरा करने का समय)' : ''
+        }${sadeSatiActive ? ' — सक्रिय Sade Sati चरण, जिसमें धैर्य और स्पष्ट सीमाएं लाभदायक रहेंगी।' : '।'} ${saturnShiftEta} जब Saturn ${saturnNextSign} (भाव ${saturnNextHouse}) में जाएगा, पुरानी बाधाएं धीरे-धीरे दूर होंगी।`
+      : language === 'es'
+      ? `Saturn trae pruebas de paciencia que fortalecen tu base antes de recompensarte. Hoy Saturn (${skySaturn.degrees_in_sign.toFixed(1)}° ${skySaturn.sign}) transita la Casa ${saturnTransitHouse} desde Moon${
+          skySaturn.retrograde ? ' (retrógrado, trayendo asuntos pendientes para cerrarlos)' : ''
+        }${sadeSatiActive ? ' — una fase Sade Sati activa que premia la constancia.' : '.'} Cuando Saturn entre en ${saturnNextSign} en ${saturnShiftEta}, se despejarán los bloqueos lentos.`
+      : language === 'fr'
+      ? `Saturn apporte des défis de patience qui consolident votre parcours. Actuellement Saturn (${skySaturn.degrees_in_sign.toFixed(1)}° ${skySaturn.sign}) traverse la Maison ${saturnTransitHouse} depuis votre Moon${
+          skySaturn.retrograde ? ' (rétrograde, ramenant d’anciens dossiers à clôturer)' : ''
+        }${sadeSatiActive ? ' — une phase Sade Sati active qui récompense la rigueur.' : '.'} Son entrée en ${saturnNextSign} dans ${saturnShiftEta} lèvera les blocages.`
+      : `Saturn (Shani) brings karma checks and plot twists that test your patience before leveling you up. Currently, Saturn is at ${skySaturn.degrees_in_sign.toFixed(1)}° ${skySaturn.sign} in House ${saturnTransitHouse} from your Moon${
+          skySaturn.retrograde ? ' (retrograde, bringing old pending tasks back for closure)' : ''
+        }${sadeSatiActive ? ' — an active Sade Sati phase that rewards boundaries and steady pacing.' : '.'} Saturn moves into ${saturnNextSign} (House ${saturnNextHouse}) in ${saturnShiftEta}, clearing slow-moving friction and unlocking your next chapter.`;
 
   return {
     timeKnown,
