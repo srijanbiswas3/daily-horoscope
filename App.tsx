@@ -88,6 +88,9 @@ export default function App() {
   });
 
   useEffect(() => {
+    if (Platform.OS === 'web' && typeof document !== 'undefined') {
+      document.title = 'AstroDrop — Vedic & Western Horoscopes';
+    }
     syncNativeWidgetFromStorage().catch(() => {});
     const sub = AppState.addEventListener('change', (nextState) => {
       if (nextState === 'active') {

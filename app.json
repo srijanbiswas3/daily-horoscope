@@ -34,6 +34,11 @@
       "backgroundColor": "#09071A"
     },
     "web": {
+      "name": "AstroDrop",
+      "shortName": "AstroDrop",
+      "description": "AstroDrop — Personalized Vedic & Western horoscopes, Kundli, Doshas, Mulank numerology, and AI star Q&A.",
+      "themeColor": "#09071A",
+      "backgroundColor": "#09071A",
       "favicon": "./assets/favicon.png"
     },
     "plugins": [
