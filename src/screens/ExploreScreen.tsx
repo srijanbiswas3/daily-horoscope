@@ -59,7 +59,7 @@ export function ExploreScreen({
 }: ExploreScreenProps) {
   const { theme } = useCosmicTheme();
   const { system } = useAstrologySystem();
-  const { t } = useLanguage();
+  const { language, t } = useLanguage();
   const [unlockedPairs, setUnlockedPairs] = useState<string[]>([]);
   const [checkingMatch, setCheckingMatch] = useState(false);
   const [selectedSign, setSelectedSign] = useState<ZodiacSignInfo | null>(null);
@@ -133,6 +133,8 @@ export function ExploreScreen({
             sign: sign.id,
             period,
             day: period === 'daily' ? 'today' : undefined,
+            system,
+            language,
           },
           { forceRefresh }
         );
@@ -142,14 +144,14 @@ export function ExploreScreen({
         const isOffline = /network|timed out|failed to fetch|enotfound|offline/i.test(msg);
         setError(
           isOffline
-            ? 'You appear to be offline. Connect to the internet to load this sign’s reading.'
+            ? t.card.loadErrorBody
             : msg || 'Unable to fetch horoscope.'
         );
       } finally {
         setLoading(false);
       }
     },
-    []
+    [system, language, t.card.loadErrorBody]
   );
 
   const activeSlotSign = pickingSlot === 'A' ? signA : signB;
@@ -326,8 +328,8 @@ export function ExploreScreen({
               <DobField
                 label={
                   system === 'western'
-                    ? `Person 1 Birthdate → Birth No. ${mulankAInfo.number} (${mulankAInfo.title})`
-                    : `Person 1 Birthdate → Mulank ${mulankAInfo.number} (${mulankAInfo.planet})`
+                    ? `${language === 'hi' ? 'व्यक्ति 1 जन्म तिथि' : language === 'es' ? 'Persona 1 Nacimiento' : language === 'fr' ? 'Personne 1 Naissance' : 'Person 1 Birthdate'} → Birth No. ${mulankAInfo.number} (${mulankAInfo.title})`
+                    : `${language === 'hi' ? 'व्यक्ति 1 जन्म तिथि' : language === 'es' ? 'Persona 1 Nacimiento' : language === 'fr' ? 'Personne 1 Naissance' : 'Person 1 Birthdate'} → Mulank ${mulankAInfo.number} (${mulankAInfo.planet})`
                 }
                 valueIso={dobA}
                 onChangeIso={setDobA}
@@ -335,8 +337,8 @@ export function ExploreScreen({
               <DobField
                 label={
                   system === 'western'
-                    ? `Person 2 Birthdate → Birth No. ${mulankBInfo.number} (${mulankBInfo.title})`
-                    : `Person 2 Birthdate → Mulank ${mulankBInfo.number} (${mulankBInfo.planet})`
+                    ? `${language === 'hi' ? 'व्यक्ति 2 जन्म तिथि' : language === 'es' ? 'Persona 2 Nacimiento' : language === 'fr' ? 'Personne 2 Naissance' : 'Person 2 Birthdate'} → Birth No. ${mulankBInfo.number} (${mulankBInfo.title})`
+                    : `${language === 'hi' ? 'व्यक्ति 2 जन्म तिथि' : language === 'es' ? 'Persona 2 Nacimiento' : language === 'fr' ? 'Personne 2 Naissance' : 'Person 2 Birthdate'} → Mulank ${mulankBInfo.number} (${mulankBInfo.planet})`
                 }
                 valueIso={dobB}
                 onChangeIso={setDobB}
@@ -411,7 +413,13 @@ export function ExploreScreen({
             >
               <Ionicons name="lock-closed" size={12} color={theme.accent} />
               <Text style={[styles.genderLockedText, { color: theme.accent }]}>
-                Gender Polarity (M / F / NB) · Unlock with Plus
+                {language === 'hi'
+                  ? 'जेंडर मिलान (M / F / NB) · Plus के साथ अनलॉक करें'
+                  : language === 'es'
+                  ? 'Polaridad (M / F / NB) · Desbloquear con Plus'
+                  : language === 'fr'
+                  ? 'Polarité (M / F / NB) · Débloquer avec Plus'
+                  : 'Gender Polarity (M / F / NB) · Unlock with Plus'}
               </Text>
             </Pressable>
           )}
@@ -419,7 +427,19 @@ export function ExploreScreen({
           {compatMode === 'zodiac' && pickingSlot ? (
             <View style={[styles.signDropdownGrid, { borderColor: theme.accentBorder }]}>
               <Text style={[styles.signDropdownTitle, { color: theme.accent }]}>
-                Choose {pickingSlot === 'A' ? 'First' : 'Second'} Sign
+                {language === 'hi'
+                  ? pickingSlot === 'A'
+                    ? 'पहली राशि चुनें'
+                    : 'दूसरी राशि चुनें'
+                  : language === 'es'
+                  ? pickingSlot === 'A'
+                    ? 'Elige el Primer Signo'
+                    : 'Elige el Segundo Signo'
+                  : language === 'fr'
+                  ? pickingSlot === 'A'
+                    ? 'Choisissez le 1er Signe'
+                    : 'Choisissez le 2e Signe'
+                  : `Choose ${pickingSlot === 'A' ? 'First' : 'Second'} Sign`}
               </Text>
               <View style={styles.signDropdownWrap}>
                 {ORDERED_ZODIAC_SIGNS.map((item) => {
@@ -465,12 +485,21 @@ export function ExploreScreen({
               {compatibility.genderDynamic ? (
                 <Text style={styles.compatBody}>{compatibility.genderDynamic}</Text>
               ) : null}
-              <Text style={styles.compatWatch}>Watch out: {compatibility.watchOut}</Text>
+              <Text style={styles.compatWatch}>
+                {language === 'hi' ? 'सावधानी: ' : language === 'es' ? 'Cuidado con: ' : language === 'fr' ? 'Attention : ' : 'Watch out: '}
+                {compatibility.watchOut}
+              </Text>
             </>
           ) : (
             <View style={styles.compatGateActions}>
               <Text style={styles.compatGateHint}>
-                Pick any two signs above, then unlock their match for 24 hours using 5 Cosmic Tokens (unlimited with Plus).
+                {language === 'hi'
+                  ? 'ऊपर कोई भी दो राशियाँ चुनें, फिर 5 Cosmic Tokens से 24 घंटे के लिए मिलान खोलें (Plus में असीमित)।'
+                  : language === 'es'
+                  ? 'Elige dos signos arriba y desbloquea su afinidad por 24h con 5 Cosmic Tokens (ilimitado con Plus).'
+                  : language === 'fr'
+                  ? 'Choisissez deux signes ci-dessus et débloquez leur compatibilité 24h pour 5 Cosmic Tokens.'
+                  : 'Pick any two signs above, then unlock their match for 24 hours using 5 Cosmic Tokens (unlimited with Plus).'}
               </Text>
               <Pressable
                 accessibilityRole="button"
@@ -500,10 +529,10 @@ export function ExploreScreen({
                 <CosmicTokenIcon size={14} color={theme.bg} />
                 <Text style={[styles.checkMatchBtnText, { color: theme.bg }]}>
                   {checkingMatch
-                    ? 'Verifying tokens...'
+                    ? '...'
                     : tokensBalance >= 5
-                      ? `Check Match (5 / ${tokensBalance} tokens)`
-                      : `Need 5 Tokens (${tokensBalance} left)`}
+                      ? `${t.explore.checkMatch} (5 / ${tokensBalance} tokens)`
+                      : `${t.chart.needTokensPrefix} (${tokensBalance})`}
                 </Text>
               </Pressable>
               <Pressable
@@ -516,7 +545,13 @@ export function ExploreScreen({
                 onPress={onOpenUpgrade}
               >
                 <Text style={[styles.plusMatchBtnText, { color: theme.accent }]}>
-                  Unlock Unlimited with Plus
+                  {language === 'hi'
+                    ? 'Plus के साथ असीमित अनलॉक करें'
+                    : language === 'es'
+                    ? 'Desbloquear ilimitado con Plus'
+                    : language === 'fr'
+                    ? 'Débloquer en illimité avec Plus'
+                    : 'Unlock Unlimited with Plus'}
                 </Text>
               </Pressable>
             </View>
@@ -580,7 +615,8 @@ export function ExploreScreen({
 
               {selectedSign ? (
                 <Text style={styles.modalMeta}>
-                  {selectedSign.dateRange} · {selectedSign.element} · Ruled by{' '}
+                  {selectedSign.dateRange} · {selectedSign.element} ·{' '}
+                  {language === 'hi' ? 'स्वामी ग्रह ' : language === 'es' ? 'Regido por ' : language === 'fr' ? 'Gouverné par ' : 'Ruled by '}
                   {selectedSign.rulingPlanet}
                 </Text>
               ) : null}
@@ -588,9 +624,9 @@ export function ExploreScreen({
               <View style={styles.modalTimeframeRow}>
                 {(
                   [
-                    { period: 'daily', label: 'Today' },
-                    { period: 'weekly', label: 'Weekly' },
-                    { period: 'monthly', label: 'Monthly' },
+                    { period: 'daily', label: t.today.daily },
+                    { period: 'weekly', label: t.today.weekly },
+                    { period: 'monthly', label: t.today.monthly },
                   ] as const
                 ).map((item) => {
                   const active = modalPeriod === item.period;

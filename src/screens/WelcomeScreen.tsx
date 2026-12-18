@@ -8,7 +8,7 @@ import {
   View,
 } from 'react-native';
 import { LegalModal, LegalTab } from '../components/LegalModal';
-import { useLanguage } from '../context/LanguageContext';
+import { AppLanguage, SUPPORTED_LANGUAGES, useLanguage } from '../context/LanguageContext';
 import { COLORS } from '../theme/colors';
 import { FONTS } from '../theme/fonts';
 import { useCosmicTheme } from '../theme/ThemeContext';
@@ -27,85 +27,184 @@ interface WelcomeSlide {
   highlights: { icon: keyof typeof Ionicons.glyphMap; text: string }[];
 }
 
-const SLIDES: WelcomeSlide[] = [
-  {
-    id: 'daily-insights',
-    eyebrow: '01 · DAILY COSMIC BRIEFING',
-    title: 'Real-Time Transits & AI Star Q&A',
-    subtitle:
-      'Start every morning with live Moon phases, personalized horoscope guidance, and answers tailored to your exact birth chart.',
-    icon: 'sparkles',
-    highlights: [
-      {
-        icon: 'moon-outline',
-        text: 'Live lunar phase, energy window & daily cosmic snapshot',
-      },
-      {
-        icon: 'chatbubbles-outline',
-        text: 'Ask the Stars AI Q&A — start with 15 free Cosmic Tokens (3 questions)',
-      },
-      {
-        icon: 'compass-outline',
-        text: 'Explore zodiac compatibility & numerology anytime',
-      },
-    ],
-  },
-  {
-    id: 'vedic-kundli',
-    eyebrow: '02 · SIDEREAL VEDIC KUNDLI',
-    title: 'Chandra Kundli, Doshas & Life Areas',
-    subtitle:
-      'Go beyond sun-sign fluff with Sidereal (Lahiri) placements, dosha alerts, and real-talk life-area insights.',
-    icon: 'sunny',
-    highlights: [
-      {
-        icon: 'grid-outline',
-        text: '12-house North-Indian Chandra Kundli built from your birth details',
-      },
-      {
-        icon: 'flash-outline',
-        text: 'Instant Mangal, Kaal Sarp & Shani Sade Sati activity checks',
-      },
-      {
-        icon: 'heart-outline',
-        text: 'Love, Career, Health & Social Battery, Wealth & Plot Twists',
-      },
-    ],
-  },
-  {
-    id: 'streaks-rewards',
-    eyebrow: '03 · STREAKS & REWARDS',
-    title: 'Keep Your Streak, Earn Tokens & Perks',
-    subtitle:
-      'Check in daily to build cosmic momentum, unlock bonus tokens, and save your chart securely across devices.',
-    icon: 'flame',
-    highlights: [
-      {
-        icon: 'sparkles-outline',
-        text: 'Sign up free to claim 15 Cosmic Tokens as an instant welcome bonus',
-      },
-      {
-        icon: 'gift-outline',
-        text: '+1 Cosmic Token daily plus bonus tokens on streak milestones',
-      },
-      {
-        icon: 'people-outline',
-        text: 'Refer a friend and both of you get +5 Cosmic Tokens on sign-up',
-      },
-    ],
-  },
-];
+const SLIDES_BY_LANG: Record<AppLanguage, WelcomeSlide[]> = {
+  en: [
+    {
+      id: 'daily-insights',
+      eyebrow: '01 · DAILY COSMIC BRIEFING',
+      title: 'Real-Time Transits & AI Star Q&A',
+      subtitle:
+        'Start every morning with live Moon phases, personalized horoscope guidance, and answers tailored to your exact birth chart.',
+      icon: 'sparkles',
+      highlights: [
+        { icon: 'moon-outline', text: 'Live lunar phase, energy window & daily cosmic snapshot' },
+        { icon: 'chatbubbles-outline', text: 'Ask the Stars AI Q&A — start with 15 free Cosmic Tokens (3 questions)' },
+        { icon: 'compass-outline', text: 'Explore zodiac compatibility & Mulank numerology anytime' },
+      ],
+    },
+    {
+      id: 'vedic-kundli',
+      eyebrow: '02 · SIDEREAL VEDIC KUNDLI',
+      title: 'Chandra Kundli, Doshas & Life Areas',
+      subtitle:
+        'Go beyond sun-sign fluff with Sidereal (Lahiri) Lagna & Kundli placements, Dosha alerts, and life-area insights.',
+      icon: 'sunny',
+      highlights: [
+        { icon: 'grid-outline', text: '12-house North-Indian Chandra Kundli built from your birth details' },
+        { icon: 'flash-outline', text: 'Instant Dosha & Shani transit activity checks' },
+        { icon: 'heart-outline', text: 'Love, Career, Health, Wealth & Obstacles guidance' },
+      ],
+    },
+    {
+      id: 'streaks-rewards',
+      eyebrow: '03 · STREAKS & REWARDS',
+      title: 'Keep Your Streak, Earn Tokens & Perks',
+      subtitle:
+        'Check in daily to build cosmic momentum, unlock bonus tokens, and save your chart securely across devices.',
+      icon: 'flame',
+      highlights: [
+        { icon: 'sparkles-outline', text: 'Sign up free to claim 15 Cosmic Tokens as a welcome bonus' },
+        { icon: 'gift-outline', text: '+1 Cosmic Token daily plus bonus tokens on streak milestones' },
+        { icon: 'people-outline', text: 'Refer a friend and both earn +5 Cosmic Tokens on sign-up' },
+      ],
+    },
+  ],
+  hi: [
+    {
+      id: 'daily-insights',
+      eyebrow: '01 · दैनिक कॉस्मिक ब्रीफिंग',
+      title: 'लाइव गोचर और सितारों से AI प्रश्नोत्तरी',
+      subtitle:
+        'हर सुबह चंद्र कला, व्यक्तिगत राशिफल और अपनी सटीक जन्म कुंडली के अनुसार उत्तर प्राप्त करें।',
+      icon: 'sparkles',
+      highlights: [
+        { icon: 'moon-outline', text: 'लाइव चंद्र कला, ऊर्जा समय और दैनिक विश्लेषण' },
+        { icon: 'chatbubbles-outline', text: 'Ask the Stars AI Q&A — शुरुआत में 15 मुफ़्त Cosmic Tokens (3 प्रश्न)' },
+        { icon: 'compass-outline', text: 'राशि मिलान और Mulank अंक ज्योतिष कभी भी देखें' },
+      ],
+    },
+    {
+      id: 'vedic-kundli',
+      eyebrow: '02 · निरयण VEDIC KUNDLI',
+      title: 'Chandra Kundli, Dosha और जीवन क्षेत्र',
+      subtitle:
+        'निरयण (Lahiri) Lagna और Kundli, Dosha अलर्ट और प्रेम, करियर व धन के गहरे संकेतों को समझें।',
+      icon: 'sunny',
+      highlights: [
+        { icon: 'grid-outline', text: 'आपके जन्म विवरण से बनी 12-भाव उत्तर-भारतीय Chandra Kundli' },
+        { icon: 'flash-outline', text: 'तुरंत Dosha और शनि गोचर की स्थिति जांचें' },
+        { icon: 'heart-outline', text: 'प्रेम, करियर, स्वास्थ्य, धन और बाधाओं पर मार्गदर्शन' },
+      ],
+    },
+    {
+      id: 'streaks-rewards',
+      eyebrow: '03 · स्ट्रीक और रिवॉर्ड्स',
+      title: 'स्ट्रीक बनाए रखें और Tokens कमाएं',
+      subtitle:
+        'दैनिक चेक-इन से Cosmic Tokens जीतें और सभी डिवाइस पर अपनी कुंडली सुरक्षित रखें।',
+      icon: 'flame',
+      highlights: [
+        { icon: 'sparkles-outline', text: 'मुफ़्त साइन अप करें और स्वागत बोनस के 15 Cosmic Tokens पाएं' },
+        { icon: 'gift-outline', text: 'रोज़ +1 Cosmic Token और स्ट्रीक माइलस्टोन पर बोनस' },
+        { icon: 'people-outline', text: 'दोस्त को आमंत्रित करें — दोनों को +5 Cosmic Tokens मिलेंगे' },
+      ],
+    },
+  ],
+  es: [
+    {
+      id: 'daily-insights',
+      eyebrow: '01 · RESUMEN CÓSMICO DIARIO',
+      title: 'Tránsitos en Vivo y Preguntas AI',
+      subtitle:
+        'Empieza cada mañana con fases lunares reales, horóscopo personalizado y respuestas basadas en tu carta natal.',
+      icon: 'sparkles',
+      highlights: [
+        { icon: 'moon-outline', text: 'Fase lunar en vivo y lectura cósmica diaria' },
+        { icon: 'chatbubbles-outline', text: 'Ask the Stars AI — empieza con 15 Cosmic Tokens gratis (3 preguntas)' },
+        { icon: 'compass-outline', text: 'Explora compatibilidad del zodiaco y numerología Mulank' },
+      ],
+    },
+    {
+      id: 'vedic-kundli',
+      eyebrow: '02 · VEDIC KUNDLI SIDERAL',
+      title: 'Chandra Kundli, Doshas y Áreas de Vida',
+      subtitle:
+        'Ve más allá del signo solar con Lagna Sideral (Lahiri), alertas de Dosha y consejos prácticos.',
+      icon: 'sunny',
+      highlights: [
+        { icon: 'grid-outline', text: 'Chandra Kundli de 12 casas creada con tus datos de nacimiento' },
+        { icon: 'flash-outline', text: 'Revisión instantánea de Dosha y tránsitos de Saturno' },
+        { icon: 'heart-outline', text: 'Amor, Carrera, Salud, Dinero y Obstáculos' },
+      ],
+    },
+    {
+      id: 'streaks-rewards',
+      eyebrow: '03 · RACHAS Y RECOMPENSAS',
+      title: 'Mantén tu Racha y Gana Tokens',
+      subtitle:
+        'Regístrate gratis, gana tokens diarios y sincroniza tu carta natal entre dispositivos.',
+      icon: 'flame',
+      highlights: [
+        { icon: 'sparkles-outline', text: 'Regístrate gratis y recibe 15 Cosmic Tokens de bienvenida' },
+        { icon: 'gift-outline', text: '+1 Cosmic Token diario y bonos por racha' },
+        { icon: 'people-outline', text: 'Invita a un amigo y ambos ganan +5 Cosmic Tokens' },
+      ],
+    },
+  ],
+  fr: [
+    {
+      id: 'daily-insights',
+      eyebrow: '01 · BRIEFING COSMIQUE QUOTIDIEN',
+      title: 'Transits en Direct & Questions AI',
+      subtitle:
+        'Commencez chaque matin avec les phases lunaires réelles et des réponses adaptées à votre thème natal.',
+      icon: 'sparkles',
+      highlights: [
+        { icon: 'moon-outline', text: 'Phase lunaire en direct et météo cosmique du jour' },
+        { icon: 'chatbubbles-outline', text: 'Ask the Stars AI — démarrez avec 15 Cosmic Tokens gratuits (3 questions)' },
+        { icon: 'compass-outline', text: 'Compatibilité du zodiaque et numérologie Mulank' },
+      ],
+    },
+    {
+      id: 'vedic-kundli',
+      eyebrow: '02 · VEDIC KUNDLI SIDÉRAL',
+      title: 'Chandra Kundli, Doshas & Domaines de Vie',
+      subtitle:
+        'Allez plus loin avec le Lagna Sidéral (Lahiri), les vérifications Dosha et nos conseils détaillés.',
+      icon: 'sunny',
+      highlights: [
+        { icon: 'grid-outline', text: 'Chandra Kundli à 12 maisons générée selon votre naissance' },
+        { icon: 'flash-outline', text: 'Analyse instantanée des Doshas et transits de Saturne' },
+        { icon: 'heart-outline', text: 'Amour, Carrière, Santé, Finances & Imprévus' },
+      ],
+    },
+    {
+      id: 'streaks-rewards',
+      eyebrow: '03 · SÉRIES & RÉCOMPENSES',
+      title: 'Gardez Votre Série & Gagnez des Tokens',
+      subtitle:
+        'Connectez-vous chaque jour pour cumuler des tokens et sauvegarder votre thème.',
+      icon: 'flame',
+      highlights: [
+        { icon: 'sparkles-outline', text: 'Inscrivez-vous gratuitement : 15 Cosmic Tokens offerts' },
+        { icon: 'gift-outline', text: '+1 Cosmic Token par jour et bonus de série' },
+        { icon: 'people-outline', text: 'Parrainez un ami et gagnez +5 Cosmic Tokens chacun' },
+      ],
+    },
+  ],
+};
 
 export function WelcomeScreen({
   onContinueToLogin,
   onSkipToBasic,
 }: WelcomeScreenProps) {
   const { theme } = useCosmicTheme();
-  const { t } = useLanguage();
+  const { language, setLanguage, t } = useLanguage();
   const [step, setStep] = useState(0);
   const [legalTab, setLegalTab] = useState<LegalTab | null>(null);
-  const slide = SLIDES[step];
-  const isLast = step === SLIDES.length - 1;
+  const slides = SLIDES_BY_LANG[language] ?? SLIDES_BY_LANG.en;
+  const slide = slides[step] ?? slides[0];
+  const isLast = step === slides.length - 1;
 
   const handleNext = () => {
     if (!isLast) {
@@ -136,8 +235,36 @@ export function WelcomeScreen({
           onPress={onSkipToBasic}
           style={({ pressed }) => [styles.skipBtn, pressed && styles.pressed]}
         >
-          <Text style={styles.skipText}>Skip</Text>
+          <Text style={styles.skipText}>{t.welcome.exploreFirst}</Text>
         </Pressable>
+      </View>
+
+      <View style={styles.langRow}>
+        {SUPPORTED_LANGUAGES.map((item) => {
+          const active = language === item.code;
+          return (
+            <Pressable
+              key={item.code}
+              accessibilityRole="button"
+              accessibilityLabel={`Choose language ${item.englishName}`}
+              accessibilityState={{ selected: active }}
+              onPress={() => setLanguage(item.code)}
+              style={[
+                styles.langPill,
+                active && { backgroundColor: theme.accent, borderColor: theme.accent },
+              ]}
+            >
+              <Text
+                style={[
+                  styles.langPillText,
+                  active && { color: theme.bg, fontWeight: '800' },
+                ]}
+              >
+                {item.nativeLabel}
+              </Text>
+            </Pressable>
+          );
+        })}
       </View>
 
       <View style={styles.heroCard}>
@@ -167,7 +294,7 @@ export function WelcomeScreen({
       </View>
 
       <View style={styles.dotsRow}>
-        {SLIDES.map((item, idx) => {
+        {slides.map((item, idx) => {
           const active = idx === step;
           return (
             <Pressable
@@ -241,15 +368,15 @@ export function WelcomeScreen({
 
         <View style={styles.legalRow}>
           <Pressable onPress={() => setLegalTab('privacy')}>
-            <Text style={styles.legalLink}>Privacy Policy</Text>
+            <Text style={styles.legalLink}>{t.profile.privacyPolicy}</Text>
           </Pressable>
           <Text style={styles.legalDot}>·</Text>
           <Pressable onPress={() => setLegalTab('terms')}>
-            <Text style={styles.legalLink}>Terms</Text>
+            <Text style={styles.legalLink}>{t.profile.terms}</Text>
           </Pressable>
           <Text style={styles.legalDot}>·</Text>
           <Pressable onPress={() => setLegalTab('disclaimer')}>
-            <Text style={styles.legalLink}>13+ & Disclaimer</Text>
+            <Text style={styles.legalLink}>{t.profile.disclaimer}</Text>
           </Pressable>
         </View>
       </View>
@@ -289,7 +416,7 @@ const styles = StyleSheet.create({
     paddingHorizontal: 20,
     paddingTop: 18,
     paddingBottom: 28,
-    gap: 20,
+    gap: 16,
   },
   topBar: {
     flexDirection: 'row',
@@ -300,29 +427,41 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     gap: 6,
-    backgroundColor: COLORS.accentSoft,
     borderWidth: 1,
-    borderColor: 'rgba(245, 196, 81, 0.28)',
-    paddingHorizontal: 10,
-    paddingVertical: 5,
     borderRadius: 999,
+    paddingHorizontal: 12,
+    paddingVertical: 6,
   },
   brandText: {
     fontSize: 11,
     fontWeight: '800',
-    color: COLORS.accent,
-    letterSpacing: 1,
+    letterSpacing: 1.1,
   },
   skipBtn: {
     paddingHorizontal: 12,
-    paddingVertical: 6,
-    borderRadius: 999,
+    paddingVertical: 8,
+  },
+  skipText: {
+    fontSize: 14,
+    fontWeight: '600',
+    color: COLORS.textSecondary,
+  },
+  langRow: {
+    flexDirection: 'row',
+    justifyContent: 'center',
+    flexWrap: 'wrap',
+    gap: 8,
+  },
+  langPill: {
     borderWidth: 1,
     borderColor: COLORS.border,
     backgroundColor: COLORS.surface,
+    borderRadius: 999,
+    paddingHorizontal: 12,
+    paddingVertical: 6,
   },
-  skipText: {
-    fontSize: 13,
+  langPillText: {
+    fontSize: 12.5,
     fontWeight: '600',
     color: COLORS.textSecondary,
   },
@@ -332,15 +471,14 @@ const styles = StyleSheet.create({
     borderColor: COLORS.border,
     borderRadius: 24,
     padding: 22,
-    gap: 12,
+    gap: 14,
+    alignItems: 'center',
   },
   heroIconRing: {
-    width: 68,
-    height: 68,
-    borderRadius: 34,
-    backgroundColor: COLORS.accentSoft,
+    width: 72,
+    height: 72,
+    borderRadius: 36,
     borderWidth: 1,
-    borderColor: 'rgba(245, 196, 81, 0.35)',
     alignItems: 'center',
     justifyContent: 'center',
     marginBottom: 4,
@@ -348,46 +486,47 @@ const styles = StyleSheet.create({
   eyebrow: {
     fontSize: 11,
     fontWeight: '800',
-    color: COLORS.accent,
-    letterSpacing: 1,
+    letterSpacing: 1.4,
+    textAlign: 'center',
   },
   title: {
     fontFamily: FONTS.display,
     fontSize: 23,
-    fontWeight: '800',
-    color: COLORS.textPrimary,
     lineHeight: 30,
+    color: COLORS.textPrimary,
+    textAlign: 'center',
   },
   subtitle: {
     fontFamily: FONTS.body,
     fontSize: 14,
     lineHeight: 21,
     color: COLORS.textSecondary,
+    textAlign: 'center',
   },
   highlightsList: {
+    width: '100%',
+    gap: 10,
     marginTop: 6,
-    gap: 12,
   },
   highlightRow: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 12,
-    backgroundColor: COLORS.surfaceAlt,
+    gap: 10,
+    backgroundColor: 'rgba(13, 10, 32, 0.55)',
     borderWidth: 1,
     borderColor: COLORS.border,
     borderRadius: 14,
-    padding: 12,
+    paddingHorizontal: 12,
+    paddingVertical: 10,
   },
   highlightIcon: {
-    width: 32,
-    height: 32,
-    borderRadius: 16,
-    backgroundColor: COLORS.accentSoft,
+    width: 30,
+    height: 30,
+    borderRadius: 15,
     alignItems: 'center',
     justifyContent: 'center',
   },
   highlightText: {
-    fontFamily: FONTS.bodyMedium,
     flex: 1,
     fontSize: 13,
     lineHeight: 18,
@@ -396,8 +535,8 @@ const styles = StyleSheet.create({
   },
   dotsRow: {
     flexDirection: 'row',
-    alignItems: 'center',
     justifyContent: 'center',
+    alignItems: 'center',
     gap: 8,
   },
   dot: {
@@ -408,39 +547,37 @@ const styles = StyleSheet.create({
   },
   dotActive: {
     width: 24,
-    backgroundColor: COLORS.accent,
   },
   actions: {
     gap: 10,
   },
   primaryBtn: {
+    minHeight: 52,
+    borderRadius: 16,
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'center',
     gap: 8,
-    minHeight: 50,
-    backgroundColor: COLORS.accent,
-    borderRadius: 14,
+    paddingHorizontal: 18,
   },
   primaryBtnText: {
-    fontFamily: FONTS.bodyExtraBold,
     fontSize: 15,
     fontWeight: '800',
-    color: COLORS.bg,
   },
   secondaryBtn: {
-    alignItems: 'center',
-    justifyContent: 'center',
-    minHeight: 46,
-    borderRadius: 14,
+    minHeight: 48,
+    borderRadius: 16,
     borderWidth: 1,
     borderColor: COLORS.border,
     backgroundColor: COLORS.surface,
+    alignItems: 'center',
+    justifyContent: 'center',
+    paddingHorizontal: 18,
   },
   secondaryBtnText: {
     fontSize: 14,
-    fontWeight: '600',
-    color: COLORS.textSecondary,
+    fontWeight: '700',
+    color: COLORS.textPrimary,
   },
   pressed: {
     opacity: 0.85,
