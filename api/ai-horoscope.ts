@@ -1,7 +1,12 @@
 // Vercel Serverless Function: Gen-Z Horoscope Interpreter & "Ask the Stars" Q&A
 // Runs on Vercel Node/Web runtime so AI API keys stay strictly on the server.
 
-import { applySecurityCors, checkRateLimit, getClientIp } from './_security';
+import {
+  applySecurityCors,
+  checkRateLimit,
+  getClientIp,
+  getSupabaseServiceHeaders,
+} from './_security';
 
 interface RequestBody {
   language?: string;
@@ -50,7 +55,8 @@ async function verifyServerEntitlement(
   authHeader: string | undefined,
   isQuestionRequest: boolean
 ): Promise<{ allowed: boolean; reason?: string }> {
-  const supabaseUrl = process.env.EXPO_PUBLIC_SUPABASE_URL?.trim();
+  const supabaseUrl =
+    process.env.EXPO_PUBLIC_SUPABASE_URL?.trim() || process.env.SUPABASE_URL?.trim();
   const serviceRoleKey = process.env.SUPABASE_SERVICE_ROLE_KEY?.trim();
 
   // If server-side verification is not configured yet, allow dev requests
@@ -82,10 +88,7 @@ async function verifyServerEntitlement(
     const profRes = await fetch(
       `${supabaseUrl}/rest/v1/profiles?id=eq.${encodeURIComponent(userJson.id)}&select=tokens_balance`,
       {
-        headers: {
-          Authorization: `Bearer ${serviceRoleKey}`,
-          apikey: serviceRoleKey,
-        },
+        headers: getSupabaseServiceHeaders(serviceRoleKey),
       }
     );
     const profRows = profRes.ok
@@ -101,10 +104,7 @@ async function verifyServerEntitlement(
   const subRes = await fetch(
     `${supabaseUrl}/rest/v1/subscriptions?user_id=eq.${encodeURIComponent(userJson.id)}&select=status,expires_at`,
     {
-      headers: {
-        Authorization: `Bearer ${serviceRoleKey}`,
-        apikey: serviceRoleKey,
-      },
+      headers: getSupabaseServiceHeaders(serviceRoleKey),
     }
   );
   if (!subRes.ok) {

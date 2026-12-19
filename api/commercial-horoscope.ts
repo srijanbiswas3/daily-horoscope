@@ -3,6 +3,8 @@
 // 2) On cache miss, uses NAVAMSHA_API_KEY, PROKERALA_CLIENT_ID/SECRET, GEMINI_API_KEY, or OPENAI_API_KEY,
 //    then caches the reading in Supabase so 1 generation serves all users for that sign+system+day.
 
+import { getSupabaseServiceHeaders } from './_security';
+
 interface ReqLike {
   method?: string;
   query?: Record<string, string | undefined>;
@@ -137,7 +139,8 @@ export default async function handler(req: ReqLike, res: ResLike) {
     : 'en';
   const readingDate = resolveReadingDate(req.query?.day);
 
-  const supabaseUrl = process.env.SUPABASE_URL?.trim();
+  const supabaseUrl =
+    process.env.SUPABASE_URL?.trim() || process.env.EXPO_PUBLIC_SUPABASE_URL?.trim();
   const serviceKey = process.env.SUPABASE_SERVICE_ROLE_KEY?.trim();
   const navamshaKey = process.env.NAVAMSHA_API_KEY?.trim();
   const prokeralaId = process.env.PROKERALA_CLIENT_ID?.trim();
@@ -151,10 +154,7 @@ export default async function handler(req: ReqLike, res: ResLike) {
       const cacheRes = await fetch(
         `${supabaseUrl.replace(/\/$/, '')}/rest/v1/daily_readings?select=reading_text,provider&reading_date=eq.${readingDate}&system=eq.${system}&sign=eq.${sign}&period=eq.${period}&limit=1`,
         {
-          headers: {
-            apikey: serviceKey,
-            Authorization: `Bearer ${serviceKey}`,
-          },
+          headers: getSupabaseServiceHeaders(serviceKey),
         }
       );
       if (cacheRes.ok) {
@@ -270,12 +270,10 @@ export default async function handler(req: ReqLike, res: ResLike) {
     if (supabaseUrl && serviceKey && language === 'en') {
       await fetch(`${supabaseUrl.replace(/\/$/, '')}/rest/v1/daily_readings`, {
         method: 'POST',
-        headers: {
+        headers: getSupabaseServiceHeaders(serviceKey, {
           'Content-Type': 'application/json',
-          apikey: serviceKey,
-          Authorization: `Bearer ${serviceKey}`,
           Prefer: 'resolution=merge-duplicates',
-        },
+        }),
         body: JSON.stringify({
           reading_date: readingDate,
           system,

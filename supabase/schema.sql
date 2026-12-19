@@ -206,6 +206,7 @@ $$;
 create or replace function public.protect_sensitive_profile_columns()
 returns trigger
 language plpgsql
+set search_path = public
 as $$
 begin
   -- Only block direct client-role writes; SECURITY DEFINER RPCs and service_role bypass this check
@@ -389,3 +390,15 @@ alter table public.daily_readings enable row level security;
 create policy "Anyone can read daily readings"
   on public.daily_readings for select
   using (true);
+
+-- 11. Least-Privilege Function Execution Grants
+revoke all on function public.handle_new_auth_user() from public, anon, authenticated;
+revoke all on function public.protect_sensitive_profile_columns() from public, anon, authenticated;
+revoke all on function public.delete_own_account() from public, anon;
+grant execute on function public.delete_own_account() to authenticated;
+revoke all on function public.record_daily_checkin() from public, anon;
+grant execute on function public.record_daily_checkin() to authenticated;
+revoke all on function public.redeem_referral_code(text) from public, anon;
+grant execute on function public.redeem_referral_code(text) to authenticated;
+revoke all on function public.spend_cosmic_tokens(integer, text, text) from public, anon;
+grant execute on function public.spend_cosmic_tokens(integer, text, text) to authenticated;

@@ -3,7 +3,7 @@
 // strictly on the server using SUPABASE_SERVICE_ROLE_KEY.
 
 import crypto from 'crypto';
-import { ApiReqLike, ApiResLike, getHeader } from './_security';
+import { ApiReqLike, ApiResLike, getHeader, getSupabaseServiceHeaders } from './_security';
 
 export const config = {
   api: {
@@ -67,7 +67,8 @@ export default async function handler(
   }
 
   const webhookSecret = process.env.STRIPE_WEBHOOK_SECRET?.trim();
-  const supabaseUrl = process.env.EXPO_PUBLIC_SUPABASE_URL?.trim();
+  const supabaseUrl =
+    process.env.EXPO_PUBLIC_SUPABASE_URL?.trim() || process.env.SUPABASE_URL?.trim();
   const serviceRoleKey = process.env.SUPABASE_SERVICE_ROLE_KEY?.trim();
 
   if (!webhookSecret || !supabaseUrl || !serviceRoleKey) {
@@ -118,12 +119,10 @@ export default async function handler(
 
         await fetch(`${supabaseUrl}/rest/v1/subscriptions?on_conflict=user_id`, {
           method: 'POST',
-          headers: {
+          headers: getSupabaseServiceHeaders(serviceRoleKey, {
             'Content-Type': 'application/json',
-            apikey: serviceRoleKey,
-            Authorization: `Bearer ${serviceRoleKey}`,
             Prefer: 'resolution=merge-duplicates',
-          },
+          }),
           body: JSON.stringify({
             user_id: userId,
             entitlement: 'plus',
@@ -137,11 +136,9 @@ export default async function handler(
       if (grant.bonusTokens > 0) {
         await fetch(`${supabaseUrl}/rest/v1/rpc/grant_cosmic_tokens`, {
           method: 'POST',
-          headers: {
+          headers: getSupabaseServiceHeaders(serviceRoleKey, {
             'Content-Type': 'application/json',
-            apikey: serviceRoleKey,
-            Authorization: `Bearer ${serviceRoleKey}`,
-          },
+          }),
           body: JSON.stringify({
             p_user_id: userId,
             p_amount: grant.bonusTokens,

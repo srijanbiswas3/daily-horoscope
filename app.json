@@ -133,6 +133,7 @@
           ]
         }
       ],
+      [
         "expo-splash-screen",
         {
           "backgroundColor": "#09071A",

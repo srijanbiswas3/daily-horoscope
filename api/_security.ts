@@ -46,7 +46,7 @@ export function applySecurityCors(req: ApiReqLike, res: ApiResLike, methods = 'P
   if (
     origin &&
     (ALLOWED_ORIGINS.includes(origin) ||
-      /^https:\/\/daily-horoscope[a-z0-9-]*\.vercel\.app$/i.test(origin))
+      /^https:\/\/(daily-horoscope|astrodrop)[a-z0-9-]*\.vercel\.app$/i.test(origin))
   ) {
     res.setHeader('Access-Control-Allow-Origin', origin);
     res.setHeader('Vary', 'Origin');
@@ -97,10 +97,27 @@ export function checkRateLimit(
   return { allowed: true, retryAfterSec: 0 };
 }
 
+export function getSupabaseServiceHeaders(
+  serviceRoleKey: string,
+  extra: Record<string, string> = {}
+): Record<string, string> {
+  // Supabase secret keys (sb_secret_*) authenticate via `apikey` alone; sending them
+  // in `Authorization: Bearer` triggers JWT parsing errors on PostgREST.
+  const headers: Record<string, string> = {
+    apikey: serviceRoleKey,
+    ...extra,
+  };
+  if (!serviceRoleKey.startsWith('sb_secret_')) {
+    headers.Authorization = `Bearer ${serviceRoleKey}`;
+  }
+  return headers;
+}
+
 export async function verifySupabaseBearerUser(
   req: ApiReqLike
 ): Promise<{ configured: boolean; userId: string | null; email: string | null }> {
-  const supabaseUrl = process.env.EXPO_PUBLIC_SUPABASE_URL?.trim();
+  const supabaseUrl =
+    process.env.EXPO_PUBLIC_SUPABASE_URL?.trim() || process.env.SUPABASE_URL?.trim();
   const serviceRoleKey = process.env.SUPABASE_SERVICE_ROLE_KEY?.trim();
 
   if (!supabaseUrl || !serviceRoleKey) {
@@ -140,7 +157,7 @@ export function isAllowedReturnUrl(url: string | undefined): string {
     const parsed = new URL(url);
     if (
       parsed.origin === ALLOWED_ORIGINS[0] ||
-      /^https:\/\/daily-horoscope[a-z0-9-]*\.vercel\.app$/i.test(parsed.origin) ||
+      /^https:\/\/(daily-horoscope|astrodrop)[a-z0-9-]*\.vercel\.app$/i.test(parsed.origin) ||
       (parsed.protocol === 'http:' && parsed.hostname === 'localhost')
     ) {
       return parsed.origin;
