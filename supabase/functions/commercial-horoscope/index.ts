@@ -1,0 +1,346 @@
+import "jsr:@supabase/functions-js/edge-runtime.d.ts";
+
+const ALLOWED_SIGNS = new Set([
+  "aries",
+  "taurus",
+  "gemini",
+  "cancer",
+  "leo",
+  "virgo",
+  "libra",
+  "scorpio",
+  "sagittarius",
+  "capricorn",
+  "aquarius",
+  "pisces",
+]);
+
+function resolveReadingDate(dayParam?: string | null): string {
+  const now = new Date();
+  if (dayParam === "yesterday") {
+    now.setUTCDate(now.getUTCDate() - 1);
+  } else if (dayParam === "tomorrow") {
+    now.setUTCDate(now.getUTCDate() + 1);
+  }
+  return now.toISOString().slice(0, 10);
+}
+
+function getSupabaseServiceHeaders(
+  serviceRoleKey: string,
+  extra: Record<string, string> = {}
+): Record<string, string> {
+  const headers: Record<string, string> = {
+    apikey: serviceRoleKey,
+    ...extra,
+  };
+  if (!serviceRoleKey.startsWith("sb_secret_")) {
+    headers.Authorization = `Bearer ${serviceRoleKey}`;
+  }
+  return headers;
+}
+
+async function generateWithAi(params: {
+  sign: string;
+  system: "vedic" | "western";
+  period: "daily" | "weekly" | "monthly";
+  readingDate: string;
+  language: string;
+  groqKey?: string;
+  geminiKey?: string;
+  openaiKey?: string;
+}): Promise<{ text: string; provider: string; errors?: string[] }> {
+  const errors: string[] = [];
+  const systemTone =
+    params.system === "vedic"
+      ? "Vedic (Sidereal Lahiri / Jyotish) perspective referencing Rashi energy, karma, and mindful timing"
+      : "Western (Tropical) astrology perspective referencing Sun/planetary transits, mindset, and relationships";
+
+  const langRule =
+    params.language === "hi"
+      ? "Write the response in natural Hindi (Devanagari), keeping the Zodiac sign name in English."
+      : params.language === "es"
+      ? "Write the response in natural Spanish, keeping the Zodiac sign name in English."
+      : params.language === "fr"
+      ? "Write the response in natural French, keeping the Zodiac sign name in English."
+      : "Write the response in English.";
+
+  const prompt = `Write a concise, engaging ${params.period} horoscope for ${params.sign.toUpperCase()} for ${params.readingDate} using a ${systemTone}. ${langRule} Keep it 3-4 sentences (55-85 words), grounded, relatable, modern, and practical. No markdown, no bullet points, no hashtags.`;
+
+  if (params.groqKey) {
+    const model = Deno.env.get("GROQ_MODEL")?.trim() || "llama-3.3-70b-versatile";
+    const res = await fetch("https://api.groq.com/openai/v1/chat/completions", {
+      method: "POST",
+      headers: {
+        "Content-Type": "application/json",
+        Authorization: `Bearer ${params.groqKey}`,
+      },
+      body: JSON.stringify({
+        model,
+        messages: [{ role: "user", content: prompt }],
+        temperature: 0.75,
+        max_tokens: 220,
+      }),
+    });
+    if (res.ok) {
+      const json = (await res.json()) as {
+        choices?: Array<{ message?: { content?: string } }>;
+      };
+      const text = json.choices?.[0]?.message?.content?.trim();
+      if (text) return { text, provider: "Cosmic AI (Groq)" };
+      errors.push("groq:empty");
+    } else {
+      errors.push(`groq:${res.status}`);
+    }
+  }
+
+  if (params.geminiKey) {
+    const model = Deno.env.get("GEMINI_MODEL")?.trim() || "gemini-2.5-flash";
+    const res = await fetch(
+      `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(model)}:generateContent`,
+      {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+          "x-goog-api-key": params.geminiKey,
+        },
+        body: JSON.stringify({
+          contents: [{ role: "user", parts: [{ text: prompt }] }],
+          generationConfig: { temperature: 0.75, maxOutputTokens: 800 },
+        }),
+      }
+    );
+    if (res.ok) {
+      const json = (await res.json()) as {
+        candidates?: Array<{ content?: { parts?: Array<{ text?: string }> } }>;
+      };
+      const text = json.candidates?.[0]?.content?.parts?.[0]?.text?.trim();
+      if (text) return { text, provider: "Cosmic AI (Gemini)" };
+      errors.push("gemini:empty");
+    } else {
+      errors.push(`gemini:${res.status}`);
+    }
+  }
+
+  if (params.openaiKey) {
+    const model = Deno.env.get("OPENAI_MODEL")?.trim() || "gpt-4o-mini";
+    const res = await fetch("https://api.openai.com/v1/chat/completions", {
+      method: "POST",
+      headers: {
+        "Content-Type": "application/json",
+        Authorization: `Bearer ${params.openaiKey}`,
+      },
+      body: JSON.stringify({
+        model,
+        messages: [{ role: "user", content: prompt }],
+        temperature: 0.75,
+        max_tokens: 200,
+      }),
+    });
+    if (res.ok) {
+      const json = (await res.json()) as {
+        choices?: Array<{ message?: { content?: string } }>;
+      };
+      const text = json.choices?.[0]?.message?.content?.trim();
+      if (text) return { text, provider: "Cosmic AI (OpenAI)" };
+      errors.push("openai:empty");
+    } else {
+      errors.push(`openai:${res.status}`);
+    }
+  }
+
+  return { text: "", provider: "", errors };
+}
+
+Deno.serve(async (req: Request) => {
+  const corsHeaders = {
+    "Access-Control-Allow-Origin": "*",
+    "Access-Control-Allow-Methods": "GET, OPTIONS",
+    "Access-Control-Allow-Headers": "Content-Type, Authorization, apikey, x-client-info",
+  };
+  const jsonResponse = (payload: unknown, status = 200) =>
+    new Response(JSON.stringify(payload), {
+      status,
+      headers: { ...corsHeaders, "Content-Type": "application/json" },
+    });
+
+  if (req.method === "OPTIONS") {
+    return new Response(null, { status: 204, headers: corsHeaders });
+  }
+
+  const url = new URL(req.url);
+  const rawSign = (url.searchParams.get("sign") ?? "aries").toLowerCase().trim();
+  const sign = ALLOWED_SIGNS.has(rawSign) ? rawSign : "aries";
+  const system: "vedic" | "western" =
+    url.searchParams.get("system") === "western" ? "western" : "vedic";
+  const rawPeriod = url.searchParams.get("period");
+  const period: "daily" | "weekly" | "monthly" =
+    rawPeriod === "weekly" || rawPeriod === "monthly" ? rawPeriod : "daily";
+  const rawLang = url.searchParams.get("lang") ?? "";
+  const language = ["en", "hi", "es", "fr"].includes(rawLang) ? rawLang : "en";
+  const readingDate = resolveReadingDate(url.searchParams.get("day"));
+
+  const supabaseUrl = Deno.env.get("SUPABASE_URL")?.trim();
+  const serviceKey = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")?.trim();
+  const navamshaKey = Deno.env.get("NAVAMSHA_API_KEY")?.trim();
+  const prokeralaId = Deno.env.get("PROKERALA_CLIENT_ID")?.trim();
+  const prokeralaSecret = Deno.env.get("PROKERALA_CLIENT_SECRET")?.trim();
+  const groqKey = Deno.env.get("GROQ_API_KEY")?.trim();
+  const geminiKey = Deno.env.get("GEMINI_API_KEY")?.trim();
+  const openaiKey = Deno.env.get("OPENAI_API_KEY")?.trim();
+
+  // 1. Check Supabase cache first (for English; non-English falls through to localized AI generation)
+  if (supabaseUrl && serviceKey && language === "en") {
+    try {
+      const cacheRes = await fetch(
+        `${supabaseUrl.replace(/\/$/, "")}/rest/v1/daily_readings?select=reading_text,provider&reading_date=eq.${readingDate}&system=eq.${system}&sign=eq.${sign}&period=eq.${period}&limit=1`,
+        { headers: getSupabaseServiceHeaders(serviceKey) }
+      );
+      if (cacheRes.ok) {
+        const rows = (await cacheRes.json()) as Array<{
+          reading_text?: string;
+          provider?: string;
+        }>;
+        const hit = rows?.[0];
+        if (hit?.reading_text) {
+          return jsonResponse({
+            commercialConfigured: true,
+            cached: true,
+            provider: hit.provider || "Cosmic Daily Engine",
+            dateLabel: readingDate,
+            readingText: hit.reading_text,
+          });
+        }
+      }
+    } catch {
+      // Continue to upstream generation on cache miss/error
+    }
+  }
+
+  if (
+    !navamshaKey &&
+    (!prokeralaId || !prokeralaSecret) &&
+    !groqKey &&
+    !geminiKey &&
+    !openaiKey
+  ) {
+    return jsonResponse({
+      commercialConfigured: false,
+      supportedProviders: ["navamsha", "prokerala", "groq", "gemini", "openai"],
+    });
+  }
+
+  try {
+    let readingText = "";
+    let provider = "Cosmic Daily Engine";
+
+    if (navamshaKey && system === "vedic") {
+      const upstream = await fetch(
+        `https://api.navamsha.in/v1/horoscope/daily?sign=${encodeURIComponent(sign)}`,
+        {
+          headers: {
+            Accept: "application/json",
+            "x-api-key": navamshaKey,
+          },
+        }
+      );
+      if (upstream.ok) {
+        const data = (await upstream.json()) as {
+          prediction?: string;
+          horoscope?: string;
+        };
+        readingText = (data.prediction || data.horoscope || "").trim();
+        provider = "Navamsha Vedic";
+      }
+    } else if (prokeralaId && prokeralaSecret) {
+      const tokenRes = await fetch("https://api.prokerala.com/token", {
+        method: "POST",
+        headers: { "Content-Type": "application/x-www-form-urlencoded" },
+        body: new URLSearchParams({
+          grant_type: "client_credentials",
+          client_id: prokeralaId,
+          client_secret: prokeralaSecret,
+        }).toString(),
+      });
+      if (tokenRes.ok) {
+        const tokenJson = (await tokenRes.json()) as { access_token?: string };
+        const horoscopeRes = await fetch(
+          `https://api.prokerala.com/v2/horoscope/daily?sign=${encodeURIComponent(sign)}&datetime=${encodeURIComponent(new Date().toISOString())}`,
+          {
+            headers: {
+              Accept: "application/json",
+              Authorization: `Bearer ${tokenJson.access_token}`,
+            },
+          }
+        );
+        if (horoscopeRes.ok) {
+          const data = (await horoscopeRes.json()) as {
+            data?: { daily_prediction?: { prediction?: string } };
+          };
+          readingText = data.data?.daily_prediction?.prediction?.trim() || "";
+          provider = "Prokerala";
+        }
+      }
+    }
+
+    let diagnostic: string[] = [];
+    if (!readingText && (groqKey || geminiKey || openaiKey)) {
+      const ai = await generateWithAi({
+        sign,
+        system,
+        period,
+        readingDate,
+        language,
+        groqKey,
+        geminiKey,
+        openaiKey,
+      });
+      if (ai.text) {
+        readingText = ai.text;
+        provider = ai.provider;
+      } else if (ai.errors?.length) {
+        diagnostic = ai.errors;
+      }
+    }
+
+    if (!readingText) {
+      return jsonResponse({
+        commercialConfigured: false,
+        ...(diagnostic.length > 0 ? { diagnostic: diagnostic.join(", ") } : {}),
+      });
+    }
+
+    if (supabaseUrl && serviceKey && language === "en") {
+      await fetch(`${supabaseUrl.replace(/\/$/, "")}/rest/v1/daily_readings`, {
+        method: "POST",
+        headers: getSupabaseServiceHeaders(serviceKey, {
+          "Content-Type": "application/json",
+          Prefer: "resolution=merge-duplicates",
+        }),
+        body: JSON.stringify({
+          reading_date: readingDate,
+          system,
+          sign,
+          period,
+          reading_text: readingText,
+          provider,
+        }),
+      }).catch(() => {});
+    }
+
+    return jsonResponse({
+      commercialConfigured: true,
+      cached: false,
+      provider,
+      dateLabel: readingDate,
+      readingText,
+    });
+  } catch (err) {
+    return jsonResponse(
+      {
+        commercialConfigured: true,
+        error: err instanceof Error ? err.message : "Commercial astrology API failed",
+      },
+      502
+    );
+  }
+});

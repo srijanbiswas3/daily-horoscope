@@ -43,14 +43,18 @@ const AI_CACHE_PREFIX = 'ai_horoscope_cache_v1:';
 
 function getApiEndpoint(): string {
   const configuredBase = process.env.EXPO_PUBLIC_API_BASE_URL?.trim();
+  if (configuredBase) {
+    return `${configuredBase.replace(/\/$/, '')}/api/ai-horoscope`;
+  }
+  const supabaseUrl = process.env.EXPO_PUBLIC_SUPABASE_URL?.trim();
+  if (supabaseUrl) {
+    return `${supabaseUrl.replace(/\/$/, '')}/functions/v1/ai-horoscope`;
+  }
   if (Platform.OS === 'web' && typeof window !== 'undefined') {
     const host = window.location.hostname;
     if (host !== 'localhost' && host !== '127.0.0.1') {
       return '/api/ai-horoscope';
     }
-  }
-  if (configuredBase) {
-    return `${configuredBase.replace(/\/$/, '')}/api/ai-horoscope`;
   }
   return 'https://astrodrop-app.vercel.app/api/ai-horoscope';
 }
@@ -78,7 +82,12 @@ export async function fetchAiHoroscope(
     }
   }
 
+  const endpoint = getApiEndpoint();
   const headers: Record<string, string> = { 'Content-Type': 'application/json' };
+  const anonKey = process.env.EXPO_PUBLIC_SUPABASE_ANON_KEY?.trim();
+  if (anonKey && endpoint.includes('/functions/v1/')) {
+    headers.apikey = anonKey;
+  }
   const supabase = getSupabaseClient();
   if (supabase) {
     const { data: sessionData } = await supabase.auth.getSession();
@@ -89,7 +98,7 @@ export async function fetchAiHoroscope(
   }
 
   const response = await fetchWithTimeout(
-    getApiEndpoint(),
+    endpoint,
     {
       method: 'POST',
       headers,

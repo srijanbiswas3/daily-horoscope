@@ -5,14 +5,18 @@ import { HoroscopeProvider, HoroscopeReading, HoroscopeRequest } from '../types'
 
 function getCommercialEndpoint(): string {
   const configuredBase = process.env.EXPO_PUBLIC_API_BASE_URL?.trim();
+  if (configuredBase) {
+    return `${configuredBase.replace(/\/$/, '')}/api/commercial-horoscope`;
+  }
+  const supabaseUrl = process.env.EXPO_PUBLIC_SUPABASE_URL?.trim();
+  if (supabaseUrl) {
+    return `${supabaseUrl.replace(/\/$/, '')}/functions/v1/commercial-horoscope`;
+  }
   if (Platform.OS === 'web' && typeof window !== 'undefined') {
     const host = window.location.hostname;
     if (host !== 'localhost' && host !== '127.0.0.1') {
       return '/api/commercial-horoscope';
     }
-  }
-  if (configuredBase) {
-    return `${configuredBase.replace(/\/$/, '')}/api/commercial-horoscope`;
   }
   return 'https://astrodrop-app.vercel.app/api/commercial-horoscope';
 }
@@ -27,11 +31,18 @@ export const commercialHoroscopeApiProvider: HoroscopeProvider = {
     const system = request.system === 'western' ? 'western' : 'vedic';
     const lang = request.language ?? 'en';
     const day = request.period === 'daily' ? request.day ?? 'today' : 'today';
-    const url = `${getCommercialEndpoint()}?sign=${encodeURIComponent(request.sign)}&system=${encodeURIComponent(system)}&period=${encodeURIComponent(request.period)}&day=${encodeURIComponent(day)}&lang=${encodeURIComponent(lang)}`;
+    const endpoint = getCommercialEndpoint();
+    const url = `${endpoint}?sign=${encodeURIComponent(request.sign)}&system=${encodeURIComponent(system)}&period=${encodeURIComponent(request.period)}&day=${encodeURIComponent(day)}&lang=${encodeURIComponent(lang)}`;
+
+    const headers: Record<string, string> = { Accept: 'application/json' };
+    const anonKey = process.env.EXPO_PUBLIC_SUPABASE_ANON_KEY?.trim();
+    if (anonKey && endpoint.includes('/functions/v1/')) {
+      headers.apikey = anonKey;
+    }
 
     const res = await fetchWithTimeout(
       url,
-      { headers: { Accept: 'application/json' } },
+      { headers },
       7000,
       'Cosmic daily engine timed out'
     );

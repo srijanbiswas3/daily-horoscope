@@ -14,6 +14,7 @@ import {
 import { LegalModal, LegalTab } from '../components/LegalModal';
 import { useLanguage } from '../context/LanguageContext';
 import { getSupabaseClient, isSupabaseConfigured } from '../lib/supabase';
+import { tryNativeGoogleSignIn } from '../services/nativeGoogleAuth';
 import { COLORS } from '../theme/colors';
 import { FONTS } from '../theme/fonts';
 import { useCosmicTheme } from '../theme/ThemeContext';
@@ -44,6 +45,17 @@ export function AuthScreen({ onAuthenticated, onContinueLocal }: AuthScreenProps
     setError(null);
     setMessage(null);
     try {
+      const nativeOutcome = await tryNativeGoogleSignIn(client);
+      if (nativeOutcome === 'signed-in') {
+        setBusy(false);
+        onAuthenticated();
+        return;
+      }
+      if (nativeOutcome === 'cancelled') {
+        setBusy(false);
+        return;
+      }
+
       const redirectTo =
         Platform.OS === 'web' && typeof window !== 'undefined'
           ? window.location.origin
