@@ -220,6 +220,7 @@ async function callGroq(apiKey: string, systemPrompt: string, userPrompt: string
         model,
         temperature: 0.7,
         max_tokens: 1400,
+        reasoning_effort: "low",
         response_format: { type: "json_object" },
         messages: [
           { role: "system", content: systemPrompt },

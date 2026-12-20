@@ -104,15 +104,24 @@ export async function fetchAiHoroscope(
       headers,
       body: JSON.stringify(params),
     },
-    12000,
+    25000,
     'Cosmic translator timed out'
   );
 
-  if (!response.ok) {
-    throw new Error('Unable to reach the cosmic translator right now.');
+  let data: (AiHoroscopeInsight & { error?: string }) | null = null;
+  try {
+    data = (await response.json()) as AiHoroscopeInsight & { error?: string };
+  } catch {
+    data = null;
   }
 
-  const data = (await response.json()) as AiHoroscopeInsight & { error?: string };
+  if (!response.ok) {
+    throw new Error(data?.error || 'Unable to reach the cosmic translator right now.');
+  }
+
+  if (!data) {
+    throw new Error('Unable to reach the cosmic translator right now.');
+  }
   if (data.error) {
     throw new Error(data.error);
   }

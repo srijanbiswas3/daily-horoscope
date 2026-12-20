@@ -197,8 +197,9 @@ export function AskStarsCard({
       } else {
         setReply(res);
       }
-    } catch {
-      setError(t.askStars.errorReach);
+    } catch (err) {
+      const msg = err instanceof Error && err.message ? err.message : t.askStars.errorReach;
+      setError(msg);
     } finally {
       setLoading(false);
     }
