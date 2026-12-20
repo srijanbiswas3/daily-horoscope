@@ -119,7 +119,7 @@ const DailyHoroscopeWidget = createWidget<DailyHoroscopeWidgetProps>(
     streak: 0,
     moonSummary: '🌙 Lunar Sky',
     teaserLine: 'Your daily cosmic forecast is ready — tap to reveal your full reading...',
-    deepLinkUrl: 'dailyhoroscope://today?from=widget',
+    deepLinkUrl: 'astrodrop://today?from=widget',
   }
 );
 

@@ -57,7 +57,7 @@ function pushToNativeWidget(payload: WidgetTeaserData): void {
       illuminationPct: moon.illuminationPct,
       streak: payload.streak,
       signName: payload.signName,
-      deepLinkUrl: 'dailyhoroscope://explore?from=moon_widget',
+      deepLinkUrl: 'astrodrop://explore?from=moon_widget',
     };
 
     const bigThreeProps = {
@@ -65,7 +65,7 @@ function pushToNativeWidget(payload: WidgetTeaserData): void {
       moonSign: payload.moonSign || '—',
       risingSign: payload.risingSign || '—',
       systemLabel: payload.systemLabel || 'Vedic',
-      deepLinkUrl: 'dailyhoroscope://chart?from=big3_widget',
+      deepLinkUrl: 'astrodrop://chart?from=big3_widget',
     };
 
     if (
@@ -123,7 +123,7 @@ export async function updateWidgetTeaser(params: {
     streak: params.streak,
     moonSummary: `${moon.emoji} ${moon.name}`,
     teaserLine: formatOneLineSnippet(params.readingText),
-    deepLinkUrl: 'dailyhoroscope://today?from=widget',
+    deepLinkUrl: 'astrodrop://today?from=widget',
     updatedAt: new Date().toISOString(),
   };
   await AsyncStorage.setItem(WIDGET_PAYLOAD_KEY, JSON.stringify(payload));
@@ -206,7 +206,7 @@ export async function syncNativeWidgetFromStorage(): Promise<void> {
       streak: stats.currentStreak,
       moonSummary: `${moon.emoji} ${moon.name}`,
       teaserLine: `Tonight's ${moon.name} (${moon.illuminationPct}%) is live — tap to set your sign & read today's forecast...`,
-      deepLinkUrl: 'dailyhoroscope://today?from=widget',
+      deepLinkUrl: 'astrodrop://today?from=widget',
       updatedAt: new Date().toISOString(),
     });
   } catch {

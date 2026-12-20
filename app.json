@@ -1,8 +1,8 @@
 {
   "expo": {
     "name": "AstroDrop",
-    "slug": "daily-horoscope",
-    "scheme": "dailyhoroscope",
+    "slug": "astro-drop",
+    "scheme": "astrodrop",
     "version": "1.0.0",
     "orientation": "portrait",
     "icon": "./assets/icon.png",
@@ -14,11 +14,11 @@
     },
     "ios": {
       "supportsTablet": true,
-      "bundleIdentifier": "com.dailyhoroscope.app",
+      "bundleIdentifier": "com.orbitworks.astrodrop",
       "buildNumber": "1"
     },
     "android": {
-      "package": "com.dailyhoroscope.app",
+      "package": "com.orbitworks.astrodrop",
       "versionCode": 1,
       "edgeToEdgeEnabled": true,
       "adaptiveIcon": {
@@ -51,7 +51,7 @@
         "expo-widgets",
         {
           "enableAndroid": true,
-          "groupIdentifier": "group.com.dailyhoroscope.app",
+          "groupIdentifier": "group.com.orbitworks.astrodrop",
           "widgets": [
             {
               "name": "DailyHoroscopeWidget",

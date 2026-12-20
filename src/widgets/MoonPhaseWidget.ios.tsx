@@ -20,7 +20,7 @@ const MoonPhaseWidget = createWidget<MoonPhaseWidgetProps>(
     const moonName = props?.moonName || 'Lunar Phase';
     const illuminationPct = props?.illuminationPct ?? 50;
     const streak = props?.streak ?? 0;
-    const deepLinkUrl = props?.deepLinkUrl || 'dailyhoroscope://explore?from=moon_widget';
+    const deepLinkUrl = props?.deepLinkUrl || 'astrodrop://explore?from=moon_widget';
     const isAccessory = environment.widgetFamily === 'accessoryRectangular';
 
     if (isAccessory) {
@@ -114,7 +114,7 @@ const MoonPhaseWidget = createWidget<MoonPhaseWidgetProps>(
     illuminationPct: 50,
     streak: 0,
     signName: 'AstroDrop',
-    deepLinkUrl: 'dailyhoroscope://explore?from=moon_widget',
+    deepLinkUrl: 'astrodrop://explore?from=moon_widget',
   }
 );
 

@@ -6,17 +6,17 @@ const WIDGET_PROVIDERS = [
   {
     fileName: 'DailyHoroscopeWidgetProvider.kt',
     widgetName: 'DailyHoroscopeWidget',
-    deepLinkUrl: 'dailyhoroscope://today?from=widget',
+    deepLinkUrl: 'astrodrop://today?from=widget',
   },
   {
     fileName: 'MoonPhaseWidgetProvider.kt',
     widgetName: 'MoonPhaseWidget',
-    deepLinkUrl: 'dailyhoroscope://explore?from=moon_widget',
+    deepLinkUrl: 'astrodrop://explore?from=moon_widget',
   },
   {
     fileName: 'BigThreeWidgetProvider.kt',
     widgetName: 'BigThreeWidget',
-    deepLinkUrl: 'dailyhoroscope://chart?from=big3_widget',
+    deepLinkUrl: 'astrodrop://chart?from=big3_widget',
   },
 ];
 
@@ -65,9 +65,9 @@ const WIDGET_GRADIENT_DRAWABLES = {
 `,
 };
 
-function buildProviderSource(widgetName, deepLinkUrl) {
+function buildProviderSource(packageName, widgetName, deepLinkUrl) {
   const className = `${widgetName}Provider`;
-  return `package com.dailyhoroscope.app
+  return `package ${packageName}
 
 import android.content.Context
 import android.content.Intent
@@ -110,7 +110,7 @@ function withCosmicWidgetsAndroid(config) {
 
     if (!contents.includes('buildStagingDirectory file("C:/Temp/dh-cxx")')) {
       contents = contents.replace(
-        /(namespace\s+['"]com\.dailyhoroscope\.app['"])/,
+        /(namespace\s+['"]com\.(?:orbitworks\.astrodrop|dailyhoroscope\.app)['"])/,
         `$1
     if (System.properties['os.name'].toLowerCase().contains('windows')) {
         externalNativeBuild {
@@ -152,21 +152,17 @@ if (System.properties['os.name'].toLowerCase().contains('windows')) {
     'android',
     async (modConfig) => {
       const projectRoot = modConfig.modRequest.platformProjectRoot;
-      const javaDir = path.join(
-        projectRoot,
-        'app',
-        'src',
-        'main',
-        'java',
-        'com',
-        'dailyhoroscope',
-        'app'
-      );
+      const androidPackage = modConfig.android?.package || 'com.orbitworks.astrodrop';
+      const javaDir = path.join(projectRoot, 'app', 'src', 'main', 'java', ...androidPackage.split('.'));
 
       for (const { fileName, widgetName, deepLinkUrl } of WIDGET_PROVIDERS) {
         const providerPath = path.join(javaDir, fileName);
         if (fs.existsSync(providerPath)) {
-          fs.writeFileSync(providerPath, buildProviderSource(widgetName, deepLinkUrl), 'utf8');
+          fs.writeFileSync(
+            providerPath,
+            buildProviderSource(androidPackage, widgetName, deepLinkUrl),
+            'utf8'
+          );
         }
       }
 

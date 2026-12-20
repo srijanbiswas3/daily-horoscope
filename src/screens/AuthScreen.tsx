@@ -47,7 +47,7 @@ export function AuthScreen({ onAuthenticated, onContinueLocal }: AuthScreenProps
       const redirectTo =
         Platform.OS === 'web' && typeof window !== 'undefined'
           ? window.location.origin
-          : 'dailyhoroscope://auth-callback';
+          : 'astrodrop://auth-callback';
 
       const { data, error: oauthError } = await client.auth.signInWithOAuth({
         provider: 'google',

@@ -20,7 +20,7 @@ const DailyHoroscopeWidget = createWidget<DailyHoroscopeWidgetProps>(
     const streak = props?.streak ?? 0;
     const teaserLine =
       props?.teaserLine || 'Tap to view today’s horoscope...';
-    const deepLinkUrl = props?.deepLinkUrl || 'dailyhoroscope://today?from=widget';
+    const deepLinkUrl = props?.deepLinkUrl || 'astrodrop://today?from=widget';
     const isSmall = environment.widgetFamily === 'systemSmall';
     const isAccessory = environment.widgetFamily === 'accessoryRectangular';
 
@@ -116,7 +116,7 @@ const DailyHoroscopeWidget = createWidget<DailyHoroscopeWidgetProps>(
     streak: 0,
     moonSummary: '🌙 Today',
     teaserLine: 'Tap to view today’s horoscope...',
-    deepLinkUrl: 'dailyhoroscope://today?from=widget',
+    deepLinkUrl: 'astrodrop://today?from=widget',
   }
 );
 

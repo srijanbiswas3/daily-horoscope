@@ -11,5 +11,5 @@ export const DEFAULT_WIDGET_PROPS: DailyHoroscopeWidgetProps = {
   streak: 0,
   moonSummary: '🌙 Cosmic Reading',
   teaserLine: 'Tap to reveal today’s reading & claim +1 Cosmic Token',
-  deepLinkUrl: 'dailyhoroscope://today?from=widget',
+  deepLinkUrl: 'astrodrop://today?from=widget',
 };

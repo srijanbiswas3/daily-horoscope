@@ -118,7 +118,7 @@ export async function searchBirthPlaces(
       nomUrl,
       {
         Accept: 'application/json',
-        'User-Agent': 'DailyHoroscopeApp/1.0',
+        'User-Agent': 'AstroDrop/1.0 (mailto:orbitworks.co@gmail.com)',
       },
       7000
     );
