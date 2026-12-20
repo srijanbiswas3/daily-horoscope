@@ -67,57 +67,69 @@ async function generateWithAi(params: {
   const prompt = `Write a concise, engaging ${params.period} horoscope for ${params.sign.toUpperCase()} for ${params.readingDate} using a ${systemTone}. ${langRule} Keep it 3-4 sentences (55-85 words), grounded, relatable, modern, and practical. No markdown, no bullet points, no hashtags.`;
 
   if (params.groqKey) {
-    const model = Deno.env.get("GROQ_MODEL")?.trim() || "llama-3.3-70b-versatile";
-    const res = await fetch("https://api.groq.com/openai/v1/chat/completions", {
-      method: "POST",
-      headers: {
-        "Content-Type": "application/json",
-        Authorization: `Bearer ${params.groqKey}`,
-      },
-      body: JSON.stringify({
-        model,
-        messages: [{ role: "user", content: prompt }],
-        temperature: 0.75,
-        max_tokens: 220,
-      }),
-    });
-    if (res.ok) {
-      const json = (await res.json()) as {
-        choices?: Array<{ message?: { content?: string } }>;
-      };
-      const text = json.choices?.[0]?.message?.content?.trim();
-      if (text) return { text, provider: "Cosmic AI (Groq)" };
-      errors.push("groq:empty");
-    } else {
-      errors.push(`groq:${res.status}`);
+    const models = [
+      Deno.env.get("GROQ_MODEL")?.trim(),
+      "openai/gpt-oss-120b",
+      "openai/gpt-oss-20b",
+    ].filter((m): m is string => Boolean(m));
+    for (const model of models) {
+      const res = await fetch("https://api.groq.com/openai/v1/chat/completions", {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+          Authorization: `Bearer ${params.groqKey}`,
+        },
+        body: JSON.stringify({
+          model,
+          messages: [{ role: "user", content: prompt }],
+          temperature: 0.75,
+          max_tokens: 700,
+        }),
+      });
+      if (res.ok) {
+        const json = (await res.json()) as {
+          choices?: Array<{ message?: { content?: string } }>;
+        };
+        const text = json.choices?.[0]?.message?.content?.trim();
+        if (text) return { text, provider: "Cosmic AI (Groq)" };
+        errors.push(`groq(${model}):empty`);
+      } else {
+        errors.push(`groq(${model}):${res.status}`);
+      }
     }
   }
 
   if (params.geminiKey) {
-    const model = Deno.env.get("GEMINI_MODEL")?.trim() || "gemini-2.5-flash";
-    const res = await fetch(
-      `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(model)}:generateContent`,
-      {
-        method: "POST",
-        headers: {
-          "Content-Type": "application/json",
-          "x-goog-api-key": params.geminiKey,
-        },
-        body: JSON.stringify({
-          contents: [{ role: "user", parts: [{ text: prompt }] }],
-          generationConfig: { temperature: 0.75, maxOutputTokens: 800 },
-        }),
+    const models = [
+      Deno.env.get("GEMINI_MODEL")?.trim(),
+      "gemini-3.5-flash-lite",
+      "gemini-3.8-flash",
+    ].filter((m): m is string => Boolean(m));
+    for (const model of models) {
+      const res = await fetch(
+        `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(model)}:generateContent`,
+        {
+          method: "POST",
+          headers: {
+            "Content-Type": "application/json",
+            "x-goog-api-key": params.geminiKey,
+          },
+          body: JSON.stringify({
+            contents: [{ role: "user", parts: [{ text: prompt }] }],
+            generationConfig: { temperature: 0.75, maxOutputTokens: 800 },
+          }),
+        }
+      );
+      if (res.ok) {
+        const json = (await res.json()) as {
+          candidates?: Array<{ content?: { parts?: Array<{ text?: string }> } }>;
+        };
+        const text = json.candidates?.[0]?.content?.parts?.[0]?.text?.trim();
+        if (text) return { text, provider: "Cosmic AI (Gemini)" };
+        errors.push(`gemini(${model}):empty`);
+      } else {
+        errors.push(`gemini(${model}):${res.status}`);
       }
-    );
-    if (res.ok) {
-      const json = (await res.json()) as {
-        candidates?: Array<{ content?: { parts?: Array<{ text?: string }> } }>;
-      };
-      const text = json.candidates?.[0]?.content?.parts?.[0]?.text?.trim();
-      if (text) return { text, provider: "Cosmic AI (Gemini)" };
-      errors.push("gemini:empty");
-    } else {
-      errors.push(`gemini:${res.status}`);
     }
   }
 

@@ -70,7 +70,7 @@ async function generateWithAi(params: {
   const prompt = `Write a concise, engaging ${params.period} horoscope for ${params.sign.toUpperCase()} for ${params.readingDate} using a ${systemTone}. ${langRule} Keep it 3-4 sentences (55-85 words), grounded, relatable, modern, and practical. No markdown, no bullet points, no hashtags.`;
 
   if (params.groqKey) {
-    const model = process.env.GROQ_MODEL?.trim() || 'llama-3.3-70b-versatile';
+    const model = process.env.GROQ_MODEL?.trim() || 'openai/gpt-oss-120b';
     const res = await fetch('https://api.groq.com/openai/v1/chat/completions', {
       method: 'POST',
       headers: {
@@ -81,7 +81,7 @@ async function generateWithAi(params: {
         model,
         messages: [{ role: 'user', content: prompt }],
         temperature: 0.75,
-        max_tokens: 220,
+        max_tokens: 700,
       }),
     });
     if (res.ok) {
@@ -97,7 +97,7 @@ async function generateWithAi(params: {
   }
 
   if (params.geminiKey) {
-    const model = process.env.GEMINI_MODEL?.trim() || 'gemini-2.5-flash';
+    const model = process.env.GEMINI_MODEL?.trim() || 'gemini-3.5-flash-lite';
     const res = await fetch(
       `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(model)}:generateContent`,
       {

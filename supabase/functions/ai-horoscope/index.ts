@@ -202,69 +202,81 @@ function buildUserPrompt(body: RequestBody): string {
 }
 
 async function callGroq(apiKey: string, systemPrompt: string, userPrompt: string): Promise<string> {
-  const response = await fetch("https://api.groq.com/openai/v1/chat/completions", {
-    method: "POST",
-    headers: {
-      "Content-Type": "application/json",
-      Authorization: `Bearer ${apiKey}`,
-    },
-    body: JSON.stringify({
-      model: Deno.env.get("GROQ_MODEL")?.trim() || "llama-3.3-70b-versatile",
-      temperature: 0.7,
-      response_format: { type: "json_object" },
-      messages: [
-        { role: "system", content: systemPrompt },
-        { role: "user", content: userPrompt },
-      ],
-    }),
-  });
+  const models = [
+    Deno.env.get("GROQ_MODEL")?.trim(),
+    "openai/gpt-oss-120b",
+    "openai/gpt-oss-20b",
+  ].filter((m): m is string => Boolean(m));
 
-  if (!response.ok) {
-    throw new Error(`Groq API error (${response.status})`);
+  let lastStatus = 0;
+  for (const model of models) {
+    const response = await fetch("https://api.groq.com/openai/v1/chat/completions", {
+      method: "POST",
+      headers: {
+        "Content-Type": "application/json",
+        Authorization: `Bearer ${apiKey}`,
+      },
+      body: JSON.stringify({
+        model,
+        temperature: 0.7,
+        max_tokens: 1400,
+        response_format: { type: "json_object" },
+        messages: [
+          { role: "system", content: systemPrompt },
+          { role: "user", content: userPrompt },
+        ],
+      }),
+    });
+    if (response.ok) {
+      const data = (await response.json()) as {
+        choices?: Array<{ message?: { content?: string } }>;
+      };
+      const content = data.choices?.[0]?.message?.content;
+      if (content) return content;
+    } else {
+      lastStatus = response.status;
+    }
   }
-
-  const data = (await response.json()) as {
-    choices?: Array<{ message?: { content?: string } }>;
-  };
-  const content = data.choices?.[0]?.message?.content;
-  if (!content) {
-    throw new Error("Groq returned empty content");
-  }
-  return content;
+  throw new Error(`Groq API error (${lastStatus || "empty"})`);
 }
 
 async function callGemini(apiKey: string, systemPrompt: string, userPrompt: string): Promise<string> {
-  const model = Deno.env.get("GEMINI_MODEL")?.trim() || "gemini-2.5-flash";
-  const url = `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(model)}:generateContent`;
-  const response = await fetch(url, {
-    method: "POST",
-    headers: {
-      "Content-Type": "application/json",
-      "x-goog-api-key": apiKey,
-    },
-    body: JSON.stringify({
-      systemInstruction: { parts: [{ text: systemPrompt }] },
-      contents: [{ role: "user", parts: [{ text: userPrompt }] }],
-      generationConfig: {
-        temperature: 0.7,
-        maxOutputTokens: 1200,
-        responseMimeType: "application/json",
+  const models = [
+    Deno.env.get("GEMINI_MODEL")?.trim(),
+    "gemini-3.5-flash-lite",
+    "gemini-3.8-flash",
+  ].filter((m): m is string => Boolean(m));
+
+  let lastStatus = 0;
+  for (const model of models) {
+    const url = `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(model)}:generateContent`;
+    const response = await fetch(url, {
+      method: "POST",
+      headers: {
+        "Content-Type": "application/json",
+        "x-goog-api-key": apiKey,
       },
-    }),
-  });
-
-  if (!response.ok) {
-    throw new Error(`Gemini API error (${response.status})`);
+      body: JSON.stringify({
+        systemInstruction: { parts: [{ text: systemPrompt }] },
+        contents: [{ role: "user", parts: [{ text: userPrompt }] }],
+        generationConfig: {
+          temperature: 0.7,
+          maxOutputTokens: 1400,
+          responseMimeType: "application/json",
+        },
+      }),
+    });
+    if (response.ok) {
+      const data = (await response.json()) as {
+        candidates?: Array<{ content?: { parts?: Array<{ text?: string }> } }>;
+      };
+      const content = data.candidates?.[0]?.content?.parts?.[0]?.text;
+      if (content) return content;
+    } else {
+      lastStatus = response.status;
+    }
   }
-
-  const data = (await response.json()) as {
-    candidates?: Array<{ content?: { parts?: Array<{ text?: string }> } }>;
-  };
-  const content = data.candidates?.[0]?.content?.parts?.[0]?.text;
-  if (!content) {
-    throw new Error("Gemini returned empty content");
-  }
-  return content;
+  throw new Error(`Gemini API error (${lastStatus || "empty"})`);
 }
 
 Deno.serve(async (req: Request) => {
