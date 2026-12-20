@@ -48,6 +48,7 @@ async function generateWithAi(params: {
   period: 'daily' | 'weekly' | 'monthly';
   readingDate: string;
   language: string;
+  groqKey?: string;
   geminiKey?: string;
   openaiKey?: string;
 }): Promise<{ text: string; provider: string } | null> {
@@ -66,6 +67,30 @@ async function generateWithAi(params: {
       : 'Write the response in English.';
 
   const prompt = `Write a concise, engaging ${params.period} horoscope for ${params.sign.toUpperCase()} for ${params.readingDate} using a ${systemTone}. ${langRule} Keep it 3-4 sentences (55-85 words), grounded, relatable, modern, and practical. No markdown, no bullet points, no hashtags.`;
+
+  if (params.groqKey) {
+    const model = process.env.GROQ_MODEL?.trim() || 'llama-3.3-70b-versatile';
+    const res = await fetch('https://api.groq.com/openai/v1/chat/completions', {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        Authorization: `Bearer ${params.groqKey}`,
+      },
+      body: JSON.stringify({
+        model,
+        messages: [{ role: 'user', content: prompt }],
+        temperature: 0.75,
+        max_tokens: 220,
+      }),
+    });
+    if (res.ok) {
+      const json = (await res.json()) as {
+        choices?: { message?: { content?: string } }[];
+      };
+      const text = json.choices?.[0]?.message?.content?.trim();
+      if (text) return { text, provider: 'Cosmic AI (Groq)' };
+    }
+  }
 
   if (params.geminiKey) {
     const model = process.env.GEMINI_MODEL?.trim() || 'gemini-2.5-flash';
@@ -145,6 +170,7 @@ export default async function handler(req: ReqLike, res: ResLike) {
   const navamshaKey = process.env.NAVAMSHA_API_KEY?.trim();
   const prokeralaId = process.env.PROKERALA_CLIENT_ID?.trim();
   const prokeralaSecret = process.env.PROKERALA_CLIENT_SECRET?.trim();
+  const groqKey = process.env.GROQ_API_KEY?.trim();
   const geminiKey = process.env.GEMINI_API_KEY?.trim();
   const openaiKey = process.env.OPENAI_API_KEY?.trim();
 
@@ -182,12 +208,13 @@ export default async function handler(req: ReqLike, res: ResLike) {
   if (
     !navamshaKey &&
     (!prokeralaId || !prokeralaSecret) &&
+    !groqKey &&
     !geminiKey &&
     !openaiKey
   ) {
     res.status(200).json({
       commercialConfigured: false,
-      supportedProviders: ['navamsha', 'prokerala', 'gemini', 'openai'],
+      supportedProviders: ['navamsha', 'prokerala', 'groq', 'gemini', 'openai'],
     });
     return;
   }
@@ -245,13 +272,14 @@ export default async function handler(req: ReqLike, res: ResLike) {
       }
     }
 
-    if (!readingText && (geminiKey || openaiKey)) {
+    if (!readingText && (groqKey || geminiKey || openaiKey)) {
       const ai = await generateWithAi({
         sign,
         system,
         period,
         readingDate,
         language,
+        groqKey,
         geminiKey,
         openaiKey,
       });
