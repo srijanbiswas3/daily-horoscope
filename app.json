@@ -46,6 +46,7 @@
       "expo-secure-store",
       "expo-font",
       "./plugins/withCosmicWidgetsAndroid",
+      "./plugins/withCosmicSplashAndroid",
       [
         "expo-widgets",
         {
@@ -139,7 +140,11 @@
           "backgroundColor": "#09071A",
           "image": "./assets/splash-icon.png",
           "imageWidth": 200,
-          "resizeMode": "contain"
+          "resizeMode": "contain",
+          "dark": {
+            "backgroundColor": "#09071A",
+            "image": "./assets/splash-icon.png"
+          }
         }
       ]
     ]
