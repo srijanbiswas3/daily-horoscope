@@ -52,7 +52,7 @@ function getApiEndpoint(): string {
   if (configuredBase) {
     return `${configuredBase.replace(/\/$/, '')}/api/ai-horoscope`;
   }
-  return 'https://daily-horoscope-sigma.vercel.app/api/ai-horoscope';
+  return 'https://astrodrop-app.vercel.app/api/ai-horoscope';
 }
 
 export async function fetchAiHoroscope(

@@ -14,7 +14,7 @@ function getCommercialEndpoint(): string {
   if (configuredBase) {
     return `${configuredBase.replace(/\/$/, '')}/api/commercial-horoscope`;
   }
-  return 'https://daily-horoscope-sigma.vercel.app/api/commercial-horoscope';
+  return 'https://astrodrop-app.vercel.app/api/commercial-horoscope';
 }
 
 export const commercialHoroscopeApiProvider: HoroscopeProvider = {

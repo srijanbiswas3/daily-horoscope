@@ -19,7 +19,7 @@ function getCheckoutEndpoint(): string {
   if (configuredBase) {
     return `${configuredBase.replace(/\/$/, '')}/api/create-checkout`;
   }
-  return 'https://daily-horoscope-sigma.vercel.app/api/create-checkout';
+  return 'https://astrodrop-app.vercel.app/api/create-checkout';
 }
 
 export async function startPaymentGatewayCheckout(params: {
@@ -41,7 +41,7 @@ export async function startPaymentGatewayCheckout(params: {
   const returnUrl =
     Platform.OS === 'web' && typeof window !== 'undefined'
       ? window.location.origin
-      : 'https://daily-horoscope-sigma.vercel.app';
+      : 'https://astrodrop-app.vercel.app';
 
   let accessToken: string | undefined;
   const supabase = getSupabaseClient();

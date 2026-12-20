@@ -51,7 +51,8 @@ async function generateWithAi(params: {
   groqKey?: string;
   geminiKey?: string;
   openaiKey?: string;
-}): Promise<{ text: string; provider: string } | null> {
+}): Promise<{ text: string; provider: string; errors?: string[] }> {
+  const errors: string[] = [];
   const systemTone =
     params.system === 'vedic'
       ? 'Vedic (Sidereal Lahiri / Jyotish) perspective referencing Rashi energy, karma, and mindful timing'
@@ -89,6 +90,9 @@ async function generateWithAi(params: {
       };
       const text = json.choices?.[0]?.message?.content?.trim();
       if (text) return { text, provider: 'Cosmic AI (Groq)' };
+      errors.push('groq:empty');
+    } else {
+      errors.push(`groq:${res.status}`);
     }
   }
 
@@ -104,7 +108,7 @@ async function generateWithAi(params: {
         },
         body: JSON.stringify({
           contents: [{ role: 'user', parts: [{ text: prompt }] }],
-          generationConfig: { temperature: 0.75, maxOutputTokens: 220 },
+          generationConfig: { temperature: 0.75, maxOutputTokens: 800 },
         }),
       }
     );
@@ -114,6 +118,9 @@ async function generateWithAi(params: {
       };
       const text = json.candidates?.[0]?.content?.parts?.[0]?.text?.trim();
       if (text) return { text, provider: 'Cosmic AI (Gemini)' };
+      errors.push('gemini:empty');
+    } else {
+      errors.push(`gemini:${res.status}`);
     }
   }
 
@@ -138,10 +145,13 @@ async function generateWithAi(params: {
       };
       const text = json.choices?.[0]?.message?.content?.trim();
       if (text) return { text, provider: 'Cosmic AI (OpenAI)' };
+      errors.push('openai:empty');
+    } else {
+      errors.push(`openai:${res.status}`);
     }
   }
 
-  return null;
+  return { text: '', provider: '', errors };
 }
 
 export default async function handler(req: ReqLike, res: ResLike) {
@@ -275,6 +285,7 @@ export default async function handler(req: ReqLike, res: ResLike) {
       }
     }
 
+    let diagnostic: string[] = [];
     if (!readingText && (groqKey || geminiKey || openaiKey)) {
       const ai = await generateWithAi({
         sign,
@@ -286,14 +297,19 @@ export default async function handler(req: ReqLike, res: ResLike) {
         geminiKey,
         openaiKey,
       });
-      if (ai) {
+      if (ai.text) {
         readingText = ai.text;
         provider = ai.provider;
+      } else if (ai.errors?.length) {
+        diagnostic = ai.errors;
       }
     }
 
     if (!readingText) {
-      res.status(200).json({ commercialConfigured: false });
+      res.status(200).json({
+        commercialConfigured: false,
+        ...(diagnostic.length > 0 ? { diagnostic: diagnostic.join(', ') } : {}),
+      });
       return;
     }
 

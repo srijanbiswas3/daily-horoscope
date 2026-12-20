@@ -25,7 +25,7 @@ export interface ApiResLike {
 }
 
 const ALLOWED_ORIGINS = [
-  'https://daily-horoscope-sigma.vercel.app',
+  'https://astrodrop-app.vercel.app',
   'http://localhost:8081',
   'http://localhost:8082',
   'http://localhost:19006',

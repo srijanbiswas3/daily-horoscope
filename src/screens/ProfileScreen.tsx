@@ -845,7 +845,7 @@ export function ProfileScreen({
                 accessibilityLabel="Share referral invite"
                 style={[styles.shareInviteBtn, { backgroundColor: theme.accent }]}
                 onPress={async () => {
-                  const inviteMsg = `Join me on AstroDrop! Use my invite code ${myReferralCode} when you sign up and we both get +5 Cosmic Tokens: https://daily-horoscope-sigma.vercel.app?ref=${myReferralCode}`;
+                  const inviteMsg = `Join me on AstroDrop! Use my invite code ${myReferralCode} when you sign up and we both get +5 Cosmic Tokens: https://astrodrop-app.vercel.app?ref=${myReferralCode}`;
                   if (Platform.OS === 'web' && typeof navigator !== 'undefined' && navigator.clipboard) {
                     try {
                       await navigator.clipboard.writeText(inviteMsg);
