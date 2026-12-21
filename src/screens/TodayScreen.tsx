@@ -617,9 +617,11 @@ export function TodayScreen({
           sign={sign}
           period={activeTimeframe.period}
           liveHoroscopeText={reading.text}
+          isLoggedIn={Boolean(userId)}
           tokensBalance={tokensBalance}
           onSpendToken={onSpendToken}
           onOpenBuyTokens={onOpenUpgrade}
+          onRequestAuth={onRequestAuth}
           onQuestionAsked={handleQuestionAsked}
         />
       ) : null}

@@ -28,9 +28,11 @@ interface AskStarsCardProps {
   sign: ZodiacSignInfo;
   period: HoroscopePeriod;
   liveHoroscopeText: string;
+  isLoggedIn?: boolean;
   tokensBalance: number;
   onSpendToken: () => Promise<boolean>;
   onOpenBuyTokens: () => void;
+  onRequestAuth?: () => void;
   onQuestionAsked: () => void;
 }
 
@@ -138,9 +140,11 @@ export function AskStarsCard({
   sign,
   period,
   liveHoroscopeText,
+  isLoggedIn = true,
   tokensBalance,
   onSpendToken,
   onOpenBuyTokens,
+  onRequestAuth,
   onQuestionAsked,
 }: AskStarsCardProps) {
   const { theme } = useCosmicTheme();
@@ -158,7 +162,14 @@ export function AskStarsCard({
     const trimmed = promptText.trim();
     if (!trimmed || loading) return;
 
+    if (!isLoggedIn && onRequestAuth) {
+      setError(null);
+      onRequestAuth();
+      return;
+    }
+
     if (tokensBalance < TOKEN_COST_PER_QUESTION) {
+      setError(null);
       onOpenBuyTokens();
       return;
     }
@@ -199,6 +210,27 @@ export function AskStarsCard({
       }
     } catch (err) {
       const msg = err instanceof Error && err.message ? err.message : t.askStars.errorReach;
+      const lower = msg.toLowerCase();
+      if (
+        lower.includes('sign in required') ||
+        lower.includes('expired session') ||
+        lower.includes('user not found')
+      ) {
+        if (onRequestAuth) {
+          setError(null);
+          onRequestAuth();
+          return;
+        }
+      }
+      if (
+        lower.includes('requires 5 cosmic tokens') ||
+        lower.includes('insufficient') ||
+        lower.includes('not enough tokens')
+      ) {
+        setError(null);
+        onOpenBuyTokens();
+        return;
+      }
       setError(msg);
     } finally {
       setLoading(false);
@@ -214,7 +246,11 @@ export function AskStarsCard({
         </View>
         <Pressable
           accessibilityRole="button"
-          accessibilityLabel={`Cosmic tokens balance: ${tokensBalance}. Tap to buy more tokens`}
+          accessibilityLabel={
+            !isLoggedIn && onRequestAuth
+              ? 'Sign in to claim 15 free Cosmic Tokens'
+              : `Cosmic tokens balance: ${tokensBalance}. Tap to buy more tokens`
+          }
           style={[
             styles.tokenPill,
             {
@@ -225,11 +261,21 @@ export function AskStarsCard({
               gap: 5,
             },
           ]}
-          onPress={onOpenBuyTokens}
+          onPress={() => {
+            if (!isLoggedIn && onRequestAuth) {
+              onRequestAuth();
+            } else {
+              onOpenBuyTokens();
+            }
+          }}
         >
           <CosmicTokenIcon size={13} color={theme.accent} />
           <Text style={[styles.tokenText, { color: theme.accent }]}>
-            {tokensBalance} tokens
+            {!isLoggedIn && onRequestAuth
+              ? 'Sign in · +15'
+              : tokensBalance < TOKEN_COST_PER_QUESTION
+              ? `${tokensBalance} · Get more`
+              : `${tokensBalance} tokens`}
           </Text>
         </Pressable>
       </View>

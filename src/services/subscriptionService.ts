@@ -93,6 +93,11 @@ export async function loadTokenBalance(userId?: string | null): Promise<number> 
     }
   }
 
+  if (!userId && getSupabaseClient() && !isDevMode()) {
+    await AsyncStorage.setItem(TOKENS_STORAGE_KEY, String(GUEST_STARTER_TOKENS)).catch(() => {});
+    return GUEST_STARTER_TOKENS;
+  }
+
   try {
     const raw = await AsyncStorage.getItem(TOKENS_STORAGE_KEY);
     if (raw === null) {
