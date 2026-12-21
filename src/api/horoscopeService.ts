@@ -25,7 +25,7 @@ function buildLastKnownKey(request: HoroscopeRequest): string {
 
 async function translateReadingText(
   text: string,
-  targetLang: 'hi' | 'es' | 'fr'
+  targetLang: 'hi' | 'bn' | 'mr' | 'ta' | 'gu'
 ): Promise<string> {
   const sentences = text.split(/(?<=[.!?])\s+/).filter(Boolean);
   const chunks: string[] = [];

@@ -58,10 +58,14 @@ async function generateWithAi(params: {
   const langRule =
     params.language === "hi"
       ? "Write the response in natural Hindi (Devanagari), keeping the Zodiac sign name in English."
-      : params.language === "es"
-      ? "Write the response in natural Spanish, keeping the Zodiac sign name in English."
-      : params.language === "fr"
-      ? "Write the response in natural French, keeping the Zodiac sign name in English."
+      : params.language === "bn"
+      ? "Write the response in natural Bengali (বাংলা), keeping the Zodiac sign name in English."
+      : params.language === "mr"
+      ? "Write the response in natural Marathi (Devanagari), keeping the Zodiac sign name in English."
+      : params.language === "ta"
+      ? "Write the response in natural Tamil (தமிழ்), keeping the Zodiac sign name in English."
+      : params.language === "gu"
+      ? "Write the response in natural Gujarati (ગુજરાતી), keeping the Zodiac sign name in English."
       : "Write the response in English.";
 
   const prompt = `Write a concise, engaging ${params.period} horoscope for ${params.sign.toUpperCase()} for ${params.readingDate} using a ${systemTone}. ${langRule} Keep it 3-4 sentences (55-85 words), grounded, relatable, modern, and practical. No markdown, no bullet points, no hashtags.`;
@@ -252,7 +256,7 @@ Deno.serve(async (req: Request) => {
   const period: "daily" | "weekly" | "monthly" =
     rawPeriod === "weekly" || rawPeriod === "monthly" ? rawPeriod : "daily";
   const rawLang = url.searchParams.get("lang") ?? "";
-  const language = ["en", "hi", "es", "fr"].includes(rawLang) ? rawLang : "en";
+  const language = ["en", "hi", "bn", "mr", "ta", "gu"].includes(rawLang) ? rawLang : "en";
   const readingDate = resolveReadingDate(url.searchParams.get("day"));
 
   const supabaseUrl = Deno.env.get("SUPABASE_URL")?.trim();

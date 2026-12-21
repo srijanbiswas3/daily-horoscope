@@ -16,6 +16,13 @@ import { getSupabaseClient } from '../lib/supabase';
 import { trackEvent } from '../services/analyticsService';
 import { startPaymentGatewayCheckout } from '../services/paymentService';
 import { getConfiguredCouponCode, isDevMode, PlanTier } from '../services/subscriptionService';
+import {
+  detectAppCurrency,
+  formatMinorPrice,
+  getMinStripeAmount,
+  getProductMinorAmount,
+  PRODUCT_PRICING,
+} from '../utils/currency';
 import { COLORS } from '../theme/colors';
 import { FONTS } from '../theme/fonts';
 import { useLanguage } from '../context/LanguageContext';
@@ -57,10 +64,6 @@ const COMBO_BUNDLES = [
     id: 'combo_annual',
     title: 'Cosmic Annual Bundle',
     badge: 'BEST VALUE',
-    price: '$59.99 / yr',
-    loyaltyPrice: '$44.99 / yr',
-    amountCents: 5999,
-    suffix: ' / yr',
     bonusTokens: 50,
     subtitle: 'All Plus features + 50 Cosmic Tokens + 3-day free trial',
   },
@@ -68,10 +71,6 @@ const COMBO_BUNDLES = [
     id: 'combo_starter',
     title: 'Starter Launch Pack',
     badge: '1-TIME COMBO',
-    price: '$14.99',
-    loyaltyPrice: '$11.24',
-    amountCents: 1499,
-    suffix: '',
     bonusTokens: 40,
     subtitle: '1 Month Plus access + 40 Cosmic Tokens',
   },
@@ -79,19 +78,15 @@ const COMBO_BUNDLES = [
     id: 'combo_monthly',
     title: 'Plus Monthly Pass',
     badge: 'FLEXIBLE',
-    price: '$9.99 / mo',
-    loyaltyPrice: '$7.49 / mo',
-    amountCents: 999,
-    suffix: ' / mo',
     bonusTokens: 15,
     subtitle: 'All Plus features + 15 Cosmic Tokens every month',
   },
 ] as const;
 
 const TOKEN_PACKS = [
-  { id: 'pack_10', tokens: 10, price: '$1.99', amountCents: 199, tag: 'Pocket' },
-  { id: 'pack_30', tokens: 30, price: '$4.99', amountCents: 499, tag: 'Popular' },
-  { id: 'pack_100', tokens: 100, price: '$12.99', amountCents: 1299, tag: 'Mega Vault' },
+  { id: 'pack_10', tokens: 10, tag: 'Pocket' },
+  { id: 'pack_30', tokens: 30, tag: 'Popular' },
+  { id: 'pack_100', tokens: 100, tag: 'Mega Vault' },
 ] as const;
 
 export function PaywallModal({
@@ -129,14 +124,21 @@ export function PaywallModal({
     }
   }, [visible]);
 
+  const [currency] = useState(() => detectAppCurrency());
   const hasLoyaltyDiscount = currentStreak >= 20;
   const activeCombo =
     COMBO_BUNDLES.find((b) => b.id === selectedCombo) ?? COMBO_BUNDLES[0];
-  const activeComboDisplayPrice = hasLoyaltyDiscount
-    ? activeCombo.loyaltyPrice
-    : activeCombo.price;
+  const activeComboBaseMinor = getProductMinorAmount(activeCombo.id, currency);
+  const activeComboSuffix = PRODUCT_PRICING[activeCombo.id]?.suffix ?? '';
+  const activeComboDisplayPrice = formatMinorPrice(
+    hasLoyaltyDiscount ? Math.round(activeComboBaseMinor * 0.75) : activeComboBaseMinor,
+    currency,
+    activeComboSuffix
+  );
   const activePack =
     TOKEN_PACKS.find((p) => p.id === selectedPack) ?? TOKEN_PACKS[1];
+  const activePackMinor = getProductMinorAmount(activePack.id, currency);
+  const activePackDisplayPrice = formatMinorPrice(activePackMinor, currency);
 
   const startComboCheckout = () => {
     setGatewayNotice(null);
@@ -147,8 +149,8 @@ export function PaywallModal({
       kind: 'combo',
       title: activeCombo.title,
       price: activeComboDisplayPrice,
-      amountCents: activeCombo.amountCents,
-      suffix: activeCombo.suffix,
+      amountCents: activeComboBaseMinor,
+      suffix: activeComboSuffix,
       activatePlus: true,
       bonusTokens: activeCombo.bonusTokens,
     });
@@ -162,8 +164,8 @@ export function PaywallModal({
       productId: activePack.id,
       kind: 'tokens',
       title: `${activePack.tokens} Cosmic Tokens`,
-      price: activePack.price,
-      amountCents: activePack.amountCents,
+      price: activePackDisplayPrice,
+      amountCents: activePackMinor,
       suffix: '',
       activatePlus: false,
       bonusTokens: activePack.tokens,
@@ -263,12 +265,14 @@ export function PaywallModal({
 
   const discountedTotalDisplay = checkout
     ? appliedCoupon
-      ? `$${(
+      ? formatMinorPrice(
           Math.max(
-            50,
+            getMinStripeAmount(currency),
             Math.round((checkout.amountCents * (100 - appliedCoupon.discountPercent)) / 100)
-          ) / 100
-        ).toFixed(2)}${checkout.suffix}`
+          ),
+          currency,
+          checkout.suffix
+        )
       : checkout.price
     : '';
 
@@ -397,6 +401,7 @@ export function PaywallModal({
                         try {
                           const res = await startPaymentGatewayCheckout({
                             productId: checkout.productId,
+                            currency,
                             couponCode: appliedCoupon?.code,
                             streakDays: currentStreak,
                           });
@@ -492,10 +497,14 @@ export function PaywallModal({
                         text={
                           language === 'hi'
                             ? 'व्यक्तिगत कॉस्मिक सार, ज्योतिषीय आधार और जीवन क्षेत्र विश्लेषण'
-                            : language === 'es'
-                            ? 'Lectura cósmica personalizada, evidencia y áreas de vida'
-                            : language === 'fr'
-                            ? 'Synthèse cosmique personnalisée, preuves et domaines de vie'
+                            : language === 'bn'
+                            ? 'ব্যক্তিগত কসমিক সারসংক্ষেপ, জ্যোতিষ ভিত্তি ও জীবন ক্ষেত্র বিশ্লেষণ'
+                            : language === 'mr'
+                            ? 'वैयक्तिक कॉस्मिक सारांश, ज्योतिषीय आधार आणि जीवन क्षेत्र विश्लेषण'
+                            : language === 'ta'
+                            ? 'தனிப்பயன் காஸ்மிக் சுருக்கம், ஜோதிட ஆதாரம் & வாழ்க்கை பகுதிகள்'
+                            : language === 'gu'
+                            ? 'વ્યક્તિગત કોસ્મિક સાર, જ્યોતિષીય આધાર અને જીવન ક્ષેત્ર વિશ્લેષણ'
                             : 'Personalized Cosmic Vibe Check, Receipts & Area Insights'
                         }
                       />
@@ -503,10 +512,14 @@ export function PaywallModal({
                         text={
                           language === 'hi'
                             ? 'Vedic Dosha, Shani Sade Sati और सभी 5 जीवन क्षेत्र अनलॉक'
-                            : language === 'es'
-                            ? 'Vedic Dosha, Sade Sati y las 5 áreas de vida completas'
-                            : language === 'fr'
-                            ? 'Vedic Dosha, Sade Sati et les 5 domaines de vie complets'
+                            : language === 'bn'
+                            ? 'Vedic Dosha, Shani Sade Sati ও সব ৫টি জীবন ক্ষেত্র আনলক'
+                            : language === 'mr'
+                            ? 'Vedic Dosha, Shani Sade Sati आणि सर्व ५ जीवन क्षेत्रे अनलॉक'
+                            : language === 'ta'
+                            ? 'Vedic Dosha, Shani Sade Sati & 5 வாழ்க்கை பகுதிகள் திறப்பு'
+                            : language === 'gu'
+                            ? 'Vedic Dosha, Shani Sade Sati અને બધા 5 જીવન ક્ષેત્રો અનલોક'
                             : 'Vedic Dosha, Sade Sati & All 5 Life-Area Insights'
                         }
                       />
@@ -514,10 +527,14 @@ export function PaywallModal({
                         text={
                           language === 'hi'
                             ? 'असीमित राशि मिलान + बोनस Cosmic Tokens'
-                            : language === 'es'
-                            ? 'Compatibilidad ilimitada + Cosmic Tokens extra'
-                            : language === 'fr'
-                            ? 'Compatibilité illimitée + Cosmic Tokens bonus'
+                            : language === 'bn'
+                            ? 'সীমাহীন রাশি মিলন + বোনাস Cosmic Tokens'
+                            : language === 'mr'
+                            ? 'अमर्याद राशी जुळवणी + बोनस Cosmic Tokens'
+                            : language === 'ta'
+                            ? 'வரம்பற்ற ராசி பொருத்தம் + போனஸ் Cosmic Tokens'
+                            : language === 'gu'
+                            ? 'અમર્યાદિત રાશિ મિલન + બોનસ Cosmic Tokens'
                             : 'Unlimited Sign Compatibility + Bonus Cosmic Tokens'
                         }
                       />
@@ -526,9 +543,12 @@ export function PaywallModal({
                     <View style={styles.comboList}>
                       {COMBO_BUNDLES.map((bundle) => {
                         const active = selectedCombo === bundle.id;
-                        const displayPrice = hasLoyaltyDiscount
-                          ? bundle.loyaltyPrice
-                          : bundle.price;
+                        const minor = getProductMinorAmount(bundle.id, currency);
+                        const displayPrice = formatMinorPrice(
+                          hasLoyaltyDiscount ? Math.round(minor * 0.75) : minor,
+                          currency,
+                          PRODUCT_PRICING[bundle.id]?.suffix ?? ''
+                        );
                         return (
                           <Pressable
                             key={bundle.id}
@@ -568,28 +588,36 @@ export function PaywallModal({
                     <Text style={styles.currentMeta}>
                       {language === 'hi'
                         ? 'बिना किसी सब्सक्रिप्शन के कभी भी Cosmic Tokens जोड़ें।'
-                        : language === 'es'
-                        ? 'Recarga tokens en cualquier momento sin suscripción.'
-                        : language === 'fr'
-                        ? 'Rechargez vos tokens à tout moment sans abonnement.'
+                        : language === 'bn'
+                        ? 'কোনো সাবস্ক্রিপশন ছাড়াই যেকোনো সময় Cosmic Tokens যোগ করুন।'
+                        : language === 'mr'
+                        ? 'कोणत्याही सबस्क्रिप्शनशिवाय कधीही Cosmic Tokens जोडा.'
+                        : language === 'ta'
+                        ? 'சந்தா இல்லாமல் எப்போது வேண்டுமானாலும் Cosmic Tokens சேர்க்கலாம்.'
+                        : language === 'gu'
+                        ? 'કોઈ સબ્સ્ક્રિપ્શન વગર ગમે ત્યારે Cosmic Tokens ઉમેરો.'
                         : 'Top up tokens anytime without needing a subscription.'}
                     </Text>
 
                     <View style={styles.packsRow}>
                       {TOKEN_PACKS.map((pack) => {
                         const active = selectedPack === pack.id;
+                        const packPrice = formatMinorPrice(
+                          getProductMinorAmount(pack.id, currency),
+                          currency
+                        );
                         return (
                           <Pressable
                             key={pack.id}
                             accessibilityRole="button"
-                            accessibilityLabel={`Select ${pack.tokens} tokens for ${pack.price}`}
+                            accessibilityLabel={`Select ${pack.tokens} tokens for ${packPrice}`}
                             style={[styles.packTile, active && styles.packTileActive]}
                             onPress={() => setSelectedPack(pack.id)}
                           >
                             <Text style={styles.packTag}>{pack.tag}</Text>
                             <Text style={styles.packCount}>{pack.tokens}</Text>
                             <Text style={styles.packLabel}>Tokens</Text>
-                            <Text style={styles.packPrice}>{pack.price}</Text>
+                            <Text style={styles.packPrice}>{packPrice}</Text>
                           </Pressable>
                         );
                       })}
@@ -602,7 +630,7 @@ export function PaywallModal({
                       onPress={startTokenCheckout}
                     >
                       <Text style={styles.secondaryBtnText}>
-                        Proceed to Payment ({activePack.price})
+                        Proceed to Payment ({activePackDisplayPrice})
                       </Text>
                     </Pressable>
                   </View>

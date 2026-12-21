@@ -15,6 +15,7 @@ import {
 
 interface CheckoutRequest {
   productId?: string;
+  currency?: string;
   title?: string;
   amountCents?: number;
   mode?: 'subscription' | 'payment';
@@ -26,14 +27,20 @@ interface CheckoutRequest {
 
 const PRODUCT_CATALOG: Record<
   string,
-  { title: string; amountCents: number; mode: 'subscription' | 'payment'; interval?: 'month' | 'year' }
+  {
+    title: string;
+    inrPaise: number;
+    usdCents: number;
+    mode: 'subscription' | 'payment';
+    interval?: 'month' | 'year';
+  }
 > = {
-  combo_annual: { title: 'Cosmic Annual Bundle (Plus + 50 Tokens)', amountCents: 5999, mode: 'subscription', interval: 'year' },
-  combo_starter: { title: 'Starter Launch Pack (1 Mo Plus + 40 Tokens)', amountCents: 1499, mode: 'payment' },
-  combo_monthly: { title: 'Plus Monthly Pass (Plus + 15 Tokens)', amountCents: 999, mode: 'subscription', interval: 'month' },
-  pack_10: { title: '10 Cosmic Tokens', amountCents: 199, mode: 'payment' },
-  pack_30: { title: '30 Cosmic Tokens', amountCents: 499, mode: 'payment' },
-  pack_100: { title: '100 Cosmic Tokens', amountCents: 1299, mode: 'payment' },
+  combo_annual: { title: 'Cosmic Annual Bundle (Plus + 50 Tokens)', inrPaise: 119900, usdCents: 5999, mode: 'subscription', interval: 'year' },
+  combo_starter: { title: 'Starter Launch Pack (1 Mo Plus + 40 Tokens)', inrPaise: 29900, usdCents: 1499, mode: 'payment' },
+  combo_monthly: { title: 'Plus Monthly Pass (Plus + 15 Tokens)', inrPaise: 19900, usdCents: 999, mode: 'subscription', interval: 'month' },
+  pack_10: { title: '10 Cosmic Tokens', inrPaise: 4900, usdCents: 199, mode: 'payment' },
+  pack_30: { title: '30 Cosmic Tokens', inrPaise: 9900, usdCents: 499, mode: 'payment' },
+  pack_100: { title: '100 Cosmic Tokens', inrPaise: 24900, usdCents: 1299, mode: 'payment' },
 };
 
 async function fetchVerifiedStreakDays(userId: string): Promise<number> {
@@ -171,11 +178,18 @@ export default async function handler(req: ApiReqLike, res: ApiResLike) {
     }
   }
 
+  const requestedCurrency =
+    typeof body.currency === 'string' && body.currency.trim().toUpperCase() === 'USD'
+      ? 'usd'
+      : 'inr';
+  const baseMinorAmount = requestedCurrency === 'usd' ? item.usdCents : item.inrPaise;
+  const minMinorAmount = requestedCurrency === 'usd' ? 50 : 5000;
+
   const appliedDiscountPercent = Math.max(loyaltyPercent, couponPercent);
   const usingCoupon = Boolean(appliedCouponCode && couponPercent > loyaltyPercent);
   const finalAmountCents = Math.max(
-    50,
-    Math.round((item.amountCents * (100 - appliedDiscountPercent)) / 100)
+    minMinorAmount,
+    Math.round((baseMinorAmount * (100 - appliedDiscountPercent)) / 100)
   );
   const lineItemLabel = usingCoupon
     ? `${item.title} (${appliedDiscountPercent}% off · ${appliedCouponCode})`
@@ -203,7 +217,7 @@ export default async function handler(req: ApiReqLike, res: ApiResLike) {
     form.set('metadata[discount_percent]', String(couponPercent));
   }
   form.set('line_items[0][quantity]', '1');
-  form.set('line_items[0][price_data][currency]', 'usd');
+  form.set('line_items[0][price_data][currency]', requestedCurrency);
   form.set('line_items[0][price_data][unit_amount]', String(finalAmountCents));
   form.set('line_items[0][price_data][product_data][name]', lineItemLabel);
 

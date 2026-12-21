@@ -36,7 +36,7 @@ export interface AiRequestParams {
   natalSummary?: string;
   activeTransits?: string[];
   question?: string;
-  language?: 'en' | 'hi' | 'es' | 'fr';
+  language?: 'en' | 'hi' | 'bn' | 'mr' | 'ta' | 'gu';
 }
 
 const AI_CACHE_PREFIX = 'ai_horoscope_cache_v1:';

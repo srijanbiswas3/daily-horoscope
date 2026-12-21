@@ -24,6 +24,7 @@ function getCheckoutEndpoint(): string {
 
 export async function startPaymentGatewayCheckout(params: {
   productId: string;
+  currency?: 'INR' | 'USD';
   couponCode?: string;
   streakDays?: number;
 }): Promise<CheckoutSessionResult> {
@@ -60,6 +61,7 @@ export async function startPaymentGatewayCheckout(params: {
       },
       body: JSON.stringify({
         productId: params.productId,
+        currency: params.currency ?? 'INR',
         couponCode: params.couponCode,
         streakDays: params.streakDays,
         returnUrl,

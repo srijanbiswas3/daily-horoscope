@@ -330,8 +330,8 @@ export function ExploreScreen({
               <DobField
                 label={
                   system === 'western'
-                    ? `${language === 'hi' ? 'व्यक्ति 1 जन्म तिथि' : language === 'es' ? 'Persona 1 Nacimiento' : language === 'fr' ? 'Personne 1 Naissance' : 'Person 1 Birthdate'} → Birth No. ${mulankAInfo.number} (${mulankAInfo.title})`
-                    : `${language === 'hi' ? 'व्यक्ति 1 जन्म तिथि' : language === 'es' ? 'Persona 1 Nacimiento' : language === 'fr' ? 'Personne 1 Naissance' : 'Person 1 Birthdate'} → Mulank ${mulankAInfo.number} (${mulankAInfo.planet})`
+                    ? `${language === 'hi' ? 'व्यक्ति 1 जन्म तिथि' : language === 'bn' ? 'ব্যক্তি ১ জন্মতারিখ' : language === 'mr' ? 'व्यक्ती १ जन्मतारीख' : language === 'ta' ? 'நபர் 1 பிறந்த தேதி' : language === 'gu' ? 'વ્યક્તિ 1 જન્મતારીખ' : 'Person 1 Birthdate'} → Birth No. ${mulankAInfo.number} (${mulankAInfo.title})`
+                    : `${language === 'hi' ? 'व्यक्ति 1 जन्म तिथि' : language === 'bn' ? 'ব্যক্তি ১ জন্মতারিখ' : language === 'mr' ? 'व्यक्ती १ जन्मतारीख' : language === 'ta' ? 'நபர் 1 பிறந்த தேதி' : language === 'gu' ? 'વ્યક્તિ 1 જન્મતારીખ' : 'Person 1 Birthdate'} → Mulank ${mulankAInfo.number} (${mulankAInfo.planet})`
                 }
                 valueIso={dobA}
                 onChangeIso={setDobA}
@@ -339,8 +339,8 @@ export function ExploreScreen({
               <DobField
                 label={
                   system === 'western'
-                    ? `${language === 'hi' ? 'व्यक्ति 2 जन्म तिथि' : language === 'es' ? 'Persona 2 Nacimiento' : language === 'fr' ? 'Personne 2 Naissance' : 'Person 2 Birthdate'} → Birth No. ${mulankBInfo.number} (${mulankBInfo.title})`
-                    : `${language === 'hi' ? 'व्यक्ति 2 जन्म तिथि' : language === 'es' ? 'Persona 2 Nacimiento' : language === 'fr' ? 'Personne 2 Naissance' : 'Person 2 Birthdate'} → Mulank ${mulankBInfo.number} (${mulankBInfo.planet})`
+                    ? `${language === 'hi' ? 'व्यक्ति 2 जन्म तिथि' : language === 'bn' ? 'ব্যক্তি ২ জন্মতারিখ' : language === 'mr' ? 'व्यक्ती २ जन्मतारीख' : language === 'ta' ? 'நபர் 2 பிறந்த தேதி' : language === 'gu' ? 'વ્યક્તિ 2 જન્મતારીખ' : 'Person 2 Birthdate'} → Birth No. ${mulankBInfo.number} (${mulankBInfo.title})`
+                    : `${language === 'hi' ? 'व्यक्ति 2 जन्म तिथि' : language === 'bn' ? 'ব্যক্তি ২ জন্মতারিখ' : language === 'mr' ? 'व्यक्ती २ जन्मतारीख' : language === 'ta' ? 'நபர் 2 பிறந்த தேதி' : language === 'gu' ? 'વ્યક્તિ 2 જન્મતારીખ' : 'Person 2 Birthdate'} → Mulank ${mulankBInfo.number} (${mulankBInfo.planet})`
                 }
                 valueIso={dobB}
                 onChangeIso={setDobB}
@@ -417,10 +417,14 @@ export function ExploreScreen({
               <Text style={[styles.genderLockedText, { color: theme.accent }]}>
                 {language === 'hi'
                   ? 'जेंडर मिलान (M / F / NB) · Plus के साथ अनलॉक करें'
-                  : language === 'es'
-                  ? 'Polaridad (M / F / NB) · Desbloquear con Plus'
-                  : language === 'fr'
-                  ? 'Polarité (M / F / NB) · Débloquer avec Plus'
+                  : language === 'bn'
+                  ? 'লিঙ্গ মিলন (M / F / NB) · Plus দিয়ে আনলক করুন'
+                  : language === 'mr'
+                  ? 'जेंडर जुळवणी (M / F / NB) · Plus सह अनलॉक करा'
+                  : language === 'ta'
+                  ? 'பாலின பொருத்தம் (M / F / NB) · Plus மூலம் திறக்கவும்'
+                  : language === 'gu'
+                  ? 'જેન્ડર મિલન (M / F / NB) · Plus સાથે અનલોક કરો'
                   : 'Gender Polarity (M / F / NB) · Unlock with Plus'}
               </Text>
             </Pressable>
@@ -433,14 +437,22 @@ export function ExploreScreen({
                   ? pickingSlot === 'A'
                     ? 'पहली राशि चुनें'
                     : 'दूसरी राशि चुनें'
-                  : language === 'es'
+                  : language === 'bn'
                   ? pickingSlot === 'A'
-                    ? 'Elige el Primer Signo'
-                    : 'Elige el Segundo Signo'
-                  : language === 'fr'
+                    ? 'প্রথম রাশি বেছে নিন'
+                    : 'দ্বিতীয় রাশি বেছে নিন'
+                  : language === 'mr'
                   ? pickingSlot === 'A'
-                    ? 'Choisissez le 1er Signe'
-                    : 'Choisissez le 2e Signe'
+                    ? 'पहिली रास निवडा'
+                    : 'दुसरी रास निवडा'
+                  : language === 'ta'
+                  ? pickingSlot === 'A'
+                    ? 'முதல் ராசியைத் தேர்ந்தெடுக்கவும்'
+                    : 'இரண்டாவது ராசியைத் தேர்ந்தெடுக்கவும்'
+                  : language === 'gu'
+                  ? pickingSlot === 'A'
+                    ? 'પ્રથમ રાશિ પસંદ કરો'
+                    : 'બીજી રાશિ પસંદ કરો'
                   : `Choose ${pickingSlot === 'A' ? 'First' : 'Second'} Sign`}
               </Text>
               <View style={styles.signDropdownWrap}>
@@ -488,7 +500,17 @@ export function ExploreScreen({
                 <Text style={styles.compatBody}>{compatibility.genderDynamic}</Text>
               ) : null}
               <Text style={styles.compatWatch}>
-                {language === 'hi' ? 'सावधानी: ' : language === 'es' ? 'Cuidado con: ' : language === 'fr' ? 'Attention : ' : 'Watch out: '}
+                {language === 'hi'
+                  ? 'सावधानी: '
+                  : language === 'bn'
+                  ? 'সতর্কতা: '
+                  : language === 'mr'
+                  ? 'काळजी: '
+                  : language === 'ta'
+                  ? 'கவனம்: '
+                  : language === 'gu'
+                  ? 'સાવચેતી: '
+                  : 'Watch out: '}
                 {compatibility.watchOut}
               </Text>
             </>
@@ -497,10 +519,14 @@ export function ExploreScreen({
               <Text style={styles.compatGateHint}>
                 {language === 'hi'
                   ? 'ऊपर कोई भी दो राशियाँ चुनें, फिर 5 Cosmic Tokens से 24 घंटे के लिए मिलान खोलें (Plus में असीमित)।'
-                  : language === 'es'
-                  ? 'Elige dos signos arriba y desbloquea su afinidad por 24h con 5 Cosmic Tokens (ilimitado con Plus).'
-                  : language === 'fr'
-                  ? 'Choisissez deux signes ci-dessus et débloquez leur compatibilité 24h pour 5 Cosmic Tokens.'
+                  : language === 'bn'
+                  ? 'উপরে যেকোনো দুটি রাশি বেছে নিন, তারপর 5 Cosmic Tokens দিয়ে ২৪ ঘণ্টার জন্য মিলন দেখুন (Plus-এ সীমাহীন)।'
+                  : language === 'mr'
+                  ? 'वर कोणतीही दोन राशी निवडा आणि 5 Cosmic Tokens ने २४ तासांसाठी जुळवणी उघडा (Plus मध्ये अमर्याद).'
+                  : language === 'ta'
+                  ? 'மேலே இரண்டு ராசிகளைத் தேர்ந்தெடுத்து 5 Cosmic Tokens மூலம் 24 மணி நேரம் பொருத்தம் காண்க (Plus-இல் வரம்பற்றது).'
+                  : language === 'gu'
+                  ? 'ઉપર કોઈપણ બે રાશિ પસંદ કરી 5 Cosmic Tokens થી 24 કલાક માટે મિલન ખોલો (Plus માં અમર્યાદિત).'
                   : 'Pick any two signs above, then unlock their match for 24 hours using 5 Cosmic Tokens (unlimited with Plus).'}
               </Text>
               <Pressable
@@ -549,10 +575,14 @@ export function ExploreScreen({
                 <Text style={[styles.plusMatchBtnText, { color: theme.accent }]}>
                   {language === 'hi'
                     ? 'Plus के साथ असीमित अनलॉक करें'
-                    : language === 'es'
-                    ? 'Desbloquear ilimitado con Plus'
-                    : language === 'fr'
-                    ? 'Débloquer en illimité avec Plus'
+                    : language === 'bn'
+                    ? 'Plus দিয়ে সীমাহীন আনলক করুন'
+                    : language === 'mr'
+                    ? 'Plus सह अमर्याद अनलॉक करा'
+                    : language === 'ta'
+                    ? 'Plus மூலம் வரம்பற்று திறக்கவும்'
+                    : language === 'gu'
+                    ? 'Plus સાથે અમર્યાદિત અનલોક કરો'
                     : 'Unlock Unlimited with Plus'}
                 </Text>
               </Pressable>
@@ -618,7 +648,17 @@ export function ExploreScreen({
               {selectedSign ? (
                 <Text style={styles.modalMeta}>
                   {selectedSign.dateRange} · {selectedSign.element} ·{' '}
-                  {language === 'hi' ? 'स्वामी ग्रह ' : language === 'es' ? 'Regido por ' : language === 'fr' ? 'Gouverné par ' : 'Ruled by '}
+                  {language === 'hi'
+                    ? 'स्वामी ग्रह '
+                    : language === 'bn'
+                    ? 'অধিপতি গ্রহ '
+                    : language === 'mr'
+                    ? 'स्वामी ग्रह '
+                    : language === 'ta'
+                    ? 'ஆளும் கிரகம் '
+                    : language === 'gu'
+                    ? 'સ્વામી ગ્રહ '
+                    : 'Ruled by '}
                   {selectedSign.rulingPlanet}
                 </Text>
               ) : null}

@@ -41,10 +41,14 @@ export function BirthTimeField({
     customPlaceholder ??
     (language === 'hi'
       ? 'डिफ़ॉल्ट (12:00 PM) · जोड़ने के लिए टैप करें'
-      : language === 'es'
-      ? 'Por defecto (12:00 PM) · Toca para añadir'
-      : language === 'fr'
-      ? 'Par défaut (12:00 PM) · Appuyez pour ajouter'
+      : language === 'bn'
+      ? 'ডিফল্ট (12:00 PM) · যোগ করতে ট্যাপ করুন'
+      : language === 'mr'
+      ? 'डीफॉल्ट (12:00 PM) · जोडण्यासाठी टॅप करा'
+      : language === 'ta'
+      ? 'இயல்புநிலை (12:00 PM) · சேர்க்க தட்டவும்'
+      : language === 'gu'
+      ? 'ડિફોલ્ટ (12:00 PM) · ઉમેરવા ટેપ કરો'
       : 'Default (12:00 PM) · Tap to add');
   const [showPicker, setShowPicker] = useState(false);
 

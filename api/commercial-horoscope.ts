@@ -68,10 +68,14 @@ async function generateWithAi(params: {
   const langRule =
     params.language === 'hi'
       ? 'Write the response in natural Hindi (Devanagari), keeping the Zodiac sign name in English.'
-      : params.language === 'es'
-      ? 'Write the response in natural Spanish, keeping the Zodiac sign name in English.'
-      : params.language === 'fr'
-      ? 'Write the response in natural French, keeping the Zodiac sign name in English.'
+      : params.language === 'bn'
+      ? 'Write the response in natural Bengali (বাংলা), keeping the Zodiac sign name in English.'
+      : params.language === 'mr'
+      ? 'Write the response in natural Marathi (Devanagari), keeping the Zodiac sign name in English.'
+      : params.language === 'ta'
+      ? 'Write the response in natural Tamil (தமிழ்), keeping the Zodiac sign name in English.'
+      : params.language === 'gu'
+      ? 'Write the response in natural Gujarati (ગુજરાતી), keeping the Zodiac sign name in English.'
       : 'Write the response in English.';
 
   const prompt = `Write a concise, engaging ${params.period} horoscope for ${params.sign.toUpperCase()} for ${params.readingDate} using a ${systemTone}. ${langRule} Keep it 3-4 sentences (55-85 words), grounded, relatable, modern, and practical. No markdown, no bullet points, no hashtags.`;
@@ -191,7 +195,7 @@ export default async function handler(req: ReqLike, res: ResLike) {
     req.query?.period === 'weekly' || req.query?.period === 'monthly'
       ? req.query.period
       : 'daily';
-  const language = ['en', 'hi', 'es', 'fr'].includes(req.query?.lang ?? '')
+  const language = ['en', 'hi', 'bn', 'mr', 'ta', 'gu'].includes(req.query?.lang ?? '')
     ? (req.query?.lang as string)
     : 'en';
   const readingDate = resolveReadingDate(req.query?.day);

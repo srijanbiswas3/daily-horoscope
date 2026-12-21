@@ -181,10 +181,14 @@ function buildSystemPrompt(language?: string): string {
   const langInstruction =
     language === "hi"
       ? "Respond in natural Hindi (Devanagari script), while keeping Zodiac sign names, Mulank, Kundli, and Cosmic Tokens in English."
-      : language === "es"
-      ? "Respond in natural Spanish, while keeping Zodiac sign names, Mulank, Kundli, and Cosmic Tokens in English."
-      : language === "fr"
-      ? "Respond in natural French, while keeping Zodiac sign names, Mulank, Kundli, and Cosmic Tokens in English."
+      : language === "bn"
+      ? "Respond in natural Bengali (বাংলা script), while keeping Zodiac sign names, Mulank, Kundli, and Cosmic Tokens in English."
+      : language === "mr"
+      ? "Respond in natural Marathi (Devanagari script), while keeping Zodiac sign names, Mulank, Kundli, and Cosmic Tokens in English."
+      : language === "ta"
+      ? "Respond in natural Tamil (தமிழ் script), while keeping Zodiac sign names, Mulank, Kundli, and Cosmic Tokens in English."
+      : language === "gu"
+      ? "Respond in natural Gujarati (ગુજરાતી script), while keeping Zodiac sign names, Mulank, Kundli, and Cosmic Tokens in English."
       : "Respond in English.";
   return [
     "You are an astrology-savvy, witty bestie and cosmic translator.",
@@ -347,7 +351,7 @@ Deno.serve(async (req: Request) => {
   const period =
     rawPeriod === "weekly" || rawPeriod === "monthly" ? rawPeriod : "daily";
   const rawLang = asCleanString(rawBody.language, 8);
-  const language = ["en", "hi", "es", "fr"].includes(rawLang) ? rawLang : "en";
+  const language = ["en", "hi", "bn", "mr", "ta", "gu"].includes(rawLang) ? rawLang : "en";
 
   const body: RequestBody = {
     sign,
@@ -492,10 +496,9 @@ Deno.serve(async (req: Request) => {
     if (isQuestion && supabaseUrl && serviceRoleKey && entitlement.userId) {
       const normalizedPeriod =
         body.period === "weekly" || body.period === "monthly" ? body.period : "daily";
-      const normalizedLang =
-        body.language === "hi" || body.language === "es" || body.language === "fr"
-          ? body.language
-          : "en";
+      const normalizedLang = ["hi", "bn", "mr", "ta", "gu"].includes(body.language ?? "")
+        ? body.language
+        : "en";
       const savedAnswer = (parsed.answer || parsed.vibeCheck || "").trim();
       const trimmedQuestion = (body.question ?? "").trim().slice(0, 280);
 

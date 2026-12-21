@@ -841,10 +841,14 @@ export function ProfileScreen({
             <Text style={styles.infoText}>
               {language === 'hi'
                 ? 'अपनी स्ट्रीक बनाए रखने और रोज़ +1 token पाने के लिए दैनिक रिमाइंडर पाएं।'
-                : language === 'es'
-                ? 'Recibe un aviso diario para mantener tu racha y ganar +1 token.'
-                : language === 'fr'
-                ? 'Recevez un rappel quotidien pour garder votre série et gagner +1 token.'
+                : language === 'bn'
+                ? 'আপনার স্ট্রিক ধরে রাখতে ও প্রতিদিন +1 token পেতে দৈনিক রিমাইন্ডার পান।'
+                : language === 'mr'
+                ? 'तुमची स्ट्रीक टिकवण्यासाठी आणि दररोज +1 token मिळवण्यासाठी दैनिक रिमाइंडर मिळवा.'
+                : language === 'ta'
+                ? 'உங்கள் தொடரைக் காத்து தினமும் +1 token பெற தினசரி நினைவூட்டலைப் பெறுங்கள்.'
+                : language === 'gu'
+                ? 'તમારી સ્ટ્રીક જાળવવા અને દરરોજ +1 token મેળવવા દૈનિક રિમાઇન્ડર મેળવો.'
                 : 'Get a daily cosmic ping to keep your streak alive and claim +1 token.'}
             </Text>
           </View>

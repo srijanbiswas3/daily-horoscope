@@ -8,7 +8,7 @@ export interface HoroscopeRequest {
   period: HoroscopePeriod;
   day?: HoroscopeDayOffset;
   system?: 'vedic' | 'western';
-  language?: 'en' | 'hi' | 'es' | 'fr';
+  language?: 'en' | 'hi' | 'bn' | 'mr' | 'ta' | 'gu';
 }
 
 export interface HoroscopeReading {

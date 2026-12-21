@@ -44,10 +44,14 @@ export function DobField({
     customPlaceholder ??
     (language === 'hi'
       ? 'अपनी जन्म तिथि चुनें'
-      : language === 'es'
-      ? 'Selecciona tu fecha de nacimiento'
-      : language === 'fr'
-      ? 'Sélectionnez votre date de naissance'
+      : language === 'bn'
+      ? 'আপনার জন্মতারিখ নির্বাচন করুন'
+      : language === 'mr'
+      ? 'तुमची जन्मतारीख निवडा'
+      : language === 'ta'
+      ? 'உங்கள் பிறந்த தேதியைத் தேர்ந்தெடுக்கவும்'
+      : language === 'gu'
+      ? 'તમારી જન્મતારીખ પસંદ કરો'
       : 'Select your birth date');
   const [showPicker, setShowPicker] = useState(false);
   const [pickingYear, setPickingYear] = useState(false);

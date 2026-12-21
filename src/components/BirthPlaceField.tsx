@@ -169,10 +169,14 @@ export function BirthPlaceField({
           placeholder={
             language === 'hi'
               ? 'शहर खोजें (जैसे Mumbai, London)'
-              : language === 'es'
-              ? 'Buscar ciudad (ej. Madrid, Mexico City)'
-              : language === 'fr'
-              ? 'Rechercher une ville (ex. Paris, Lyon)'
+              : language === 'bn'
+              ? 'শহর খুঁজুন (যেমন Kolkata, Mumbai)'
+              : language === 'mr'
+              ? 'शहर शोधा (उदा. Pune, Mumbai)'
+              : language === 'ta'
+              ? 'நகரத்தைத் தேடு (எ.கா. Chennai, Madurai)'
+              : language === 'gu'
+              ? 'શહેર શોધો (દા.ત. Ahmedabad, Surat)'
               : 'Search city (e.g. Mumbai, London)'
           }
           placeholderTextColor={COLORS.textMuted}
