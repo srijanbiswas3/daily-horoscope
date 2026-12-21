@@ -40,6 +40,7 @@
       <li><strong>Birth &amp; Astrology Details:</strong> Name, date of birth (13+ required), optional birth time, and optional birth city/coordinates used to calculate Vedic and Western horoscopes, charts, and numerology.</li>
       <li><strong>App Activity &amp; Economy:</strong> Cosmic Token balance, streaks, referral code/count, subscription status, token unlock records, accuracy votes, and saved <em>Ask the Stars</em> Q&amp;A history.</li>
       <li><strong>Local Device Storage:</strong> Cached readings, display preferences, notification reminder time, and widget teaser data stored locally on your device.</li>
+      <li><strong>Product Analytics &amp; Retention:</strong> Basic pseudonymous usage events (such as app opens, reading views, feature usage, check-in streaks, and paywall opens) stored in Supabase (and optionally PostHog if enabled) to measure retention and improve the app. No sensitive birth text is placed in analytics events.</li>
       <li><strong>One-Way Anti-Abuse &amp; Coupon Records:</strong> A SHA-256 hash of your normalized email address or phone number is kept solely to prevent repeat claiming of one-time signup/referral token bonuses and single-use promotional coupons after account deletion. For paid coupon redemptions, anonymized billing metadata (coupon code, product ID, discount percent, payment session ID, and one-way hash — with user ID detached upon deletion) is retained. Plaintext email/phone is not kept in these ledgers.</li>
     </ul>
 

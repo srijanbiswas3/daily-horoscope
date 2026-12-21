@@ -12,8 +12,10 @@ import {
   View,
 } from 'react-native';
 import { LegalModal, LegalTab } from '../components/LegalModal';
+import { isTurnstileActive, TurnstileWidget } from '../components/TurnstileWidget';
 import { useLanguage } from '../context/LanguageContext';
 import { getSupabaseClient, isSupabaseConfigured } from '../lib/supabase';
+import { trackEvent } from '../services/analyticsService';
 import { tryNativeGoogleSignIn } from '../services/nativeGoogleAuth';
 import { COLORS } from '../theme/colors';
 import { FONTS } from '../theme/fonts';
@@ -34,8 +36,12 @@ export function AuthScreen({ onAuthenticated, onContinueLocal }: AuthScreenProps
   const [message, setMessage] = useState<string | null>(null);
   const [legalTab, setLegalTab] = useState<LegalTab | null>(null);
   const [error, setError] = useState<string | null>(null);
+  const [captchaToken, setCaptchaToken] = useState<string | null>(null);
+  const [captchaResetNonce, setCaptchaResetNonce] = useState(0);
+  const [honeypot, setHoneypot] = useState('');
 
   const supabaseEnabled = isSupabaseConfigured();
+  const turnstileRequired = isTurnstileActive();
 
   const handleGoogleSignIn = async () => {
     const client = getSupabaseClient();
@@ -47,6 +53,7 @@ export function AuthScreen({ onAuthenticated, onContinueLocal }: AuthScreenProps
     try {
       const nativeOutcome = await tryNativeGoogleSignIn(client);
       if (nativeOutcome === 'signed-in') {
+        trackEvent('auth_success', { method: 'google_native' });
         setBusy(false);
         onAuthenticated();
         return;
@@ -83,9 +90,25 @@ export function AuthScreen({ onAuthenticated, onContinueLocal }: AuthScreenProps
     const client = getSupabaseClient();
     if (!client) return;
 
+    // Silent honeypot trap for automated form bots
+    if (honeypot.trim().length > 0) {
+      setError('Unable to complete request. Please try again.');
+      return;
+    }
+
     const trimmedEmail = email.trim();
-    if (!trimmedEmail || password.length < 6) {
-      setError('Enter a valid email and password (6+ characters).');
+    const minPasswordLen = mode === 'signup' ? 8 : 6;
+    if (!trimmedEmail || !trimmedEmail.includes('@') || password.length < minPasswordLen) {
+      setError(
+        mode === 'signup'
+          ? 'Enter a valid email and a password of at least 8 characters.'
+          : 'Enter a valid email and password (6+ characters).'
+      );
+      return;
+    }
+
+    if (turnstileRequired && !captchaToken) {
+      setError('Please complete the human verification check.');
       return;
     }
 
@@ -93,12 +116,15 @@ export function AuthScreen({ onAuthenticated, onContinueLocal }: AuthScreenProps
     setError(null);
     setMessage(null);
     try {
+      const authOptions = captchaToken ? { captchaToken } : undefined;
       if (mode === 'signup') {
         const { data, error: signUpError } = await client.auth.signUp({
           email: trimmedEmail,
           password,
+          options: authOptions,
         });
         if (signUpError) throw signUpError;
+        trackEvent('auth_success', { method: 'email_signup' });
         if (data.session) {
           onAuthenticated();
         } else {
@@ -108,13 +134,19 @@ export function AuthScreen({ onAuthenticated, onContinueLocal }: AuthScreenProps
         const { error: signInError } = await client.auth.signInWithPassword({
           email: trimmedEmail,
           password,
+          options: authOptions,
         });
         if (signInError) throw signInError;
+        trackEvent('auth_success', { method: 'email_signin' });
         onAuthenticated();
       }
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Authentication failed.');
     } finally {
+      if (turnstileRequired) {
+        setCaptchaToken(null);
+        setCaptchaResetNonce((n) => n + 1);
+      }
       setBusy(false);
     }
   };
@@ -172,6 +204,22 @@ export function AuthScreen({ onAuthenticated, onContinueLocal }: AuthScreenProps
               secureTextEntry
               value={password}
               onChangeText={setPassword}
+            />
+
+            {Platform.OS === 'web' ? (
+              <TextInput
+                style={styles.honeypot}
+                accessibilityElementsHidden
+                importantForAccessibility="no-hide-descendants"
+                autoComplete="off"
+                value={honeypot}
+                onChangeText={setHoneypot}
+              />
+            ) : null}
+
+            <TurnstileWidget
+              resetNonce={captchaResetNonce}
+              onVerify={setCaptchaToken}
             />
 
             {error ? <Text style={styles.errorText}>{error}</Text> : null}
@@ -336,6 +384,13 @@ const styles = StyleSheet.create({
     paddingVertical: 12,
     fontSize: 15,
     color: COLORS.textPrimary,
+  },
+  honeypot: {
+    position: 'absolute',
+    left: -9999,
+    width: 1,
+    height: 1,
+    opacity: 0,
   },
   primaryBtn: {
     minHeight: 48,

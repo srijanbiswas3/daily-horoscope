@@ -1,5 +1,5 @@
 import { Ionicons } from '@expo/vector-icons';
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import {
   Modal,
   Platform,
@@ -13,6 +13,7 @@ import {
 } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { getSupabaseClient } from '../lib/supabase';
+import { trackEvent } from '../services/analyticsService';
 import { startPaymentGatewayCheckout } from '../services/paymentService';
 import { getConfiguredCouponCode, isDevMode, PlanTier } from '../services/subscriptionService';
 import { COLORS } from '../theme/colors';
@@ -122,6 +123,12 @@ export function PaywallModal({
   const [gatewayNotice, setGatewayNotice] = useState<string | null>(null);
   const [legalTab, setLegalTab] = useState<LegalTab | null>(null);
 
+  useEffect(() => {
+    if (visible) {
+      trackEvent('paywall_opened', { currentPlan, tokensBalance });
+    }
+  }, [visible]);
+
   const hasLoyaltyDiscount = currentStreak >= 20;
   const activeCombo =
     COMBO_BUNDLES.find((b) => b.id === selectedCombo) ?? COMBO_BUNDLES[0];
@@ -229,6 +236,10 @@ export function PaywallModal({
         code: res.code,
         discountPercent: res.discountPercent,
         replacesLoyalty: res.replacesLoyalty,
+      });
+      trackEvent('coupon_applied', {
+        discountPercent: res.discountPercent,
+        productId: checkout.productId,
       });
       setCouponCode(res.code);
       setShowCouponInput(false);

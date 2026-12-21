@@ -100,6 +100,7 @@ export function LegalModal({
                     • Birth Details: Name, date of birth (13+ required), optional birth time, and optional birth city/coordinates used to calculate your Sun, Moon, Rising, Vedic Kundli, and Numerology readings.{'\n'}
                     • Account Info: Email address or phone number and authentication ID when you sign up via Supabase Auth (Google, Email/Password, or Phone if enabled).{'\n'}
                     • App Activity: Daily check-in streaks, Cosmic Token balance, unlocked insights, reading accuracy votes, referral codes, and Ask the Stars Q&A history (saved so you can revisit past answers).{'\n'}
+                    • Product Analytics: Basic pseudonymous retention events (app opens, reading views, feature taps, streaks) logged in Supabase (and optionally PostHog) to improve the app.{'\n'}
                     • Anti-Abuse & Coupon Records: A one-way SHA-256 hash of your normalized email or phone number is retained solely to prevent repeat claiming of one-time signup/referral bonuses and single-use promo coupons after account deletion (plus anonymized paid coupon redemption metadata without plaintext email/phone).
                   </Text>
                   <Text style={styles.subheading}>2. Third-Party Services</Text>

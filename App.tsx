@@ -40,7 +40,7 @@ import { ProfileScreen } from './src/screens/ProfileScreen';
 import { TodayScreen } from './src/screens/TodayScreen';
 import { VedicScreen } from './src/screens/VedicScreen';
 import { WelcomeScreen } from './src/screens/WelcomeScreen';
-import { trackEvent } from './src/services/analyticsService';
+import { identifyAnalyticsUser, trackEvent } from './src/services/analyticsService';
 import { loadUserStats } from './src/services/retentionService';
 import {
   addCosmicTokens,
@@ -138,6 +138,7 @@ export default function App() {
 
     setUserId(currentUserId);
     setUserEmail(currentEmail);
+    identifyAnalyticsUser(currentUserId);
 
     const [loaded, verifiedTier, tokens, stats, welcomeSeen] = await Promise.all([
       loadUserProfile(currentUserId),
@@ -289,6 +290,9 @@ export default function App() {
   ): Promise<boolean> => {
     const res = await spendCosmicToken(userId, cost, feature, targetKey);
     setTokensBalance(res.remaining);
+    if (res.ok) {
+      trackEvent('token_spent', { feature, cost: cost ?? 5 });
+    }
     return res.ok;
   };
 

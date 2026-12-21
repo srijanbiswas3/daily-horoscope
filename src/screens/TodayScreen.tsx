@@ -203,6 +203,11 @@ export function TodayScreen({
           systemLabel: system === 'vedic' ? 'Vedic' : 'Western',
         }).catch(() => { });
         if (checkIn.tokensEarned > 0) {
+          trackEvent('streak_checkin', {
+            streak: checkIn.stats.currentStreak,
+            tokensEarned: checkIn.tokensEarned,
+            milestone: checkIn.milestoneBonus,
+          });
           onTokensChanged();
           setRewardBanner(
             checkIn.milestoneBonus

@@ -105,6 +105,11 @@ begin
     return jsonb_build_object('ok', false, 'error', 'Sign in required.');
   end if;
 
+  select email, phone into v_my_email, v_my_phone from auth.users where id = v_me;
+  if public.is_disposable_email(v_my_email) then
+    return jsonb_build_object('ok', false, 'error', 'Disposable email addresses are not eligible for referral bonuses.');
+  end if;
+
   select referred_by into v_already
   from public.profiles
   where id = v_me
@@ -118,7 +123,6 @@ begin
     return jsonb_build_object('ok', false, 'error', 'Referral code already redeemed.');
   end if;
 
-  select email, phone into v_my_email, v_my_phone from auth.users where id = v_me;
   v_my_hash := public.signup_bonus_hash(v_my_email, v_my_phone);
 
   if v_my_hash is not null then
@@ -445,15 +449,17 @@ begin
     'Cosmic Explorer'
   );
 
-  v_hash := public.signup_bonus_hash(new.email, new.phone);
-  if v_hash is not null then
-    insert into public.signup_bonus_ledger (email_hash)
-    values (v_hash)
-    on conflict (email_hash) do nothing
-    returning email_hash into v_inserted;
+  if not public.is_disposable_email(new.email) then
+    v_hash := public.signup_bonus_hash(new.email, new.phone);
+    if v_hash is not null then
+      insert into public.signup_bonus_ledger (email_hash)
+      values (v_hash)
+      on conflict (email_hash) do nothing
+      returning email_hash into v_inserted;
 
-    if v_inserted is not null then
-      v_starter_tokens := 15;
+      if v_inserted is not null then
+        v_starter_tokens := 15;
+      end if;
     end if;
   end if;
 
@@ -783,3 +789,73 @@ $$;
 revoke all on function public.validate_coupon_code(text, text) from public, anon;
 grant execute on function public.validate_coupon_code(text, text) to authenticated;
 revoke all on function public.record_coupon_redemption(text, uuid, text, integer, text) from public, anon, authenticated;
+
+-- 14. Lightweight Product Analytics & Retention Events + Disposable Email Guard
+create table if not exists public.analytics_events (
+  id bigint generated always as identity primary key,
+  user_id uuid references auth.users (id) on delete set null,
+  distinct_id text not null check (char_length(distinct_id) between 6 and 80),
+  event text not null check (event in (
+    'app_open',
+    'onboarding_complete',
+    'auth_success',
+    'reading_viewed',
+    'reading_feedback',
+    'sign_explored',
+    'share_tapped',
+    'ai_question_asked',
+    'paywall_opened',
+    'coupon_applied',
+    'token_spent',
+    'streak_checkin'
+  )),
+  platform text check (platform is null or platform in ('android', 'ios', 'web')),
+  properties jsonb not null default '{}'::jsonb check (pg_column_size(properties) <= 2048),
+  created_at timestamptz not null default now()
+);
+
+create index if not exists idx_analytics_events_created_at
+  on public.analytics_events (created_at desc);
+create index if not exists idx_analytics_events_distinct_event_created
+  on public.analytics_events (distinct_id, event, created_at desc);
+create index if not exists idx_analytics_events_user_created
+  on public.analytics_events (user_id, created_at desc)
+  where user_id is not null;
+
+alter table public.analytics_events enable row level security;
+revoke all on table public.analytics_events from public, anon, authenticated;
+grant insert (user_id, distinct_id, event, platform, properties) on public.analytics_events to anon, authenticated;
+
+create policy "Clients can insert own analytics events"
+  on public.analytics_events for insert
+  to anon, authenticated
+  with check (
+    (user_id is null and (select auth.uid()) is null)
+    or (user_id = (select auth.uid()))
+  );
+
+create or replace function public.is_disposable_email(p_email text)
+returns boolean
+language plpgsql
+immutable
+set search_path = public
+as $$
+declare
+  v_domain text := lower(split_part(trim(coalesce(p_email, '')), '@', 2));
+begin
+  if v_domain = '' then
+    return false;
+  end if;
+  return v_domain = any (array[
+    'mailinator.com', 'guerrillamail.com', 'guerrillamail.net', 'guerrillamail.org',
+    'sharklasers.com', 'grr.la', 'pokemail.net', 'spam4.me',
+    '10minutemail.com', '10minutemail.net', 'tempmail.com', 'temp-mail.org',
+    'yopmail.com', 'yopmail.fr', 'yopmail.net', 'trashmail.com',
+    'throwawaymail.com', 'fakeinbox.com', 'getnada.com', 'nada.email',
+    'dispostable.com', 'maildrop.cc', 'mintemail.com', 'mohmal.com',
+    'emailondeck.com', 'mailnesia.com', 'tempr.email', 'discard.email',
+    'mailcatch.com', 'mytemp.email', 'moakt.com', 'tmpmail.org', 'tmpmail.net'
+  ]);
+end;
+$$;
+revoke all on function public.is_disposable_email(text) from public, anon, authenticated;

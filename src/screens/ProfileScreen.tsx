@@ -18,7 +18,9 @@ import { DobField } from '../components/DobField';
 import { InfoTooltipButton } from '../components/InfoTooltipButton';
 import { LegalModal, LegalTab } from '../components/LegalModal';
 import { SignBadge } from '../components/SignBadge';
+import { isTurnstileActive, TurnstileWidget } from '../components/TurnstileWidget';
 import { getSupabaseClient, isSupabaseConfigured } from '../lib/supabase';
+import { trackEvent } from '../services/analyticsService';
 import {
   loadNotificationsEnabled,
   loadReminderTime,
@@ -107,6 +109,10 @@ export function ProfileScreen({
   const [authPassword, setAuthPassword] = useState('');
   const [authMode, setAuthMode] = useState<'signin' | 'signup'>('signin');
   const [authBusy, setAuthBusy] = useState(false);
+  const [captchaToken, setCaptchaToken] = useState<string | null>(null);
+  const [captchaResetNonce, setCaptchaResetNonce] = useState(0);
+  const [authHoneypot, setAuthHoneypot] = useState('');
+  const turnstileRequired = isTurnstileActive();
   const [notifEnabled, setNotifEnabled] = useState(false);
   const [reminderTime, setReminderTime] = useState('08:00 AM');
   const [widgetTeaser, setWidgetTeaser] = useState<WidgetTeaserData | null>(null);
@@ -244,31 +250,58 @@ export function ProfileScreen({
     const client = getSupabaseClient();
     if (!client) return;
 
+    if (authHoneypot.trim().length > 0) {
+      setStatusMessage('Unable to complete request. Please try again.');
+      return;
+    }
+
     const email = authEmail.trim();
-    if (!email || authPassword.length < 6) {
-      setStatusMessage('Enter a valid email and password (6+ characters).');
+    const minPasswordLen = authMode === 'signup' ? 8 : 6;
+    if (!email || !email.includes('@') || authPassword.length < minPasswordLen) {
+      setStatusMessage(
+        authMode === 'signup'
+          ? 'Enter a valid email and a password of at least 8 characters.'
+          : 'Enter a valid email and password (6+ characters).'
+      );
+      return;
+    }
+
+    if (turnstileRequired && !captchaToken) {
+      setStatusMessage('Please complete the human verification check.');
       return;
     }
 
     setAuthBusy(true);
     setStatusMessage(null);
     try {
+      const authOptions = captchaToken ? { captchaToken } : undefined;
       if (authMode === 'signup') {
-        const { error } = await client.auth.signUp({ email, password: authPassword });
+        const { error } = await client.auth.signUp({
+          email,
+          password: authPassword,
+          options: authOptions,
+        });
         if (error) throw error;
+        trackEvent('auth_success', { method: 'email_signup' });
         setStatusMessage('Account created! Check your email if confirmation is enabled.');
       } else {
         const { error } = await client.auth.signInWithPassword({
           email,
           password: authPassword,
+          options: authOptions,
         });
         if (error) throw error;
+        trackEvent('auth_success', { method: 'email_signin' });
         setStatusMessage('Signed in and synced.');
       }
       onAuthChanged();
     } catch (err) {
       setStatusMessage(err instanceof Error ? err.message : 'Authentication failed.');
     } finally {
+      if (turnstileRequired) {
+        setCaptchaToken(null);
+        setCaptchaResetNonce((n) => n + 1);
+      }
       setAuthBusy(false);
     }
   };
@@ -729,6 +762,20 @@ export function ProfileScreen({
               value={authPassword}
               onChangeText={setAuthPassword}
             />
+            {Platform.OS === 'web' ? (
+              <TextInput
+                style={styles.honeypot}
+                accessibilityElementsHidden
+                importantForAccessibility="no-hide-descendants"
+                autoComplete="off"
+                value={authHoneypot}
+                onChangeText={setAuthHoneypot}
+              />
+            ) : null}
+            <TurnstileWidget
+              resetNonce={captchaResetNonce}
+              onVerify={setCaptchaToken}
+            />
             <Pressable
               accessibilityRole="button"
               accessibilityLabel={authMode === 'signin' ? 'Sign In' : 'Create Account'}
@@ -1009,6 +1056,13 @@ const styles = StyleSheet.create({
     paddingVertical: 11,
     fontSize: 15,
     color: COLORS.textPrimary,
+  },
+  honeypot: {
+    position: 'absolute',
+    left: -9999,
+    width: 1,
+    height: 1,
+    opacity: 0,
   },
   signRow: {
     flexDirection: 'row',
