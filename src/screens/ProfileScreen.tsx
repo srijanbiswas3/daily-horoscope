@@ -713,7 +713,7 @@ export function ProfileScreen({
             <TextInput
               style={styles.input}
               accessibilityLabel="Email address"
-              placeholder="Email address"
+              placeholder={t.auth.emailPlaceholder}
               placeholderTextColor={COLORS.textMuted}
               autoCapitalize="none"
               keyboardType="email-address"
@@ -723,7 +723,7 @@ export function ProfileScreen({
             <TextInput
               style={styles.input}
               accessibilityLabel="Password"
-              placeholder="Password (6+ chars)"
+              placeholder={t.auth.passwordPlaceholder}
               placeholderTextColor={COLORS.textMuted}
               secureTextEntry
               value={authPassword}

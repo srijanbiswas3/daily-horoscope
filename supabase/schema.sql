@@ -85,6 +85,7 @@ as $$
 declare
   v_me uuid := auth.uid();
   v_my_email text;
+  v_my_phone text;
   v_my_hash text;
   v_already uuid;
   v_ledger_claimed boolean := false;
@@ -109,8 +110,8 @@ begin
     return jsonb_build_object('ok', false, 'error', 'Referral code already redeemed.');
   end if;
 
-  select email into v_my_email from auth.users where id = v_me;
-  v_my_hash := public.email_bonus_hash(v_my_email);
+  select email, phone into v_my_email, v_my_phone from auth.users where id = v_me;
+  v_my_hash := public.signup_bonus_hash(v_my_email, v_my_phone);
 
   if v_my_hash is not null then
     insert into public.signup_bonus_ledger (email_hash)
@@ -409,7 +410,7 @@ begin
     'Cosmic Explorer'
   );
 
-  v_hash := public.email_bonus_hash(new.email);
+  v_hash := public.signup_bonus_hash(new.email, new.phone);
   if v_hash is not null then
     insert into public.signup_bonus_ledger (email_hash)
     values (v_hash)
@@ -519,6 +520,28 @@ alter table public.signup_bonus_ledger enable row level security;
 revoke all on table public.signup_bonus_ledger from public, anon, authenticated;
 
 revoke all on function public.email_bonus_hash(text) from public, anon, authenticated;
+create or replace function public.signup_bonus_hash(p_email text, p_phone text)
+returns text
+language plpgsql
+immutable
+set search_path = public
+as $$
+declare
+  v_email_hash text;
+  v_digits text;
+begin
+  v_email_hash := public.email_bonus_hash(p_email);
+  if v_email_hash is not null then
+    return v_email_hash;
+  end if;
+  v_digits := regexp_replace(coalesce(p_phone, ''), '[^0-9]', '', 'g');
+  if length(v_digits) >= 7 then
+    return encode(sha256(convert_to('phone:' || v_digits, 'UTF8')), 'hex');
+  end if;
+  return null;
+end;
+$$;
+revoke all on function public.signup_bonus_hash(text, text) from public, anon, authenticated;
 revoke all on function public.handle_new_auth_user() from public, anon, authenticated;
 revoke all on function public.protect_sensitive_profile_columns() from public, anon, authenticated;
 revoke all on function public.grant_cosmic_tokens(uuid, integer) from public, anon, authenticated;

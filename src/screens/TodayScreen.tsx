@@ -617,6 +617,7 @@ export function TodayScreen({
           sign={sign}
           period={activeTimeframe.period}
           liveHoroscopeText={reading.text}
+          userId={userId}
           isLoggedIn={Boolean(userId)}
           tokensBalance={tokensBalance}
           onSpendToken={onSpendToken}

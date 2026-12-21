@@ -101,7 +101,7 @@ export function OnboardingScreen({ onComplete }: OnboardingScreenProps) {
             <TextInput
               style={styles.input}
               accessibilityLabel="Your Name"
-              placeholder="e.g. Aarav Sharma"
+              placeholder={t.profile.namePlaceholder}
               placeholderTextColor={COLORS.textMuted}
               value={name}
               onChangeText={(text) => {

@@ -1,5 +1,5 @@
 import { Ionicons } from '@expo/vector-icons';
-import React, { useMemo, useState } from 'react';
+import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import {
   Pressable,
   StyleSheet,
@@ -10,6 +10,7 @@ import {
 import { AiHoroscopeInsight, fetchAiHoroscope } from '../api/aiHoroscopeClient';
 import { HoroscopePeriod } from '../api/types';
 import { useLanguage } from '../context/LanguageContext';
+import { getSupabaseClient } from '../lib/supabase';
 import { TOKEN_COST_PER_QUESTION } from '../services/subscriptionService';
 import { getCosmicLoadingPun } from '../utils/loadingPuns';
 import { COLORS } from '../theme/colors';
@@ -20,6 +21,16 @@ import { ZodiacSignId, ZodiacSignInfo } from '../utils/zodiac';
 import { ConstellationLoader } from './ConstellationLoader';
 import { CosmicTokenIcon } from './CosmicIcons';
 
+interface SavedQuestionItem {
+  id: string;
+  sign: string;
+  question: string;
+  answer: string;
+  pun?: string | null;
+  receipts?: string | null;
+  created_at: string;
+}
+
 interface AskStarsCardProps {
   name: string;
   dob: string;
@@ -28,6 +39,7 @@ interface AskStarsCardProps {
   sign: ZodiacSignInfo;
   period: HoroscopePeriod;
   liveHoroscopeText: string;
+  userId?: string | null;
   isLoggedIn?: boolean;
   tokensBalance: number;
   onSpendToken: () => Promise<boolean>;
@@ -140,6 +152,7 @@ export function AskStarsCard({
   sign,
   period,
   liveHoroscopeText,
+  userId,
   isLoggedIn = true,
   tokensBalance,
   onSpendToken,
@@ -153,7 +166,38 @@ export function AskStarsCard({
   const [loading, setLoading] = useState(false);
   const [reply, setReply] = useState<AiHoroscopeInsight | null>(null);
   const [error, setError] = useState<string | null>(null);
+  const [history, setHistory] = useState<SavedQuestionItem[]>([]);
+  const [showHistory, setShowHistory] = useState(false);
   const quickPrompts = useMemo(() => pickLaunchPrompts(sign.id), [sign.id]);
+
+  const loadHistory = useCallback(async () => {
+    if (!isLoggedIn || !userId) {
+      setHistory([]);
+      return;
+    }
+    const client = getSupabaseClient();
+    if (!client) return;
+    const { data, error: fetchErr } = await client
+      .from('ai_questions')
+      .select('id, sign, question, answer, pun, receipts, created_at')
+      .eq('user_id', userId)
+      .order('created_at', { ascending: false })
+      .limit(5);
+    if (!fetchErr && Array.isArray(data)) {
+      setHistory(data as SavedQuestionItem[]);
+    }
+  }, [isLoggedIn, userId]);
+
+  useEffect(() => {
+    void loadHistory();
+  }, [loadHistory]);
+
+  const handleDeleteHistoryItem = async (id: string) => {
+    const client = getSupabaseClient();
+    if (!client) return;
+    setHistory((prev) => prev.filter((item) => item.id !== id));
+    await client.from('ai_questions').delete().eq('id', id);
+  };
 
   const lifePath = getLifePathNumber(dob);
   const destiny = getDestinyNumber(name);
@@ -205,6 +249,7 @@ export function AskStarsCard({
         }
         setReply(res);
         onQuestionAsked();
+        void loadHistory();
       } else {
         setReply(res);
       }
@@ -351,6 +396,47 @@ export function AskStarsCard({
           ) : null}
         </View>
       ) : null}
+
+      {isLoggedIn && history.length > 0 ? (
+        <View style={styles.historyBlock}>
+          <Pressable
+            accessibilityRole="button"
+            accessibilityLabel="Toggle recent Ask the Stars answers"
+            style={styles.historyToggle}
+            onPress={() => setShowHistory((prev) => !prev)}
+          >
+            <Text style={styles.historyToggleText}>
+              Recent Answers ({history.length})
+            </Text>
+            <Ionicons
+              name={showHistory ? 'chevron-up' : 'chevron-down'}
+              size={16}
+              color={COLORS.textSecondary}
+            />
+          </Pressable>
+          {showHistory
+            ? history.map((item) => (
+                <View key={item.id} style={styles.historyItem}>
+                  <View style={styles.historyItemHeader}>
+                    <Text style={styles.historyQuestion} numberOfLines={2}>
+                      {item.question}
+                    </Text>
+                    <Pressable
+                      accessibilityRole="button"
+                      accessibilityLabel="Delete saved answer"
+                      onPress={() => void handleDeleteHistoryItem(item.id)}
+                      hitSlop={8}
+                    >
+                      <Ionicons name="trash-outline" size={14} color={COLORS.textMuted} />
+                    </Pressable>
+                  </View>
+                  <Text style={styles.historyAnswer}>{item.answer}</Text>
+                  {item.pun ? <Text style={styles.punText}>✨ {item.pun}</Text> : null}
+                </View>
+              ))
+            : null}
+        </View>
+      ) : null}
     </View>
   );
 }
@@ -480,5 +566,45 @@ const styles = StyleSheet.create({
     fontSize: 12,
     fontStyle: 'italic',
     color: COLORS.textSecondary,
+  },
+  historyBlock: {
+    borderTopWidth: 1,
+    borderTopColor: COLORS.border,
+    paddingTop: 10,
+    gap: 8,
+  },
+  historyToggle: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    paddingVertical: 2,
+  },
+  historyToggleText: {
+    fontSize: 12.5,
+    fontWeight: '600',
+    color: COLORS.textSecondary,
+  },
+  historyItem: {
+    backgroundColor: COLORS.surfaceAlt,
+    borderRadius: 10,
+    padding: 10,
+    gap: 4,
+  },
+  historyItemHeader: {
+    flexDirection: 'row',
+    alignItems: 'flex-start',
+    justifyContent: 'space-between',
+    gap: 8,
+  },
+  historyQuestion: {
+    flex: 1,
+    fontSize: 12.5,
+    fontWeight: '600',
+    color: COLORS.accent,
+  },
+  historyAnswer: {
+    fontSize: 13,
+    lineHeight: 19,
+    color: COLORS.textPrimary,
   },
 });
