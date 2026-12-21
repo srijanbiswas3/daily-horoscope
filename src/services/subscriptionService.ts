@@ -43,21 +43,30 @@ export async function savePlanTier(tier: PlanTier): Promise<PlanTier> {
 }
 
 export async function loadVerifiedPlanTier(userId?: string | null): Promise<PlanTier> {
-  if (userId) {
-    const supabase = getSupabaseClient();
-    if (supabase) {
-      const { data } = await supabase
-        .from('subscriptions')
-        .select('status, expires_at')
-        .eq('user_id', userId)
-        .maybeSingle();
+  const supabase = getSupabaseClient();
+  if (userId && supabase) {
+    const { data, error } = await supabase
+      .from('subscriptions')
+      .select('status, expires_at')
+      .eq('user_id', userId)
+      .maybeSingle();
 
-      if (data && (data.status === 'active' || data.status === 'trialing')) {
-        if (!data.expires_at || new Date(data.expires_at).getTime() > Date.now()) {
-          return 'premium';
-        }
-      }
+    if (!error) {
+      const isActive =
+        Boolean(data) &&
+        (data?.status === 'active' || data?.status === 'trialing') &&
+        (!data?.expires_at || new Date(data.expires_at).getTime() > Date.now());
+      const verified: PlanTier = isActive ? 'premium' : 'free';
+      await AsyncStorage.setItem(PLAN_STORAGE_KEY, verified).catch(() => {});
+      return verified;
     }
+    // Never grant Plus from stale local storage if server check fails for a signed-in user.
+    return 'free';
+  }
+
+  if (supabase && !isDevMode()) {
+    await AsyncStorage.setItem(PLAN_STORAGE_KEY, 'free').catch(() => {});
+    return 'free';
   }
 
   return loadPlanTier();

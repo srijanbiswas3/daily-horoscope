@@ -39,9 +39,7 @@ create policy "Users can update their own profile"
   using (auth.uid() = id)
   with check (auth.uid() = id);
 
-create policy "Users can delete their own profile"
-  on public.profiles for delete
-  using (auth.uid() = id);
+-- (Direct profile row DELETE disabled; users must call delete_own_account RPC)
 
 -- 2. Reading Accuracy Feedback (Retention & Quality Loop)
 create table if not exists public.reading_feedback (
@@ -86,25 +84,61 @@ set search_path = public
 as $$
 declare
   v_me uuid := auth.uid();
-  v_referrer uuid;
+  v_my_email text;
+  v_my_hash text;
   v_already uuid;
+  v_ledger_claimed boolean := false;
+  v_referrer uuid;
+  v_referrer_by uuid;
+  v_referrer_count integer;
 begin
   if v_me is null then
     return jsonb_build_object('ok', false, 'error', 'Sign in required.');
   end if;
 
-  select referred_by into v_already from public.profiles where id = v_me;
+  select referred_by into v_already
+  from public.profiles
+  where id = v_me
+  for update;
+
+  if not found then
+    return jsonb_build_object('ok', false, 'error', 'Profile not found.');
+  end if;
+
   if v_already is not null then
     return jsonb_build_object('ok', false, 'error', 'Referral code already redeemed.');
   end if;
 
-  select id into v_referrer
-  from public.profiles
-  where upper(referral_code) = upper(trim(p_code))
-  limit 1;
+  select email into v_my_email from auth.users where id = v_me;
+  v_my_hash := public.email_bonus_hash(v_my_email);
 
-  if v_referrer is null or v_referrer = v_me then
+  if v_my_hash is not null then
+    insert into public.signup_bonus_ledger (email_hash)
+    values (v_my_hash)
+    on conflict (email_hash) do nothing;
+
+    select referral_claimed into v_ledger_claimed
+    from public.signup_bonus_ledger
+    where email_hash = v_my_hash
+    for update;
+
+    if coalesce(v_ledger_claimed, false) then
+      return jsonb_build_object('ok', false, 'error', 'Referral bonus already claimed for this email.');
+    end if;
+  end if;
+
+  select id, referred_by, referrals_count
+  into v_referrer, v_referrer_by, v_referrer_count
+  from public.profiles
+  where upper(referral_code) = upper(trim(coalesce(p_code, '')))
+  for update;
+
+  if v_referrer is null or v_referrer = v_me or v_referrer_by = v_me then
     return jsonb_build_object('ok', false, 'error', 'Invalid referral code.');
+  end if;
+
+  if v_referrer_count >= 50 then
+    return jsonb_build_object('ok', false, 'error', 'This referral code has reached its reward limit.');
   end if;
 
   update public.profiles
@@ -118,6 +152,13 @@ begin
       tokens_balance = tokens_balance + 5,
       updated_at = now()
   where id = v_referrer;
+
+  if v_my_hash is not null then
+    update public.signup_bonus_ledger
+    set referral_claimed = true,
+        referred_by = v_referrer
+    where email_hash = v_my_hash;
+  end if;
 
   return jsonb_build_object('ok', true, 'bonusTokens', 5);
 end;
@@ -175,12 +216,13 @@ begin
     p_cost := 25;
   elsif p_feature in ('ai_question', 'compatibility_match', 'dosha_reveal') then
     p_cost := 5;
-  elsif p_cost is null or p_cost <= 0 then
-    return jsonb_build_object('ok', false, 'error', 'Invalid token cost.');
+  else
+    return jsonb_build_object('ok', false, 'error', 'Invalid feature.');
   end if;
 
   update public.profiles
   set tokens_balance = tokens_balance - p_cost,
+      ai_questions_count = ai_questions_count + case when p_feature = 'ai_question' then 1 else 0 end,
       updated_at = now()
   where id = v_me
     and tokens_balance >= p_cost
@@ -212,7 +254,9 @@ begin
   -- Only block direct client-role writes; SECURITY DEFINER RPCs and service_role bypass this check
   if current_setting('role', true) = 'authenticated' then
     if tg_op = 'INSERT' then
-      new.tokens_balance := 15;
+      new.tokens_balance := 0;
+      new.total_readings_count := 0;
+      new.ai_questions_count := 0;
       new.current_streak := 0;
       new.longest_streak := 0;
       new.last_checkin_date := null;
@@ -220,6 +264,8 @@ begin
       new.referred_by := null;
     else
       new.tokens_balance := old.tokens_balance;
+      new.total_readings_count := old.total_readings_count;
+      new.ai_questions_count := old.ai_questions_count;
       new.current_streak := old.current_streak;
       new.longest_streak := old.longest_streak;
       new.last_checkin_date := old.last_checkin_date;
@@ -353,6 +399,9 @@ set search_path = public
 as $$
 declare
   v_name text;
+  v_hash text;
+  v_inserted text;
+  v_starter_tokens integer := 0;
 begin
   v_name := coalesce(
     nullif(trim(new.raw_user_meta_data ->> 'full_name'), ''),
@@ -360,8 +409,20 @@ begin
     'Cosmic Explorer'
   );
 
+  v_hash := public.email_bonus_hash(new.email);
+  if v_hash is not null then
+    insert into public.signup_bonus_ledger (email_hash)
+    values (v_hash)
+    on conflict (email_hash) do nothing
+    returning email_hash into v_inserted;
+
+    if v_inserted is not null then
+      v_starter_tokens := 15;
+    end if;
+  end if;
+
   insert into public.profiles (id, name, dob, tokens_balance)
-  values (new.id, v_name, null, 15)
+  values (new.id, v_name, null, v_starter_tokens)
   on conflict (id) do nothing;
 
   return new;
@@ -422,9 +483,45 @@ create policy "Users can delete their own AI questions"
   to authenticated
   using ((select auth.uid()) = user_id);
 
--- 12. Least-Privilege Function Execution Grants
+-- 12. Least-Privilege Function Execution Grants & One-Time Bonus Ledger
+create or replace function public.email_bonus_hash(p_email text)
+returns text
+language plpgsql
+immutable
+set search_path = public
+as $$
+declare
+  v_norm text := lower(trim(coalesce(p_email, '')));
+  v_local text;
+  v_domain text;
+begin
+  if v_norm = '' or position('@' in v_norm) = 0 then
+    return null;
+  end if;
+  v_local := split_part(split_part(v_norm, '@', 1), '+', 1);
+  v_domain := split_part(v_norm, '@', 2);
+  if v_domain in ('gmail.com', 'googlemail.com') then
+    v_local := replace(v_local, '.', '');
+    v_domain := 'gmail.com';
+  end if;
+  return encode(sha256(convert_to(v_local || '@' || v_domain, 'UTF8')), 'hex');
+end;
+$$;
+
+create table if not exists public.signup_bonus_ledger (
+  email_hash text primary key,
+  bonus_claimed_at timestamptz not null default now(),
+  referral_claimed boolean not null default false,
+  referred_by uuid
+);
+
+alter table public.signup_bonus_ledger enable row level security;
+revoke all on table public.signup_bonus_ledger from public, anon, authenticated;
+
+revoke all on function public.email_bonus_hash(text) from public, anon, authenticated;
 revoke all on function public.handle_new_auth_user() from public, anon, authenticated;
 revoke all on function public.protect_sensitive_profile_columns() from public, anon, authenticated;
+revoke all on function public.grant_cosmic_tokens(uuid, integer) from public, anon, authenticated;
 revoke all on function public.delete_own_account() from public, anon;
 grant execute on function public.delete_own_account() to authenticated;
 revoke all on function public.record_daily_checkin() from public, anon;

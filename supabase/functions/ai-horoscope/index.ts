@@ -348,6 +348,46 @@ Deno.serve(async (req: Request) => {
   const systemPrompt = buildSystemPrompt(body.language);
   const userPrompt = buildUserPrompt(body);
 
+  const supabaseUrl = Deno.env.get("SUPABASE_URL")?.trim();
+  const serviceRoleKey = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")?.trim();
+  const bearer = authHeader?.replace(/^Bearer\s+/i, "").trim() ?? "";
+
+  // Charge tokens atomically BEFORE calling upstream AI to stop parallel-request spam races.
+  let tokensRemaining: number | undefined;
+  let chargedTokens = false;
+  if (isQuestion && supabaseUrl && serviceRoleKey && bearer) {
+    const spendRes = await fetch(`${supabaseUrl}/rest/v1/rpc/spend_cosmic_tokens`, {
+      method: "POST",
+      headers: {
+        "Content-Type": "application/json",
+        Authorization: `Bearer ${bearer}`,
+        apikey: serviceRoleKey,
+      },
+      body: JSON.stringify({
+        p_cost: 5,
+        p_feature: "ai_question",
+        p_target_key: body.sign.toLowerCase(),
+      }),
+    });
+    if (!spendRes.ok) {
+      return jsonResponse(
+        { aiConfigured: true, error: "Could not verify Cosmic Tokens right now." },
+        502
+      );
+    }
+    const spendJson = (await spendRes.json()) as { ok?: boolean; remaining?: number };
+    if (!spendJson.ok) {
+      return jsonResponse(
+        { aiConfigured: true, error: "Each question requires 5 Cosmic Tokens." },
+        403
+      );
+    }
+    chargedTokens = true;
+    if (typeof spendJson.remaining === "number") {
+      tokensRemaining = spendJson.remaining;
+    }
+  }
+
   try {
     let rawJson = "";
     let provider: "groq" | "gemini" = "groq";
@@ -368,74 +408,36 @@ Deno.serve(async (req: Request) => {
 
     const parsed = JSON.parse(rawJson) as Omit<AiHoroscopeResponse, "aiConfigured" | "provider">;
 
-    let tokensRemaining: number | undefined;
-    if (isQuestion && authHeader) {
-      const supabaseUrl = Deno.env.get("SUPABASE_URL")?.trim();
-      const serviceRoleKey = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")?.trim();
-      const bearer = authHeader.replace(/^Bearer\s+/i, "").trim();
-      if (supabaseUrl && serviceRoleKey && bearer) {
-        try {
-          const spendRes = await fetch(`${supabaseUrl}/rest/v1/rpc/spend_cosmic_tokens`, {
-            method: "POST",
-            headers: {
-              "Content-Type": "application/json",
-              Authorization: `Bearer ${bearer}`,
-              apikey: serviceRoleKey,
-            },
-            body: JSON.stringify({
-              p_cost: 5,
-              p_feature: "ai_question",
-              p_target_key: body.sign.toLowerCase(),
-            }),
-          });
-          if (spendRes.ok) {
-            const spendJson = (await spendRes.json()) as { ok?: boolean; remaining?: number };
-            if (!spendJson.ok) {
-              return jsonResponse(
-                { aiConfigured: true, error: "Each question requires 5 Cosmic Tokens." },
-                403
-              );
-            }
-            if (typeof spendJson.remaining === "number") {
-              tokensRemaining = spendJson.remaining;
-            }
-          }
-        } catch {
-          // Ignore spend RPC failure cleanly
-        }
-      }
+    if (isQuestion && supabaseUrl && serviceRoleKey && entitlement.userId) {
+      const normalizedPeriod =
+        body.period === "weekly" || body.period === "monthly" ? body.period : "daily";
+      const normalizedLang =
+        body.language === "hi" || body.language === "es" || body.language === "fr"
+          ? body.language
+          : "en";
+      const savedAnswer = (parsed.answer || parsed.vibeCheck || "").trim();
+      const trimmedQuestion = (body.question ?? "").trim().slice(0, 280);
 
-      if (supabaseUrl && serviceRoleKey && entitlement.userId) {
-        const normalizedPeriod =
-          body.period === "weekly" || body.period === "monthly" ? body.period : "daily";
-        const normalizedLang =
-          body.language === "hi" || body.language === "es" || body.language === "fr"
-            ? body.language
-            : "en";
-        const savedAnswer = (parsed.answer || parsed.vibeCheck || "").trim();
-        const trimmedQuestion = (body.question ?? "").trim().slice(0, 280);
-
-        if (savedAnswer && trimmedQuestion) {
-          await fetch(`${supabaseUrl}/rest/v1/ai_questions`, {
-            method: "POST",
-            headers: getSupabaseServiceHeaders(serviceRoleKey, {
-              "Content-Type": "application/json",
-              Prefer: "return=minimal",
-            }),
-            body: JSON.stringify({
-              user_id: entitlement.userId,
-              sign: body.sign.toLowerCase(),
-              period: normalizedPeriod,
-              language: normalizedLang,
-              question: trimmedQuestion,
-              answer: savedAnswer,
-              pun: parsed.pun?.trim() || null,
-              receipts: parsed.receipts?.trim() || null,
-              provider,
-              tokens_cost: 5,
-            }),
-          }).catch(() => {});
-        }
+      if (savedAnswer && trimmedQuestion) {
+        await fetch(`${supabaseUrl}/rest/v1/ai_questions`, {
+          method: "POST",
+          headers: getSupabaseServiceHeaders(serviceRoleKey, {
+            "Content-Type": "application/json",
+            Prefer: "return=minimal",
+          }),
+          body: JSON.stringify({
+            user_id: entitlement.userId,
+            sign: body.sign.toLowerCase(),
+            period: normalizedPeriod,
+            language: normalizedLang,
+            question: trimmedQuestion,
+            answer: savedAnswer,
+            pun: parsed.pun?.trim() || null,
+            receipts: parsed.receipts?.trim() || null,
+            provider,
+            tokens_cost: 5,
+          }),
+        }).catch(() => {});
       }
     }
 
@@ -446,6 +448,20 @@ Deno.serve(async (req: Request) => {
       ...(typeof tokensRemaining === "number" ? { tokensRemaining } : {}),
     });
   } catch (err) {
+    // Refund pre-charged tokens if upstream AI failed so users never lose tokens on an outage.
+    if (chargedTokens && supabaseUrl && serviceRoleKey && entitlement.userId) {
+      await fetch(`${supabaseUrl}/rest/v1/rpc/grant_cosmic_tokens`, {
+        method: "POST",
+        headers: getSupabaseServiceHeaders(serviceRoleKey, {
+          "Content-Type": "application/json",
+        }),
+        body: JSON.stringify({
+          p_user_id: entitlement.userId,
+          p_amount: 5,
+        }),
+      }).catch(() => {});
+    }
+
     return jsonResponse(
       {
         aiConfigured: true,
