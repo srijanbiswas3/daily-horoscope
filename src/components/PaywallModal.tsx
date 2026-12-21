@@ -12,6 +12,7 @@ import {
   View,
 } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { getSupabaseClient } from '../lib/supabase';
 import { startPaymentGatewayCheckout } from '../services/paymentService';
 import { getConfiguredCouponCode, isDevMode, PlanTier } from '../services/subscriptionService';
 import { COLORS } from '../theme/colors';
@@ -38,8 +39,16 @@ interface PendingCheckout {
   kind: 'combo' | 'tokens';
   title: string;
   price: string;
+  amountCents: number;
+  suffix: string;
   activatePlus: boolean;
   bonusTokens: number;
+}
+
+interface AppliedCoupon {
+  code: string;
+  discountPercent: number;
+  replacesLoyalty?: boolean;
 }
 
 const COMBO_BUNDLES = [
@@ -49,6 +58,8 @@ const COMBO_BUNDLES = [
     badge: 'BEST VALUE',
     price: '$59.99 / yr',
     loyaltyPrice: '$44.99 / yr',
+    amountCents: 5999,
+    suffix: ' / yr',
     bonusTokens: 50,
     subtitle: 'All Plus features + 50 Cosmic Tokens + 3-day free trial',
   },
@@ -58,6 +69,8 @@ const COMBO_BUNDLES = [
     badge: '1-TIME COMBO',
     price: '$14.99',
     loyaltyPrice: '$11.24',
+    amountCents: 1499,
+    suffix: '',
     bonusTokens: 40,
     subtitle: '1 Month Plus access + 40 Cosmic Tokens',
   },
@@ -67,15 +80,17 @@ const COMBO_BUNDLES = [
     badge: 'FLEXIBLE',
     price: '$9.99 / mo',
     loyaltyPrice: '$7.49 / mo',
+    amountCents: 999,
+    suffix: ' / mo',
     bonusTokens: 15,
     subtitle: 'All Plus features + 15 Cosmic Tokens every month',
   },
 ] as const;
 
 const TOKEN_PACKS = [
-  { id: 'pack_10', tokens: 10, price: '$1.99', tag: 'Pocket' },
-  { id: 'pack_30', tokens: 30, price: '$4.99', tag: 'Popular' },
-  { id: 'pack_100', tokens: 100, price: '$12.99', tag: 'Mega Vault' },
+  { id: 'pack_10', tokens: 10, price: '$1.99', amountCents: 199, tag: 'Pocket' },
+  { id: 'pack_30', tokens: 30, price: '$4.99', amountCents: 499, tag: 'Popular' },
+  { id: 'pack_100', tokens: 100, price: '$12.99', amountCents: 1299, tag: 'Mega Vault' },
 ] as const;
 
 export function PaywallModal({
@@ -102,6 +117,8 @@ export function PaywallModal({
   const [showCouponInput, setShowCouponInput] = useState(false);
   const [couponCode, setCouponCode] = useState('');
   const [couponError, setCouponError] = useState<string | null>(null);
+  const [couponBusy, setCouponBusy] = useState(false);
+  const [appliedCoupon, setAppliedCoupon] = useState<AppliedCoupon | null>(null);
   const [gatewayNotice, setGatewayNotice] = useState<string | null>(null);
   const [legalTab, setLegalTab] = useState<LegalTab | null>(null);
 
@@ -117,11 +134,14 @@ export function PaywallModal({
   const startComboCheckout = () => {
     setGatewayNotice(null);
     setCouponError(null);
+    setAppliedCoupon(null);
     setCheckout({
       productId: activeCombo.id,
       kind: 'combo',
       title: activeCombo.title,
       price: activeComboDisplayPrice,
+      amountCents: activeCombo.amountCents,
+      suffix: activeCombo.suffix,
       activatePlus: true,
       bonusTokens: activeCombo.bonusTokens,
     });
@@ -130,18 +150,21 @@ export function PaywallModal({
   const startTokenCheckout = () => {
     setGatewayNotice(null);
     setCouponError(null);
+    setAppliedCoupon(null);
     setCheckout({
       productId: activePack.id,
       kind: 'tokens',
       title: `${activePack.tokens} Cosmic Tokens`,
       price: activePack.price,
+      amountCents: activePack.amountCents,
+      suffix: '',
       activatePlus: false,
       bonusTokens: activePack.tokens,
     });
   };
 
   const handleApplyCoupon = async () => {
-    if (!checkout) return;
+    if (!checkout || couponBusy) return;
     const trimmed = couponCode.trim().toUpperCase();
     if (!trimmed) {
       setCouponError('Please enter a coupon code.');
@@ -158,16 +181,63 @@ export function PaywallModal({
         });
         setCheckout(null);
         setCouponCode('');
+        setAppliedCoupon(null);
         setShowCouponInput(false);
         onClose();
         return;
       }
     }
 
+    if (!isSignedIn) {
+      setAppliedCoupon(null);
+      setCouponError('Please sign in first to apply a coupon code.');
+      return;
+    }
+
+    const client = getSupabaseClient();
+    if (!client) {
+      setCouponError('Coupon verification is unavailable right now.');
+      return;
+    }
+
+    setCouponBusy(true);
     setCouponError(null);
-    setGatewayNotice(
-      `Coupon "${trimmed}" will be validated and applied at the payment gateway.`
-    );
+    setGatewayNotice(null);
+    try {
+      const { data, error } = await client.rpc('validate_coupon_code', {
+        p_code: trimmed,
+        p_product_id: checkout.productId,
+      });
+      if (error) {
+        setAppliedCoupon(null);
+        setCouponError(error.message || 'Could not verify coupon code.');
+        return;
+      }
+      const res = data as {
+        ok?: boolean;
+        code?: string;
+        discountPercent?: number;
+        replacesLoyalty?: boolean;
+        error?: string;
+      } | null;
+      if (!res?.ok || !res.code || typeof res.discountPercent !== 'number') {
+        setAppliedCoupon(null);
+        setCouponError(res?.error || 'Coupon code is invalid or no longer active.');
+        return;
+      }
+      setAppliedCoupon({
+        code: res.code,
+        discountPercent: res.discountPercent,
+        replacesLoyalty: res.replacesLoyalty,
+      });
+      setCouponCode(res.code);
+      setShowCouponInput(false);
+    } catch {
+      setAppliedCoupon(null);
+      setCouponError('Unable to verify coupon right now.');
+    } finally {
+      setCouponBusy(false);
+    }
   };
 
   const handleClose = () => {
@@ -175,9 +245,21 @@ export function PaywallModal({
     setShowCouponInput(false);
     setCouponCode('');
     setCouponError(null);
+    setAppliedCoupon(null);
     setGatewayNotice(null);
     onClose();
   };
+
+  const discountedTotalDisplay = checkout
+    ? appliedCoupon
+      ? `$${(
+          Math.max(
+            50,
+            Math.round((checkout.amountCents * (100 - appliedCoupon.discountPercent)) / 100)
+          ) / 100
+        ).toFixed(2)}${checkout.suffix}`
+      : checkout.price
+    : '';
 
   return (
     <Modal visible={visible} animationType="slide" onRequestClose={handleClose}>
@@ -202,27 +284,50 @@ export function PaywallModal({
               {checkout ? (
                 <View style={styles.plusCard}>
                   <Text style={styles.plusTitle}>{checkout.title}</Text>
-                  <Text style={styles.comboPrice}>Total: {checkout.price}</Text>
+                  <Text style={styles.comboPrice}>
+                    Total: {discountedTotalDisplay}
+                    {appliedCoupon ? `  (${appliedCoupon.discountPercent}% off)` : ''}
+                  </Text>
+                  {appliedCoupon ? (
+                    <View style={styles.appliedCouponRow}>
+                      <Text style={styles.appliedCouponText}>
+                        Coupon {appliedCoupon.code} applied (-{appliedCoupon.discountPercent}%)
+                        {appliedCoupon.replacesLoyalty ? ' · replaces 25% streak rate' : ''}
+                      </Text>
+                      <Pressable
+                        accessibilityRole="button"
+                        accessibilityLabel="Remove coupon"
+                        onPress={() => {
+                          setAppliedCoupon(null);
+                          setCouponCode('');
+                        }}
+                      >
+                        <Text style={styles.removeCouponText}>Remove</Text>
+                      </Pressable>
+                    </View>
+                  ) : null}
                   <Text style={styles.currentMeta}>
                     {checkout.activatePlus
                       ? `Includes Plus Membership + ${checkout.bonusTokens} Cosmic Tokens`
                       : `Includes ${checkout.bonusTokens} Cosmic Tokens`}
                   </Text>
 
-                  <Pressable
-                    accessibilityRole="button"
-                    accessibilityLabel="Have a coupon?"
-                    style={styles.couponToggle}
-                    onPress={() => {
-                      setShowCouponInput((prev) => !prev);
-                      setCouponError(null);
-                    }}
-                  >
-                    <Ionicons name="pricetag-outline" size={16} color={COLORS.accent} />
-                    <Text style={styles.couponToggleText}>Have a coupon?</Text>
-                  </Pressable>
+                  {!appliedCoupon ? (
+                    <Pressable
+                      accessibilityRole="button"
+                      accessibilityLabel="Have a coupon?"
+                      style={styles.couponToggle}
+                      onPress={() => {
+                        setShowCouponInput((prev) => !prev);
+                        setCouponError(null);
+                      }}
+                    >
+                      <Ionicons name="pricetag-outline" size={16} color={COLORS.accent} />
+                      <Text style={styles.couponToggleText}>Have a coupon?</Text>
+                    </Pressable>
+                  ) : null}
 
-                  {showCouponInput ? (
+                  {showCouponInput && !appliedCoupon ? (
                     <View style={styles.couponBox}>
                       <TextInput
                         style={styles.couponInput}
@@ -230,6 +335,7 @@ export function PaywallModal({
                         placeholder="Enter coupon code"
                         placeholderTextColor={COLORS.textMuted}
                         autoCapitalize="characters"
+                        maxLength={32}
                         value={couponCode}
                         onChangeText={(text) => {
                           setCouponCode(text);
@@ -241,10 +347,11 @@ export function PaywallModal({
                         accessibilityRole="button"
                         accessibilityLabel="Apply coupon code"
                         style={[styles.primaryBtn, { backgroundColor: theme.accent }]}
+                        disabled={couponBusy}
                         onPress={handleApplyCoupon}
                       >
                         <Text style={[styles.primaryBtnText, { color: theme.bg }]}>
-                          Apply Coupon
+                          {couponBusy ? 'Checking...' : 'Apply Coupon'}
                         </Text>
                       </Pressable>
                     </View>
@@ -279,7 +386,7 @@ export function PaywallModal({
                         try {
                           const res = await startPaymentGatewayCheckout({
                             productId: checkout.productId,
-                            couponCode: couponCode.trim() || undefined,
+                            couponCode: appliedCoupon?.code,
                             streakDays: currentStreak,
                           });
                           if (!res.gatewayConfigured) {
@@ -334,6 +441,7 @@ export function PaywallModal({
                     onPress={() => {
                       setCheckout(null);
                       setGatewayNotice(null);
+                      setAppliedCoupon(null);
                       setCouponError(null);
                     }}
                   >
@@ -708,6 +816,30 @@ const styles = StyleSheet.create({
   },
   couponBox: {
     gap: 10,
+  },
+  appliedCouponRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    gap: 8,
+    backgroundColor: COLORS.accentSoft,
+    borderWidth: 1,
+    borderColor: COLORS.accent,
+    borderRadius: 10,
+    paddingHorizontal: 10,
+    paddingVertical: 6,
+  },
+  appliedCouponText: {
+    flex: 1,
+    fontSize: 12,
+    fontWeight: '600',
+    color: COLORS.accent,
+  },
+  removeCouponText: {
+    fontSize: 12,
+    fontWeight: '700',
+    color: COLORS.error,
+    textDecorationLine: 'underline',
   },
   couponInput: {
     minHeight: 46,

@@ -7,6 +7,7 @@ import {
   applySecurityCors,
   checkRateLimit,
   getClientIp,
+  getHeader,
   getSupabaseServiceHeaders,
   isAllowedReturnUrl,
   verifySupabaseBearerUser,
@@ -109,18 +110,86 @@ export default async function handler(req: ApiReqLike, res: ApiResLike) {
 
   // Always verify 20-day streak loyalty eligibility from the database on the server
   const verifiedStreak = auth.userId ? await fetchVerifiedStreakDays(auth.userId) : 0;
-  const isLoyaltyEligible =
-    verifiedStreak >= 20 && Boolean(body.productId?.startsWith('combo_'));
-  const finalAmountCents = isLoyaltyEligible
-    ? Math.round(item.amountCents * 0.75) // 25% loyalty discount at 20-day streak
-    : item.amountCents;
+  const loyaltyPercent =
+    verifiedStreak >= 20 && Boolean(body.productId?.startsWith('combo_')) ? 25 : 0;
+
+  // Validate any coupon strictly on the server (no repeated/stacked discounts)
+  let appliedCouponCode: string | null = null;
+  let couponPercent = 0;
+  const requestedCoupon =
+    typeof body.couponCode === 'string' ? body.couponCode.trim().toUpperCase() : '';
+
+  if (requestedCoupon) {
+    const supabaseUrl =
+      process.env.EXPO_PUBLIC_SUPABASE_URL?.trim() || process.env.SUPABASE_URL?.trim();
+    const serviceRoleKey = process.env.SUPABASE_SERVICE_ROLE_KEY?.trim();
+    const authHeader = getHeader(req.headers, 'authorization');
+    const bearer = authHeader?.replace(/^Bearer\s+/i, '').trim() ?? '';
+
+    if (!supabaseUrl || !serviceRoleKey || !bearer) {
+      res.status(401).json({ gatewayConfigured: true, error: 'Please sign in to apply a coupon code.' });
+      return;
+    }
+
+    const couponRes = await fetch(`${supabaseUrl}/rest/v1/rpc/validate_coupon_code`, {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        Authorization: `Bearer ${bearer}`,
+        apikey: serviceRoleKey,
+      },
+      body: JSON.stringify({
+        p_code: requestedCoupon,
+        p_product_id: body.productId,
+      }),
+    });
+
+    if (!couponRes.ok) {
+      res.status(502).json({ gatewayConfigured: true, error: 'Could not validate coupon code.' });
+      return;
+    }
+
+    const couponJson = (await couponRes.json()) as {
+      ok?: boolean;
+      code?: string;
+      discountPercent?: number;
+      error?: string;
+    };
+
+    if (!couponJson.ok || !couponJson.code || typeof couponJson.discountPercent !== 'number') {
+      res.status(400).json({
+        gatewayConfigured: true,
+        error: couponJson.error || 'Invalid or expired coupon code.',
+      });
+      return;
+    }
+
+    // Never stack coupon on top of 20-day streak discount — only the single highest discount applies.
+    if (couponJson.discountPercent > loyaltyPercent) {
+      appliedCouponCode = couponJson.code;
+      couponPercent = Math.min(90, Math.max(1, Math.trunc(couponJson.discountPercent)));
+    }
+  }
+
+  const appliedDiscountPercent = Math.max(loyaltyPercent, couponPercent);
+  const usingCoupon = Boolean(appliedCouponCode && couponPercent > loyaltyPercent);
+  const finalAmountCents = Math.max(
+    50,
+    Math.round((item.amountCents * (100 - appliedDiscountPercent)) / 100)
+  );
+  const lineItemLabel = usingCoupon
+    ? `${item.title} (${appliedDiscountPercent}% off · ${appliedCouponCode})`
+    : loyaltyPercent > 0
+    ? `${item.title} (25% 20-Day Streak Loyalty Rate)`
+    : item.title;
 
   const origin = isAllowedReturnUrl(body.returnUrl);
   const form = new URLSearchParams();
   form.set('mode', item.mode);
   form.set('success_url', `${origin}?checkout=success&product=${encodeURIComponent(body.productId!)}`);
   form.set('cancel_url', `${origin}?checkout=canceled`);
-  form.set('allow_promotion_codes', 'true');
+  // Disable Stripe promo code input whenever an app discount is already applied so discounts cannot stack.
+  form.set('allow_promotion_codes', appliedDiscountPercent > 0 ? 'false' : 'true');
   if (auth.userId) {
     form.set('client_reference_id', auth.userId);
     form.set('metadata[user_id]', auth.userId);
@@ -129,13 +198,14 @@ export default async function handler(req: ApiReqLike, res: ApiResLike) {
     form.set('customer_email', auth.email);
   }
   form.set('metadata[product_id]', body.productId!);
+  if (usingCoupon && appliedCouponCode) {
+    form.set('metadata[coupon_code]', appliedCouponCode);
+    form.set('metadata[discount_percent]', String(couponPercent));
+  }
   form.set('line_items[0][quantity]', '1');
   form.set('line_items[0][price_data][currency]', 'usd');
   form.set('line_items[0][price_data][unit_amount]', String(finalAmountCents));
-  form.set(
-    'line_items[0][price_data][product_data][name]',
-    isLoyaltyEligible ? `${item.title} (25% 20-Day Streak Loyalty Rate)` : item.title
-  );
+  form.set('line_items[0][price_data][product_data][name]', lineItemLabel);
 
   if (item.mode === 'subscription' && item.interval) {
     form.set('line_items[0][price_data][recurring][interval]', item.interval);

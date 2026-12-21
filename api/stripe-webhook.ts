@@ -93,10 +93,16 @@ export default async function handler(
     type?: string;
     data?: {
       object?: {
+        id?: string;
         payment_status?: string;
         client_reference_id?: string;
         current_period_end?: number;
-        metadata?: { user_id?: string; product_id?: string };
+        metadata?: {
+          user_id?: string;
+          product_id?: string;
+          coupon_code?: string;
+          discount_percent?: string;
+        };
         subscription_details?: { metadata?: { user_id?: string } };
       };
     };
@@ -170,6 +176,24 @@ export default async function handler(
           body: JSON.stringify({
             p_user_id: userId,
             p_amount: grant.bonusTokens,
+          }),
+        });
+      }
+
+      const usedCoupon = obj?.metadata?.coupon_code?.trim().toUpperCase();
+      const usedDiscount = Number(obj?.metadata?.discount_percent ?? '0');
+      if (usedCoupon && obj?.id) {
+        await fetch(`${supabaseUrl}/rest/v1/rpc/record_coupon_redemption`, {
+          method: 'POST',
+          headers: getSupabaseServiceHeaders(serviceRoleKey, {
+            'Content-Type': 'application/json',
+          }),
+          body: JSON.stringify({
+            p_code: usedCoupon,
+            p_user_id: userId,
+            p_product_id: productId,
+            p_discount_percent: Number.isFinite(usedDiscount) && usedDiscount > 0 ? usedDiscount : 1,
+            p_stripe_session_id: obj.id,
           }),
         });
       }
