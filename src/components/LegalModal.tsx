@@ -98,16 +98,18 @@ export function LegalModal({
                   <Text style={styles.subheading}>1. Information We Collect</Text>
                   <Text style={styles.body}>
                     • Birth Details: Name, date of birth (13+ required), optional birth time, and optional birth city/coordinates used to calculate your Sun, Moon, Rising, Vedic Kundli, and Numerology readings.{'\n'}
-                    • Account Info: Email address or phone number and authentication ID when you sign up via Supabase Auth (Google, Email/Password, or Phone).{'\n'}
+                    • Account Info: Email address or phone number and authentication ID when you sign up via Supabase Auth (Google, Email/Password, or Phone if enabled).{'\n'}
                     • App Activity: Daily check-in streaks, Cosmic Token balance, unlocked insights, reading accuracy votes, referral codes, and Ask the Stars Q&A history (saved so you can revisit past answers).{'\n'}
-                    • Anti-Abuse Hash: A one-way SHA-256 hash of your normalized email or phone number is retained solely to prevent repeat claiming of the one-time 15-token signup and referral bonuses after account deletion.
+                    • Anti-Abuse & Coupon Records: A one-way SHA-256 hash of your normalized email or phone number is retained solely to prevent repeat claiming of one-time signup/referral bonuses and single-use promo coupons after account deletion (plus anonymized paid coupon redemption metadata without plaintext email/phone).
                   </Text>
                   <Text style={styles.subheading}>2. Third-Party Services</Text>
                   <Text style={styles.body}>
+                    We do not sell your personal information. Service providers include:{'\n'}
                     • Supabase: Cloud authentication, Edge Functions, and RLS-protected PostgreSQL storage.{'\n'}
+                    • Vercel: Web hosting and optional serverless API routes.{'\n'}
                     • AI Providers (Groq / Google Gemini / OpenAI): Processes your Ask the Stars questions and sign context to generate responses.{'\n'}
                     • Payment Providers (Google Play Billing / Apple StoreKit / RevenueCat / Stripe): Payment processing (we never store your full card number).{'\n'}
-                    • OpenStreetMap Nominatim / Komoot Photon: Geocodes optional birth city searches into coordinates.
+                    • OpenStreetMap Nominatim / Komoot Photon / MyMemory: Geocodes optional birth city searches and translates fallback reading text.
                   </Text>
                   <Text style={styles.subheading}>3. Age Requirement, Deletion & Contact</Text>
                   <Text style={styles.body}>
