@@ -88,8 +88,11 @@ function checkRateLimit(
   return { allowed: true, retryAfterSec: 0 };
 }
 
-function getSupabaseServiceHeaders(serviceRoleKey: string): Record<string, string> {
-  const headers: Record<string, string> = { apikey: serviceRoleKey };
+function getSupabaseServiceHeaders(
+  serviceRoleKey: string,
+  extra: Record<string, string> = {}
+): Record<string, string> {
+  const headers: Record<string, string> = { apikey: serviceRoleKey, ...extra };
   if (!serviceRoleKey.startsWith("sb_secret_")) {
     headers.Authorization = `Bearer ${serviceRoleKey}`;
   }
@@ -99,7 +102,7 @@ function getSupabaseServiceHeaders(serviceRoleKey: string): Record<string, strin
 async function verifyServerEntitlement(
   authHeader: string | null,
   isQuestionRequest: boolean
-): Promise<{ allowed: boolean; reason?: string }> {
+): Promise<{ allowed: boolean; reason?: string; userId?: string }> {
   const supabaseUrl = Deno.env.get("SUPABASE_URL")?.trim();
   const serviceRoleKey = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")?.trim();
 
@@ -138,7 +141,7 @@ async function verifyServerEntitlement(
     if (balance < 5) {
       return { allowed: false, reason: "Each question requires 5 Cosmic Tokens." };
     }
-    return { allowed: true };
+    return { allowed: true, userId: userJson.id };
   }
 
   const subRes = await fetch(
@@ -157,7 +160,7 @@ async function verifyServerEntitlement(
     return { allowed: false, reason: "Your Plus subscription has expired." };
   }
 
-  return { allowed: true };
+  return { allowed: true, userId: userJson.id };
 }
 
 function buildSystemPrompt(language?: string): string {
@@ -399,6 +402,39 @@ Deno.serve(async (req: Request) => {
           }
         } catch {
           // Ignore spend RPC failure cleanly
+        }
+      }
+
+      if (supabaseUrl && serviceRoleKey && entitlement.userId) {
+        const normalizedPeriod =
+          body.period === "weekly" || body.period === "monthly" ? body.period : "daily";
+        const normalizedLang =
+          body.language === "hi" || body.language === "es" || body.language === "fr"
+            ? body.language
+            : "en";
+        const savedAnswer = (parsed.answer || parsed.vibeCheck || "").trim();
+        const trimmedQuestion = (body.question ?? "").trim().slice(0, 280);
+
+        if (savedAnswer && trimmedQuestion) {
+          await fetch(`${supabaseUrl}/rest/v1/ai_questions`, {
+            method: "POST",
+            headers: getSupabaseServiceHeaders(serviceRoleKey, {
+              "Content-Type": "application/json",
+              Prefer: "return=minimal",
+            }),
+            body: JSON.stringify({
+              user_id: entitlement.userId,
+              sign: body.sign.toLowerCase(),
+              period: normalizedPeriod,
+              language: normalizedLang,
+              question: trimmedQuestion,
+              answer: savedAnswer,
+              pun: parsed.pun?.trim() || null,
+              receipts: parsed.receipts?.trim() || null,
+              provider,
+              tokens_cost: 5,
+            }),
+          }).catch(() => {});
         }
       }
     }

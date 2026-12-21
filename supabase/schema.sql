@@ -391,7 +391,38 @@ create policy "Anyone can read daily readings"
   on public.daily_readings for select
   using (true);
 
--- 11. Least-Privilege Function Execution Grants
+-- 11. Saved "Ask the Stars" Q&A History (Written server-side only after token verification)
+create table if not exists public.ai_questions (
+  id uuid primary key default gen_random_uuid(),
+  user_id uuid not null references auth.users (id) on delete cascade,
+  sign text not null,
+  period text not null check (period in ('daily', 'weekly', 'monthly')),
+  language text not null default 'en' check (language in ('en', 'hi', 'es', 'fr')),
+  question text not null check (char_length(trim(question)) > 0 and char_length(question) <= 280),
+  answer text not null,
+  pun text,
+  receipts text,
+  provider text not null default 'groq',
+  tokens_cost integer not null default 5 check (tokens_cost >= 0),
+  created_at timestamptz not null default now()
+);
+
+create index if not exists idx_ai_questions_user_created_at
+  on public.ai_questions (user_id, created_at desc);
+
+alter table public.ai_questions enable row level security;
+
+create policy "Users can view their own AI questions"
+  on public.ai_questions for select
+  to authenticated
+  using ((select auth.uid()) = user_id);
+
+create policy "Users can delete their own AI questions"
+  on public.ai_questions for delete
+  to authenticated
+  using ((select auth.uid()) = user_id);
+
+-- 12. Least-Privilege Function Execution Grants
 revoke all on function public.handle_new_auth_user() from public, anon, authenticated;
 revoke all on function public.protect_sensitive_profile_columns() from public, anon, authenticated;
 revoke all on function public.delete_own_account() from public, anon;

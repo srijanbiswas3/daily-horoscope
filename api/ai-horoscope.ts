@@ -54,7 +54,7 @@ interface ReqLike {
 async function verifyServerEntitlement(
   authHeader: string | undefined,
   isQuestionRequest: boolean
-): Promise<{ allowed: boolean; reason?: string }> {
+): Promise<{ allowed: boolean; reason?: string; userId?: string }> {
   const supabaseUrl =
     process.env.EXPO_PUBLIC_SUPABASE_URL?.trim() || process.env.SUPABASE_URL?.trim();
   const serviceRoleKey = process.env.SUPABASE_SERVICE_ROLE_KEY?.trim();
@@ -98,7 +98,7 @@ async function verifyServerEntitlement(
     if (balance < 5) {
       return { allowed: false, reason: 'Each question requires 5 Cosmic Tokens.' };
     }
-    return { allowed: true };
+    return { allowed: true, userId: userJson.id };
   }
 
   const subRes = await fetch(
@@ -119,7 +119,7 @@ async function verifyServerEntitlement(
     return { allowed: false, reason: 'Your Plus subscription has expired.' };
   }
 
-  return { allowed: true };
+  return { allowed: true, userId: userJson.id };
 }
 
 interface ResLike {
@@ -297,6 +297,7 @@ export default async function handler(req: ReqLike, res: ResLike) {
   const userPrompt = buildUserPrompt(body);
 
   try {
+    const provider: 'groq' | 'gemini' = groqKey ? 'groq' : 'gemini';
     const rawJson = groqKey
       ? await callGroq(groqKey, systemPrompt, userPrompt)
       : await callGemini(geminiKey!, systemPrompt, userPrompt);
@@ -305,7 +306,8 @@ export default async function handler(req: ReqLike, res: ResLike) {
 
     let tokensRemaining: number | undefined;
     if (isQuestion && authHeader) {
-      const supabaseUrl = process.env.EXPO_PUBLIC_SUPABASE_URL?.trim();
+      const supabaseUrl =
+        process.env.EXPO_PUBLIC_SUPABASE_URL?.trim() || process.env.SUPABASE_URL?.trim();
       const serviceRoleKey = process.env.SUPABASE_SERVICE_ROLE_KEY?.trim();
       const bearer = authHeader.replace(/^Bearer\s+/i, '').trim();
       if (supabaseUrl && serviceRoleKey && bearer) {
@@ -340,10 +342,44 @@ export default async function handler(req: ReqLike, res: ResLike) {
           // If RPC call fails, fall back cleanly
         }
       }
+
+      if (supabaseUrl && serviceRoleKey && entitlement.userId) {
+        const normalizedPeriod =
+          body.period === 'weekly' || body.period === 'monthly' ? body.period : 'daily';
+        const normalizedLang =
+          body.language === 'hi' || body.language === 'es' || body.language === 'fr'
+            ? body.language
+            : 'en';
+        const savedAnswer = (parsed.answer || parsed.vibeCheck || '').trim();
+        const trimmedQuestion = (body.question ?? '').trim().slice(0, 280);
+
+        if (savedAnswer && trimmedQuestion) {
+          await fetch(`${supabaseUrl}/rest/v1/ai_questions`, {
+            method: 'POST',
+            headers: getSupabaseServiceHeaders(serviceRoleKey, {
+              'Content-Type': 'application/json',
+              Prefer: 'return=minimal',
+            }),
+            body: JSON.stringify({
+              user_id: entitlement.userId,
+              sign: body.sign.toLowerCase(),
+              period: normalizedPeriod,
+              language: normalizedLang,
+              question: trimmedQuestion,
+              answer: savedAnswer,
+              pun: parsed.pun?.trim() || null,
+              receipts: parsed.receipts?.trim() || null,
+              provider,
+              tokens_cost: 5,
+            }),
+          }).catch(() => {});
+        }
+      }
     }
 
     res.status(200).json({
       aiConfigured: true,
+      provider,
       ...parsed,
       ...(typeof tokensRemaining === 'number' ? { tokensRemaining } : {}),
     });
