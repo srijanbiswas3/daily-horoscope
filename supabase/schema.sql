@@ -283,8 +283,10 @@ language plpgsql
 set search_path = public
 as $$
 begin
-  -- Only block direct client-role writes; SECURITY DEFINER RPCs and service_role bypass this check
-  if current_setting('role', true) = 'authenticated' then
+  -- Use current_user (NOT current_setting('role', true)):
+  -- In PostgREST, current_setting('role', true) remains 'authenticated' even inside
+  -- SECURITY DEFINER RPCs, which silently reverted token deductions, streaks, and referrals.
+  if current_user in ('authenticated', 'anon') then
     if tg_op = 'INSERT' then
       new.tokens_balance := 0;
       new.total_readings_count := 0;
