@@ -859,3 +859,64 @@ begin
 end;
 $$;
 revoke all on function public.is_disposable_email(text) from public, anon, authenticated;
+
+-- Admin-only analytics views (security_invoker + revoked from public/anon/authenticated)
+create or replace view public.admin_daily_metrics
+with (security_invoker = true) as
+select
+  created_at::date as day,
+  count(distinct distinct_id) as dau,
+  count(*) as total_events,
+  count(*) filter (where event = 'reading_viewed') as readings_viewed,
+  count(*) filter (where event = 'ai_question_asked') as ai_questions,
+  count(*) filter (where event = 'paywall_opened') as paywall_opens,
+  count(*) filter (where event = 'coupon_applied') as coupons_applied,
+  count(*) filter (where event = 'token_spent') as tokens_spent,
+  count(*) filter (where event = 'share_tapped') as shares,
+  count(*) filter (where event = 'streak_checkin') as checkins,
+  count(*) filter (where event = 'auth_success') as auth_successes
+from public.analytics_events
+where created_at >= now() - interval '90 days'
+group by created_at::date
+order by day desc;
+
+create or replace view public.admin_retention_cohorts
+with (security_invoker = true) as
+with first_seen as (
+  select distinct_id, min(created_at::date) as cohort_date
+  from public.analytics_events
+  group by distinct_id
+),
+activity as (
+  select distinct distinct_id, created_at::date as active_date
+  from public.analytics_events
+)
+select
+  f.cohort_date,
+  count(distinct f.distinct_id) as cohort_size,
+  count(distinct a.distinct_id) filter (where a.active_date = f.cohort_date + 1) as d1_users,
+  round(100.0 * count(distinct a.distinct_id) filter (where a.active_date = f.cohort_date + 1) / nullif(count(distinct f.distinct_id), 0), 1) as d1_pct,
+  count(distinct a.distinct_id) filter (where a.active_date = f.cohort_date + 7) as d7_users,
+  round(100.0 * count(distinct a.distinct_id) filter (where a.active_date = f.cohort_date + 7) / nullif(count(distinct f.distinct_id), 0), 1) as d7_pct,
+  count(distinct a.distinct_id) filter (where a.active_date = f.cohort_date + 30) as d30_users,
+  round(100.0 * count(distinct a.distinct_id) filter (where a.active_date = f.cohort_date + 30) / nullif(count(distinct f.distinct_id), 0), 1) as d30_pct
+from first_seen f
+left join activity a on a.distinct_id = f.distinct_id
+group by f.cohort_date
+order by f.cohort_date desc;
+
+create or replace view public.admin_feature_breakdown
+with (security_invoker = true) as
+select
+  event,
+  coalesce(platform, 'unknown') as platform,
+  count(*) as total_count,
+  count(distinct distinct_id) as unique_users
+from public.analytics_events
+where created_at >= now() - interval '30 days'
+group by event, coalesce(platform, 'unknown')
+order by total_count desc;
+
+revoke all on public.admin_daily_metrics from public, anon, authenticated;
+revoke all on public.admin_retention_cohorts from public, anon, authenticated;
+revoke all on public.admin_feature_breakdown from public, anon, authenticated;
