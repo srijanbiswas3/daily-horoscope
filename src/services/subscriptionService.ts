@@ -213,25 +213,19 @@ export async function loadUnlockedTargets(
             unlockedAt: row.created_at ? new Date(row.created_at).getTime() : Date.now(),
           }));
 
-        const mergedMap = new Map<string, number>();
-        for (const e of [...localEntries, ...cloudEntries]) {
-          const prev = mergedMap.get(e.key) ?? 0;
-          if (e.unlockedAt >= prev) mergedMap.set(e.key, e.unlockedAt);
-        }
-        const mergedEntries: LocalUnlockEntry[] = Array.from(mergedMap.entries()).map(
-          ([key, unlockedAt]) => ({ key, unlockedAt })
-        );
-
+        // Trust server-verified unlocks strictly for signed-in users so local storage edits cannot grant free unlocks.
         try {
           const raw = await AsyncStorage.getItem(UNLOCKS_STORAGE_KEY);
           const parsed = raw ? (JSON.parse(raw) as Record<string, (string | LocalUnlockEntry)[]>) : {};
-          parsed[feature] = mergedEntries;
+          parsed[feature] = cloudEntries;
           await AsyncStorage.setItem(UNLOCKS_STORAGE_KEY, JSON.stringify(parsed));
         } catch {
           // Ignore cache write errors
         }
-        return mergedEntries.map((e) => e.key);
+        return Array.from(new Set(cloudEntries.map((e) => e.key)));
       }
+      // Fail closed on cloud fetch errors for signed-in users.
+      return [];
     }
   }
 
@@ -286,6 +280,10 @@ export async function addCosmicTokens(
   amount: number,
   userId?: string | null
 ): Promise<number> {
+  // Server-backed accounts cannot mint tokens client-side; return verified server balance unless in dev mode.
+  if (userId && getSupabaseClient() && !isDevMode()) {
+    return loadTokenBalance(userId);
+  }
   const current = await loadTokenBalance(userId);
   return persistTokenBalance(current + amount, userId);
 }

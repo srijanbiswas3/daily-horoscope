@@ -148,18 +148,20 @@ export function PaywallModal({
       return;
     }
 
-    const devCode = getConfiguredCouponCode();
-    if (devCode && trimmed === devCode) {
-      setCouponError(null);
-      await onRedeemSuccess({
-        activatePlus: checkout.activatePlus,
-        bonusTokens: checkout.bonusTokens,
-      });
-      setCheckout(null);
-      setCouponCode('');
-      setShowCouponInput(false);
-      onClose();
-      return;
+    if (isDevMode()) {
+      const devCode = getConfiguredCouponCode();
+      if (devCode && trimmed === devCode) {
+        setCouponError(null);
+        await onRedeemSuccess({
+          activatePlus: checkout.activatePlus,
+          bonusTokens: checkout.bonusTokens,
+        });
+        setCheckout(null);
+        setCouponCode('');
+        setShowCouponInput(false);
+        onClose();
+        return;
+      }
     }
 
     setCouponError(null);

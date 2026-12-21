@@ -3,11 +3,18 @@
 // 2) On cache miss, uses NAVAMSHA_API_KEY, PROKERALA_CLIENT_ID/SECRET, GEMINI_API_KEY, or OPENAI_API_KEY,
 //    then caches the reading in Supabase so 1 generation serves all users for that sign+system+day.
 
-import { getSupabaseServiceHeaders } from './_security';
+import {
+  applySecurityCors,
+  checkRateLimit,
+  getClientIp,
+  getSupabaseServiceHeaders,
+} from './_security';
 
 interface ReqLike {
   method?: string;
+  headers?: Record<string, string | string[] | undefined>;
   query?: Record<string, string | undefined>;
+  socket?: { remoteAddress?: string };
 }
 
 interface ResLike {
@@ -155,12 +162,24 @@ async function generateWithAi(params: {
 }
 
 export default async function handler(req: ReqLike, res: ResLike) {
-  res.setHeader('Access-Control-Allow-Origin', '*');
-  res.setHeader('Access-Control-Allow-Methods', 'GET, OPTIONS');
-  res.setHeader('Access-Control-Allow-Headers', 'Content-Type, Authorization');
+  applySecurityCors(req, res, 'GET, OPTIONS');
+  res.setHeader('Cache-Control', 'public, max-age=300');
 
   if (req.method === 'OPTIONS') {
     res.status(204).end();
+    return;
+  }
+
+  if (req.method !== 'GET') {
+    res.status(405).json({ commercialConfigured: false, error: 'Method not allowed' });
+    return;
+  }
+
+  const ip = getClientIp(req);
+  const limit = checkRateLimit(`comm:${ip}`, 30, 60_000);
+  if (!limit.allowed) {
+    res.setHeader('Retry-After', String(limit.retryAfterSec));
+    res.status(429).json({ commercialConfigured: true, error: 'Too many requests. Please slow down.' });
     return;
   }
 
@@ -187,11 +206,11 @@ export default async function handler(req: ReqLike, res: ResLike) {
   const geminiKey = process.env.GEMINI_API_KEY?.trim();
   const openaiKey = process.env.OPENAI_API_KEY?.trim();
 
-  // 1. Check Supabase cache first (for English; non-English falls through to localized AI generation)
-  if (supabaseUrl && serviceKey && language === 'en') {
+  // 1. Check Supabase cache first for ALL languages (prevents un-cached non-English AI quota drain)
+  if (supabaseUrl && serviceKey) {
     try {
       const cacheRes = await fetch(
-        `${supabaseUrl.replace(/\/$/, '')}/rest/v1/daily_readings?select=reading_text,provider&reading_date=eq.${readingDate}&system=eq.${system}&sign=eq.${sign}&period=eq.${period}&limit=1`,
+        `${supabaseUrl.replace(/\/$/, '')}/rest/v1/daily_readings?select=reading_text,provider&reading_date=eq.${readingDate}&system=eq.${system}&sign=eq.${sign}&period=eq.${period}&language=eq.${language}&limit=1`,
         {
           headers: getSupabaseServiceHeaders(serviceKey),
         }
@@ -313,8 +332,8 @@ export default async function handler(req: ReqLike, res: ResLike) {
       return;
     }
 
-    // Store in Supabase cache so all users of this sign+system+day share 1 generation
-    if (supabaseUrl && serviceKey && language === 'en') {
+    // Store in Supabase cache so all users of this sign+system+period+language+day share 1 generation
+    if (supabaseUrl && serviceKey) {
       await fetch(`${supabaseUrl.replace(/\/$/, '')}/rest/v1/daily_readings`, {
         method: 'POST',
         headers: getSupabaseServiceHeaders(serviceKey, {
@@ -326,6 +345,7 @@ export default async function handler(req: ReqLike, res: ResLike) {
           system,
           sign,
           period,
+          language,
           reading_text: readingText,
           provider,
         }),

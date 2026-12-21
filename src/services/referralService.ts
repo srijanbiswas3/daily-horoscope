@@ -53,21 +53,22 @@ export async function getOrCreateReferralCode(userId?: string | null): Promise<s
 }
 
 export async function hasRedeemedReferral(userId?: string | null): Promise<boolean> {
-  if (userId) {
-    const supabase = getSupabaseClient();
-    if (supabase) {
-      const { data } = await supabase
-        .from('profiles')
-        .select('referred_by')
-        .eq('id', userId)
-        .maybeSingle();
-      if (data?.referred_by) {
-        await AsyncStorage.setItem(REDEEMED_REF_KEY, 'true');
-        return true;
-      }
+  if (!userId) return false;
+  const scopedKey = `${REDEEMED_REF_KEY}:${userId}`;
+  const supabase = getSupabaseClient();
+  if (supabase) {
+    const { data } = await supabase
+      .from('profiles')
+      .select('referred_by')
+      .eq('id', userId)
+      .maybeSingle();
+    if (data?.referred_by) {
+      await AsyncStorage.setItem(scopedKey, 'true');
+      return true;
     }
+    return false;
   }
-  return (await AsyncStorage.getItem(REDEEMED_REF_KEY)) === 'true';
+  return (await AsyncStorage.getItem(scopedKey)) === 'true';
 }
 
 export async function redeemReferralCode(
@@ -100,7 +101,7 @@ export async function redeemReferralCode(
     if (!result?.ok) {
       return { ok: false, message: result?.error ?? 'Could not redeem referral code.' };
     }
-    await AsyncStorage.setItem(REDEEMED_REF_KEY, 'true');
+    await AsyncStorage.setItem(`${REDEEMED_REF_KEY}:${userId}`, 'true');
     return {
       ok: true,
       message: 'Referral applied! Both you and your friend received +5 Cosmic Tokens.',

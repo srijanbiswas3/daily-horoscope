@@ -14,7 +14,7 @@
     "preview": {
       "distribution": "internal",
       "env": {
-        "EXPO_PUBLIC_ENABLE_DEV_TOOLS": "true"
+        "EXPO_PUBLIC_ENABLE_DEV_TOOLS": "false"
       },
       "android": {
         "buildType": "apk"

@@ -99,20 +99,34 @@ function getSupabaseServiceHeaders(
   return headers;
 }
 
+function asCleanString(value: unknown, maxLen: number): string {
+  return typeof value === "string" ? value.trim().slice(0, maxLen) : "";
+}
+
+function asCleanStringArray(value: unknown, maxItems: number, maxItemLen: number): string[] {
+  if (!Array.isArray(value)) return [];
+  return value
+    .filter((item): item is string => typeof item === "string")
+    .map((item) => item.trim().slice(0, maxItemLen))
+    .filter(Boolean)
+    .slice(0, maxItems);
+}
+
 async function verifyServerEntitlement(
   authHeader: string | null,
   isQuestionRequest: boolean
-): Promise<{ allowed: boolean; reason?: string; userId?: string }> {
+): Promise<{ allowed: boolean; status?: number; reason?: string; userId?: string }> {
   const supabaseUrl = Deno.env.get("SUPABASE_URL")?.trim();
   const serviceRoleKey = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")?.trim();
 
+  // Fail closed if server auth verification is misconfigured
   if (!supabaseUrl || !serviceRoleKey) {
-    return { allowed: true };
+    return { allowed: false, status: 503, reason: "Service verification unavailable." };
   }
 
   const token = authHeader?.replace(/^Bearer\s+/i, "").trim();
   if (!token) {
-    return { allowed: false, reason: "Sign in required." };
+    return { allowed: false, status: 403, reason: "Sign in required." };
   }
 
   const userRes = await fetch(`${supabaseUrl}/auth/v1/user`, {
@@ -312,29 +326,70 @@ Deno.serve(async (req: Request) => {
     );
   }
 
-  let body: RequestBody;
+  let rawBody: Record<string, unknown>;
   try {
-    body = (await req.json()) as RequestBody;
+    const parsed = await req.json();
+    if (!parsed || typeof parsed !== "object" || Array.isArray(parsed)) {
+      return jsonResponse({ aiConfigured: true, error: "Invalid JSON request body" }, 400);
+    }
+    rawBody = parsed as Record<string, unknown>;
   } catch {
     return jsonResponse({ aiConfigured: true, error: "Invalid JSON request body" }, 400);
   }
 
-  if (!body.sign || !body.liveHoroscopeText) {
+  const sign = asCleanString(rawBody.sign, 24);
+  const liveHoroscopeText = asCleanString(rawBody.liveHoroscopeText, 1500);
+  if (!sign || !liveHoroscopeText) {
     return jsonResponse({ aiConfigured: true, error: "Missing sign or liveHoroscopeText" }, 400);
   }
 
-  if (body.question && body.question.length > 280) {
-    body.question = body.question.slice(0, 280);
-  }
-  if (body.liveHoroscopeText.length > 1500) {
-    body.liveHoroscopeText = body.liveHoroscopeText.slice(0, 1500);
-  }
+  const rawPeriod = asCleanString(rawBody.period, 16);
+  const period =
+    rawPeriod === "weekly" || rawPeriod === "monthly" ? rawPeriod : "daily";
+  const rawLang = asCleanString(rawBody.language, 8);
+  const language = ["en", "hi", "es", "fr"].includes(rawLang) ? rawLang : "en";
+
+  const body: RequestBody = {
+    sign,
+    liveHoroscopeText,
+    period,
+    language,
+    element: asCleanString(rawBody.element, 24),
+    rulingPlanet: asCleanString(rawBody.rulingPlanet, 24),
+    quality: asCleanString(rawBody.quality, 24),
+    name: asCleanString(rawBody.name, 60) || "Friend",
+    bday: asCleanString(rawBody.bday, 20),
+    dob: asCleanString(rawBody.dob, 20),
+    time: asCleanString(rawBody.time, 16),
+    birthTime: asCleanString(rawBody.birthTime, 16),
+    birthPlace: asCleanString(rawBody.birthPlace, 100),
+    lifePath: typeof rawBody.lifePath === "number" && Number.isFinite(rawBody.lifePath) ? rawBody.lifePath : undefined,
+    destinyNumber: typeof rawBody.destinyNumber === "number" && Number.isFinite(rawBody.destinyNumber) ? rawBody.destinyNumber : undefined,
+    natalSummary: asCleanString(rawBody.natalSummary, 600),
+    activeTransits: asCleanStringArray(rawBody.activeTransits, 10, 80),
+    question: asCleanString(rawBody.question, 280),
+  };
 
   const authHeader = req.headers.get("authorization");
-  const isQuestion = Boolean(body.question && body.question.trim().length > 0);
+  const isQuestion = Boolean(body.question && body.question.length > 0);
   const entitlement = await verifyServerEntitlement(authHeader, isQuestion);
   if (!entitlement.allowed) {
-    return jsonResponse({ aiConfigured: true, error: entitlement.reason }, 403);
+    return jsonResponse(
+      { aiConfigured: true, error: entitlement.reason },
+      entitlement.status ?? 403
+    );
+  }
+
+  // Per-user rate limit (survives cold starts for Q&A via public.ai_questions count)
+  if (entitlement.userId) {
+    const userLimit = checkRateLimit(`ai-user:${entitlement.userId}`, 10, 60_000);
+    if (!userLimit.allowed) {
+      return jsonResponse(
+        { aiConfigured: true, error: "Too many requests. Please wait a moment." },
+        429,
+        { "Retry-After": String(userLimit.retryAfterSec) }
+      );
+    }
   }
 
   const groqKey = Deno.env.get("GROQ_API_KEY")?.trim();
@@ -351,6 +406,32 @@ Deno.serve(async (req: Request) => {
   const supabaseUrl = Deno.env.get("SUPABASE_URL")?.trim();
   const serviceRoleKey = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")?.trim();
   const bearer = authHeader?.replace(/^Bearer\s+/i, "").trim() ?? "";
+
+  // Cross-instance DB-backed Q&A throttle (checked BEFORE charging tokens)
+  if (isQuestion && supabaseUrl && serviceRoleKey && entitlement.userId) {
+    try {
+      const minuteAgo = new Date(Date.now() - 60_000).toISOString();
+      const rateRes = await fetch(
+        `${supabaseUrl}/rest/v1/ai_questions?select=id&user_id=eq.${encodeURIComponent(entitlement.userId)}&created_at=gte.${encodeURIComponent(minuteAgo)}`,
+        {
+          headers: getSupabaseServiceHeaders(serviceRoleKey, {
+            Prefer: "count=exact",
+          }),
+        }
+      );
+      const contentRange = rateRes.headers.get("content-range") ?? "";
+      const total = Number(contentRange.split("/")[1] ?? "0");
+      if (Number.isFinite(total) && total >= 5) {
+        return jsonResponse(
+          { aiConfigured: true, error: "Please wait a minute before asking another question." },
+          429,
+          { "Retry-After": "30" }
+        );
+      }
+    } catch {
+      // Do not block valid users on transient count query errors
+    }
+  }
 
   // Charge tokens atomically BEFORE calling upstream AI to stop parallel-request spam races.
   let tokensRemaining: number | undefined;

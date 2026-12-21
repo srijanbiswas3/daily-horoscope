@@ -163,20 +163,84 @@ async function generateWithAi(params: {
   return { text: "", provider: "", errors };
 }
 
-Deno.serve(async (req: Request) => {
-  const corsHeaders = {
-    "Access-Control-Allow-Origin": "*",
+const ALLOWED_ORIGIN_PATTERNS = [
+  /^https:\/\/(astrodrop|daily-horoscope)[a-z0-9-]*\.vercel\.app$/i,
+  /^http:\/\/localhost:\d+$/i,
+  /^http:\/\/127\.0\.0\.1:\d+$/i,
+];
+
+const rateBuckets = new Map<string, { count: number; resetAt: number }>();
+
+function corsHeadersFor(req: Request): Record<string, string> {
+  const origin = req.headers.get("origin");
+  const allowedOrigin =
+    origin && ALLOWED_ORIGIN_PATTERNS.some((re) => re.test(origin))
+      ? origin
+      : "https://astrodrop-app.vercel.app";
+
+  return {
+    "Access-Control-Allow-Origin": allowedOrigin,
     "Access-Control-Allow-Methods": "GET, OPTIONS",
     "Access-Control-Allow-Headers": "Content-Type, Authorization, apikey, x-client-info",
+    "X-Content-Type-Options": "nosniff",
+    "Cache-Control": "public, max-age=300",
+    Vary: "Origin",
   };
-  const jsonResponse = (payload: unknown, status = 200) =>
+}
+
+function checkRateLimit(
+  key: string,
+  maxRequests: number,
+  windowMs: number
+): { allowed: boolean; retryAfterSec: number } {
+  const now = Date.now();
+  if (rateBuckets.size > 2000) {
+    for (const [k, bucket] of rateBuckets.entries()) {
+      if (bucket.resetAt <= now) rateBuckets.delete(k);
+    }
+  }
+  const existing = rateBuckets.get(key);
+  if (!existing || existing.resetAt <= now) {
+    rateBuckets.set(key, { count: 1, resetAt: now + windowMs });
+    return { allowed: true, retryAfterSec: 0 };
+  }
+  if (existing.count >= maxRequests) {
+    return {
+      allowed: false,
+      retryAfterSec: Math.max(1, Math.ceil((existing.resetAt - now) / 1000)),
+    };
+  }
+  existing.count += 1;
+  return { allowed: true, retryAfterSec: 0 };
+}
+
+Deno.serve(async (req: Request) => {
+  const corsHeaders = corsHeadersFor(req);
+  const jsonResponse = (payload: unknown, status = 200, extra: Record<string, string> = {}) =>
     new Response(JSON.stringify(payload), {
       status,
-      headers: { ...corsHeaders, "Content-Type": "application/json" },
+      headers: { ...corsHeaders, "Content-Type": "application/json", ...extra },
     });
 
   if (req.method === "OPTIONS") {
     return new Response(null, { status: 204, headers: corsHeaders });
+  }
+
+  if (req.method !== "GET") {
+    return jsonResponse({ commercialConfigured: false, error: "Method not allowed" }, 405);
+  }
+
+  const ip =
+    req.headers.get("x-forwarded-for")?.split(",")[0].trim() ||
+    req.headers.get("x-real-ip")?.trim() ||
+    "unknown";
+  const limit = checkRateLimit(`comm:${ip}`, 30, 60_000);
+  if (!limit.allowed) {
+    return jsonResponse(
+      { commercialConfigured: true, error: "Too many requests. Please slow down." },
+      429,
+      { "Retry-After": String(limit.retryAfterSec) }
+    );
   }
 
   const url = new URL(req.url);
@@ -200,11 +264,11 @@ Deno.serve(async (req: Request) => {
   const geminiKey = Deno.env.get("GEMINI_API_KEY")?.trim();
   const openaiKey = Deno.env.get("OPENAI_API_KEY")?.trim();
 
-  // 1. Check Supabase cache first (for English; non-English falls through to localized AI generation)
-  if (supabaseUrl && serviceKey && language === "en") {
+  // 1. Check Supabase cache first for ALL languages (prevents un-cached non-English AI quota drain)
+  if (supabaseUrl && serviceKey) {
     try {
       const cacheRes = await fetch(
-        `${supabaseUrl.replace(/\/$/, "")}/rest/v1/daily_readings?select=reading_text,provider&reading_date=eq.${readingDate}&system=eq.${system}&sign=eq.${sign}&period=eq.${period}&limit=1`,
+        `${supabaseUrl.replace(/\/$/, "")}/rest/v1/daily_readings?select=reading_text,provider&reading_date=eq.${readingDate}&system=eq.${system}&sign=eq.${sign}&period=eq.${period}&language=eq.${language}&limit=1`,
         { headers: getSupabaseServiceHeaders(serviceKey) }
       );
       if (cacheRes.ok) {
@@ -321,7 +385,7 @@ Deno.serve(async (req: Request) => {
       });
     }
 
-    if (supabaseUrl && serviceKey && language === "en") {
+    if (supabaseUrl && serviceKey) {
       await fetch(`${supabaseUrl.replace(/\/$/, "")}/rest/v1/daily_readings`, {
         method: "POST",
         headers: getSupabaseServiceHeaders(serviceKey, {
@@ -333,6 +397,7 @@ Deno.serve(async (req: Request) => {
           system,
           sign,
           period,
+          language,
           reading_text: readingText,
           provider,
         }),

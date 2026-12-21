@@ -118,6 +118,7 @@ export async function getHoroscopeReading(
       const liveReading = await provider.fetchHoroscope(request);
       const targetLang = request.language ?? 'en';
       const alreadyLocalized =
+        liveReading.providerName.includes('Groq') ||
         liveReading.providerName.includes('Gemini') ||
         liveReading.providerName.includes('OpenAI');
       if (targetLang !== 'en' && !alreadyLocalized) {

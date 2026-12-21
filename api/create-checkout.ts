@@ -7,6 +7,7 @@ import {
   applySecurityCors,
   checkRateLimit,
   getClientIp,
+  getSupabaseServiceHeaders,
   isAllowedReturnUrl,
   verifySupabaseBearerUser,
 } from './_security';
@@ -35,7 +36,8 @@ const PRODUCT_CATALOG: Record<
 };
 
 async function fetchVerifiedStreakDays(userId: string): Promise<number> {
-  const supabaseUrl = process.env.EXPO_PUBLIC_SUPABASE_URL?.trim();
+  const supabaseUrl =
+    process.env.EXPO_PUBLIC_SUPABASE_URL?.trim() || process.env.SUPABASE_URL?.trim();
   const serviceRoleKey = process.env.SUPABASE_SERVICE_ROLE_KEY?.trim();
   if (!supabaseUrl || !serviceRoleKey) return 0;
 
@@ -43,10 +45,7 @@ async function fetchVerifiedStreakDays(userId: string): Promise<number> {
     const res = await fetch(
       `${supabaseUrl}/rest/v1/profiles?id=eq.${encodeURIComponent(userId)}&select=current_streak`,
       {
-        headers: {
-          apikey: serviceRoleKey,
-          Authorization: `Bearer ${serviceRoleKey}`,
-        },
+        headers: getSupabaseServiceHeaders(serviceRoleKey),
       }
     );
     if (!res.ok) return 0;
@@ -85,7 +84,11 @@ export default async function handler(req: ApiReqLike, res: ApiResLike) {
   }
 
   const auth = await verifySupabaseBearerUser(req);
-  if (auth.configured && !auth.userId) {
+  if (!auth.configured) {
+    res.status(503).json({ gatewayConfigured: true, error: 'Authentication verification unavailable.' });
+    return;
+  }
+  if (!auth.userId) {
     res.status(401).json({ gatewayConfigured: true, error: 'Please sign in before checkout.' });
     return;
   }

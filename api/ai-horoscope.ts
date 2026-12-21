@@ -51,22 +51,35 @@ interface ReqLike {
   body?: unknown;
 }
 
+function asCleanString(value: unknown, maxLen: number): string {
+  return typeof value === 'string' ? value.trim().slice(0, maxLen) : '';
+}
+
+function asCleanStringArray(value: unknown, maxItems: number, maxItemLen: number): string[] {
+  if (!Array.isArray(value)) return [];
+  return value
+    .filter((item): item is string => typeof item === 'string')
+    .map((item) => item.trim().slice(0, maxItemLen))
+    .filter(Boolean)
+    .slice(0, maxItems);
+}
+
 async function verifyServerEntitlement(
   authHeader: string | undefined,
   isQuestionRequest: boolean
-): Promise<{ allowed: boolean; reason?: string; userId?: string }> {
+): Promise<{ allowed: boolean; status?: number; reason?: string; userId?: string }> {
   const supabaseUrl =
     process.env.EXPO_PUBLIC_SUPABASE_URL?.trim() || process.env.SUPABASE_URL?.trim();
   const serviceRoleKey = process.env.SUPABASE_SERVICE_ROLE_KEY?.trim();
 
-  // If server-side verification is not configured yet, allow dev requests
+  // Fail closed if server-side verification is missing
   if (!supabaseUrl || !serviceRoleKey) {
-    return { allowed: true };
+    return { allowed: false, status: 503, reason: 'Service verification unavailable.' };
   }
 
   const token = authHeader?.replace(/^Bearer\s+/i, '').trim();
   if (!token) {
-    return { allowed: false, reason: 'Sign in required.' };
+    return { allowed: false, status: 403, reason: 'Sign in required.' };
   }
 
   const userRes = await fetch(`${supabaseUrl}/auth/v1/user`, {
@@ -257,31 +270,69 @@ export default async function handler(req: ReqLike, res: ResLike) {
     return;
   }
 
-  let body: RequestBody;
+  let rawBody: Record<string, unknown>;
   try {
-    body = (typeof req.body === 'string' ? JSON.parse(req.body) : req.body ?? {}) as RequestBody;
+    const parsed = typeof req.body === 'string' ? JSON.parse(req.body) : req.body ?? {};
+    if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed)) {
+      res.status(400).json({ aiConfigured: true, error: 'Invalid JSON request body' });
+      return;
+    }
+    rawBody = parsed as Record<string, unknown>;
   } catch {
     res.status(400).json({ aiConfigured: true, error: 'Invalid JSON request body' });
     return;
   }
-  if (!body.sign || !body.liveHoroscopeText) {
+
+  const sign = asCleanString(rawBody.sign, 24);
+  const liveHoroscopeText = asCleanString(rawBody.liveHoroscopeText, 1500);
+  if (!sign || !liveHoroscopeText) {
     res.status(400).json({ aiConfigured: true, error: 'Missing sign or liveHoroscopeText' });
     return;
   }
-  if (body.question && body.question.length > 280) {
-    body.question = body.question.slice(0, 280);
-  }
-  if (body.liveHoroscopeText.length > 1500) {
-    body.liveHoroscopeText = body.liveHoroscopeText.slice(0, 1500);
-  }
+
+  const rawPeriod = asCleanString(rawBody.period, 16);
+  const period =
+    rawPeriod === 'weekly' || rawPeriod === 'monthly' ? rawPeriod : 'daily';
+  const rawLang = asCleanString(rawBody.language, 8);
+  const language = ['en', 'hi', 'es', 'fr'].includes(rawLang) ? rawLang : 'en';
+
+  const body: RequestBody = {
+    sign,
+    liveHoroscopeText,
+    period,
+    language,
+    element: asCleanString(rawBody.element, 24),
+    rulingPlanet: asCleanString(rawBody.rulingPlanet, 24),
+    quality: asCleanString(rawBody.quality, 24),
+    name: asCleanString(rawBody.name, 60) || 'Friend',
+    bday: asCleanString(rawBody.bday, 20),
+    dob: asCleanString(rawBody.dob, 20),
+    time: asCleanString(rawBody.time, 16),
+    birthTime: asCleanString(rawBody.birthTime, 16),
+    birthPlace: asCleanString(rawBody.birthPlace, 100),
+    lifePath: typeof rawBody.lifePath === 'number' && Number.isFinite(rawBody.lifePath) ? rawBody.lifePath : undefined,
+    destinyNumber: typeof rawBody.destinyNumber === 'number' && Number.isFinite(rawBody.destinyNumber) ? rawBody.destinyNumber : undefined,
+    natalSummary: asCleanString(rawBody.natalSummary, 600),
+    activeTransits: asCleanStringArray(rawBody.activeTransits, 10, 80),
+    question: asCleanString(rawBody.question, 280),
+  };
 
   const rawAuth = req.headers?.authorization ?? req.headers?.Authorization;
   const authHeader = Array.isArray(rawAuth) ? rawAuth[0] : rawAuth;
-  const isQuestion = Boolean(body.question && body.question.trim().length > 0);
+  const isQuestion = Boolean(body.question && body.question.length > 0);
   const entitlement = await verifyServerEntitlement(authHeader, isQuestion);
   if (!entitlement.allowed) {
-    res.status(403).json({ aiConfigured: true, error: entitlement.reason });
+    res.status(entitlement.status ?? 403).json({ aiConfigured: true, error: entitlement.reason });
     return;
+  }
+
+  if (entitlement.userId) {
+    const userLimit = checkRateLimit(`ai-user:${entitlement.userId}`, 10, 60_000);
+    if (!userLimit.allowed) {
+      res.setHeader('Retry-After', String(userLimit.retryAfterSec));
+      res.status(429).json({ aiConfigured: true, error: 'Too many requests. Please wait a moment.' });
+      return;
+    }
   }
 
   const groqKey = process.env.GROQ_API_KEY?.trim();
@@ -301,6 +352,30 @@ export default async function handler(req: ReqLike, res: ResLike) {
   const serviceRoleKey = process.env.SUPABASE_SERVICE_ROLE_KEY?.trim();
   const bearer = authHeader?.replace(/^Bearer\s+/i, '').trim() ?? '';
 
+  // Cross-instance DB-backed Q&A throttle (checked BEFORE charging tokens)
+  if (isQuestion && supabaseUrl && serviceRoleKey && entitlement.userId) {
+    try {
+      const minuteAgo = new Date(Date.now() - 60_000).toISOString();
+      const rateRes = await fetch(
+        `${supabaseUrl}/rest/v1/ai_questions?select=id&user_id=eq.${encodeURIComponent(entitlement.userId)}&created_at=gte.${encodeURIComponent(minuteAgo)}`,
+        {
+          headers: getSupabaseServiceHeaders(serviceRoleKey, {
+            Prefer: 'count=exact',
+          }),
+        }
+      );
+      const contentRange = rateRes.headers.get('content-range') ?? '';
+      const total = Number(contentRange.split('/')[1] ?? '0');
+      if (Number.isFinite(total) && total >= 5) {
+        res.setHeader('Retry-After', '30');
+        res.status(429).json({ aiConfigured: true, error: 'Please wait a minute before asking another question.' });
+        return;
+      }
+    } catch {
+      // Do not block valid users on transient count query errors
+    }
+  }
+
   // Charge tokens atomically BEFORE calling upstream AI to stop parallel-request spam races.
   let tokensRemaining: number | undefined;
   let chargedTokens = false;
@@ -315,7 +390,7 @@ export default async function handler(req: ReqLike, res: ResLike) {
       body: JSON.stringify({
         p_cost: 5,
         p_feature: 'ai_question',
-        p_target_key: body.sign.toLowerCase(),
+        p_target_key: sign.toLowerCase(),
       }),
     });
     if (!spendRes.ok) {
@@ -363,7 +438,7 @@ export default async function handler(req: ReqLike, res: ResLike) {
           }),
           body: JSON.stringify({
             user_id: entitlement.userId,
-            sign: body.sign.toLowerCase(),
+            sign: sign.toLowerCase(),
             period: normalizedPeriod,
             language: normalizedLang,
             question: trimmedQuestion,

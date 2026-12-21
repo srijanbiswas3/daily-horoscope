@@ -4,13 +4,13 @@
 -- 1. User Profiles & Retention Counters
 create table if not exists public.profiles (
   id uuid primary key references auth.users (id) on delete cascade,
-  name text not null check (char_length(trim(name)) > 0),
+  name text not null check (char_length(trim(name)) > 0 and char_length(name) <= 80),
   dob date,
-  birth_time text,
-  birth_place text,
+  birth_time text check (birth_time is null or char_length(birth_time) <= 16),
+  birth_place text check (birth_place is null or char_length(birth_place) <= 160),
   birth_lat double precision,
   birth_lng double precision,
-  birth_timezone text,
+  birth_timezone text check (birth_timezone is null or char_length(birth_timezone) <= 64),
   total_readings_count integer not null default 0 check (total_readings_count >= 0),
   ai_questions_count integer not null default 0 check (ai_questions_count >= 0),
   tokens_balance integer not null default 15 check (tokens_balance >= 0),
@@ -18,26 +18,32 @@ create table if not exists public.profiles (
   longest_streak integer not null default 0 check (longest_streak >= 0),
   last_checkin_date date,
   referral_code text unique,
-  referred_by uuid references auth.users (id),
+  referred_by uuid references auth.users (id) on delete set null,
   referrals_count integer not null default 0 check (referrals_count >= 0),
   created_at timestamptz not null default now(),
   updated_at timestamptz not null default now()
 );
 
+create index if not exists idx_profiles_referred_by
+  on public.profiles (referred_by);
+
 alter table public.profiles enable row level security;
 
 create policy "Users can view their own profile"
   on public.profiles for select
-  using (auth.uid() = id);
+  to authenticated
+  using ((select auth.uid()) = id);
 
 create policy "Users can insert their own profile"
   on public.profiles for insert
-  with check (auth.uid() = id);
+  to authenticated
+  with check ((select auth.uid()) = id);
 
 create policy "Users can update their own profile"
   on public.profiles for update
-  using (auth.uid() = id)
-  with check (auth.uid() = id);
+  to authenticated
+  using ((select auth.uid()) = id)
+  with check ((select auth.uid()) = id);
 
 -- (Direct profile row DELETE disabled; users must call delete_own_account RPC)
 
@@ -45,7 +51,7 @@ create policy "Users can update their own profile"
 create table if not exists public.reading_feedback (
   id uuid primary key default gen_random_uuid(),
   user_id uuid not null references auth.users (id) on delete cascade,
-  sign text not null,
+  sign text not null check (char_length(trim(sign)) between 1 and 24),
   period text not null check (period in ('daily', 'weekly', 'monthly')),
   reading_date date not null,
   accurate text not null check (accurate in ('yes', 'kinda', 'nope')),
@@ -57,8 +63,9 @@ alter table public.reading_feedback enable row level security;
 
 create policy "Users can manage their own reading feedback"
   on public.reading_feedback for all
-  using (auth.uid() = user_id)
-  with check (auth.uid() = user_id);
+  to authenticated
+  using ((select auth.uid()) = user_id)
+  with check ((select auth.uid()) = user_id);
 
 -- 3. Verified Subscriptions (Read-only for users; written only by server/RevenueCat webhooks)
 create table if not exists public.subscriptions (
@@ -73,7 +80,8 @@ alter table public.subscriptions enable row level security;
 
 create policy "Users can view their own subscription"
   on public.subscriptions for select
-  using (auth.uid() = user_id);
+  to authenticated
+  using ((select auth.uid()) = user_id);
 
 -- 4. Self-Service Account Deletion & Atomic +5/+5 Referral RPCs
 create or replace function public.redeem_referral_code(p_code text)
@@ -193,7 +201,8 @@ alter table public.token_unlocks enable row level security;
 
 create policy "Users can view their own token unlocks"
   on public.token_unlocks for select
-  using (auth.uid() = user_id);
+  to authenticated
+  using ((select auth.uid()) = user_id);
 
 create or replace function public.spend_cosmic_tokens(
   p_cost integer,
@@ -208,12 +217,30 @@ as $$
 declare
   v_me uuid := auth.uid();
   v_remaining integer;
+  v_key text := left(trim(coalesce(p_target_key, '')), 100);
 begin
   if v_me is null then
     return jsonb_build_object('ok', false, 'error', 'Sign in required.');
   end if;
 
   if p_feature = 'theme' then
+    if v_key = '' then
+      return jsonb_build_object('ok', false, 'error', 'Invalid theme key.');
+    end if;
+    if exists (
+      select 1
+      from public.token_unlocks
+      where user_id = v_me
+        and feature = 'theme'
+        and target_key = v_key
+    ) then
+      select tokens_balance into v_remaining from public.profiles where id = v_me;
+      return jsonb_build_object(
+        'ok', true,
+        'alreadyUnlocked', true,
+        'remaining', coalesce(v_remaining, 0)
+      );
+    end if;
     p_cost := 25;
   elsif p_feature in ('ai_question', 'compatibility_match', 'dosha_reveal') then
     p_cost := 5;
@@ -239,7 +266,7 @@ begin
   end if;
 
   insert into public.token_unlocks (user_id, feature, target_key, cost)
-  values (v_me, p_feature, coalesce(p_target_key, ''), p_cost);
+  values (v_me, p_feature, v_key, p_cost);
 
   return jsonb_build_object('ok', true, 'remaining', v_remaining);
 end;
@@ -263,6 +290,9 @@ begin
       new.last_checkin_date := null;
       new.referrals_count := 0;
       new.referred_by := null;
+      if new.referral_code is not null and new.referral_code !~ '^COSMIC-[A-Z0-9]{6}$' then
+        new.referral_code := null;
+      end if;
     else
       new.tokens_balance := old.tokens_balance;
       new.total_readings_count := old.total_readings_count;
@@ -272,6 +302,11 @@ begin
       new.last_checkin_date := old.last_checkin_date;
       new.referrals_count := old.referrals_count;
       new.referred_by := old.referred_by;
+      if old.referral_code is not null then
+        new.referral_code := old.referral_code;
+      elsif new.referral_code is not null and new.referral_code !~ '^COSMIC-[A-Z0-9]{6}$' then
+        new.referral_code := null;
+      end if;
     end if;
   end if;
   return new;
@@ -441,11 +476,22 @@ create table if not exists public.daily_readings (
   system text not null check (system in ('vedic', 'western')),
   sign text not null,
   period text not null check (period in ('daily', 'weekly', 'monthly')),
+  language text not null default 'en' check (language in ('en', 'hi', 'es', 'fr')),
   reading_text text not null,
   provider text not null default 'cosmic-engine',
   created_at timestamptz not null default now(),
-  primary key (reading_date, system, sign, period)
+  primary key (reading_date, system, sign, period, language)
 );
+
+-- Server-only webhook idempotency ledger (prevents Stripe retry double-token grants)
+create table if not exists public.stripe_webhook_events (
+  event_id text primary key,
+  event_type text not null,
+  processed_at timestamptz not null default now()
+);
+
+alter table public.stripe_webhook_events enable row level security;
+revoke all on table public.stripe_webhook_events from public, anon, authenticated;
 
 alter table public.daily_readings enable row level security;
 
@@ -553,3 +599,10 @@ revoke all on function public.redeem_referral_code(text) from public, anon;
 grant execute on function public.redeem_referral_code(text) to authenticated;
 revoke all on function public.spend_cosmic_tokens(integer, text, text) from public, anon;
 grant execute on function public.spend_cosmic_tokens(integer, text, text) to authenticated;
+
+do $$
+begin
+  revoke all on function public.rls_auto_enable() from public, anon, authenticated;
+exception when undefined_function then
+  null;
+end $$;

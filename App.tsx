@@ -44,6 +44,7 @@ import { trackEvent } from './src/services/analyticsService';
 import { loadUserStats } from './src/services/retentionService';
 import {
   addCosmicTokens,
+  isDevMode,
   loadTokenBalance,
   loadVerifiedPlanTier,
   PlanTier,
@@ -295,6 +296,10 @@ export default function App() {
     activatePlus: boolean;
     bonusTokens: number;
   }) => {
+    // Only allow client-side entitlement grants in explicit dev mode; production uses server webhooks.
+    if (!isDevMode()) {
+      return;
+    }
     if (result.activatePlus) {
       await savePlanTier('premium');
       setPlanTier('premium');

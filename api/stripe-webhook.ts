@@ -89,11 +89,15 @@ export default async function handler(
   }
 
   let event: {
+    id?: string;
     type?: string;
     data?: {
       object?: {
         payment_status?: string;
+        client_reference_id?: string;
+        current_period_end?: number;
         metadata?: { user_id?: string; product_id?: string };
+        subscription_details?: { metadata?: { user_id?: string } };
       };
     };
   };
@@ -105,13 +109,37 @@ export default async function handler(
     return;
   }
 
+  // Idempotency guard: claim event.id once in public.stripe_webhook_events so retries cannot double-grant
+  if (event.id) {
+    const claimRes = await fetch(`${supabaseUrl}/rest/v1/stripe_webhook_events`, {
+      method: 'POST',
+      headers: getSupabaseServiceHeaders(serviceRoleKey, {
+        'Content-Type': 'application/json',
+        Prefer: 'return=minimal',
+      }),
+      body: JSON.stringify({
+        event_id: event.id,
+        event_type: event.type ?? 'unknown',
+      }),
+    });
+    if (claimRes.status === 409) {
+      res.status(200).json({ received: true, duplicate: true });
+      return;
+    }
+    if (!claimRes.ok) {
+      res.status(503).json({ error: 'Could not record webhook idempotency' });
+      return;
+    }
+  }
+
+  const obj = event.data?.object;
+
   if (event.type === 'checkout.session.completed') {
-    const session = event.data?.object;
-    const userId = session?.metadata?.user_id;
-    const productId = session?.metadata?.product_id;
+    const userId = obj?.metadata?.user_id || obj?.client_reference_id;
+    const productId = obj?.metadata?.product_id;
     const grant = productId ? PRODUCT_GRANTS[productId] : undefined;
 
-    if (userId && grant && session?.payment_status === 'paid') {
+    if (userId && grant && obj?.payment_status === 'paid') {
       if (grant.activatePlus) {
         const expiresAt = grant.days
           ? new Date(Date.now() + grant.days * 86400000).toISOString()
@@ -145,6 +173,51 @@ export default async function handler(
           }),
         });
       }
+    }
+  } else if (
+    event.type === 'customer.subscription.deleted' ||
+    event.type === 'invoice.payment_failed' ||
+    event.type === 'charge.refunded'
+  ) {
+    const userId = obj?.metadata?.user_id || obj?.subscription_details?.metadata?.user_id;
+    if (userId) {
+      const nextStatus = event.type === 'invoice.payment_failed' ? 'expired' : 'canceled';
+      await fetch(
+        `${supabaseUrl}/rest/v1/subscriptions?user_id=eq.${encodeURIComponent(userId)}`,
+        {
+          method: 'PATCH',
+          headers: getSupabaseServiceHeaders(serviceRoleKey, {
+            'Content-Type': 'application/json',
+            Prefer: 'return=minimal',
+          }),
+          body: JSON.stringify({
+            status: nextStatus,
+            expires_at: new Date().toISOString(),
+            updated_at: new Date().toISOString(),
+          }),
+        }
+      );
+    }
+  } else if (event.type === 'invoice.paid') {
+    const userId = obj?.metadata?.user_id || obj?.subscription_details?.metadata?.user_id;
+    if (userId) {
+      const expiresAt = obj?.current_period_end
+        ? new Date(obj.current_period_end * 1000).toISOString()
+        : new Date(Date.now() + 30 * 86400000).toISOString();
+      await fetch(`${supabaseUrl}/rest/v1/subscriptions?on_conflict=user_id`, {
+        method: 'POST',
+        headers: getSupabaseServiceHeaders(serviceRoleKey, {
+          'Content-Type': 'application/json',
+          Prefer: 'resolution=merge-duplicates',
+        }),
+        body: JSON.stringify({
+          user_id: userId,
+          entitlement: 'plus',
+          status: 'active',
+          expires_at: expiresAt,
+          updated_at: new Date().toISOString(),
+        }),
+      });
     }
   }
 

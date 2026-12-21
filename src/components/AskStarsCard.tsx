@@ -319,8 +319,8 @@ export function AskStarsCard({
             {!isLoggedIn && onRequestAuth
               ? 'Sign in · +15'
               : tokensBalance < TOKEN_COST_PER_QUESTION
-              ? `${tokensBalance} · Get more`
-              : `${tokensBalance} tokens`}
+                ? `${tokensBalance} · Get more`
+                : `${tokensBalance} tokens`}
           </Text>
         </Pressable>
       </View>
@@ -349,6 +349,7 @@ export function AskStarsCard({
           accessibilityLabel="Ask a question about your day"
           placeholder={t.askStars.placeholder}
           placeholderTextColor={COLORS.textMuted}
+          maxLength={280}
           value={question}
           onChangeText={setQuestion}
           returnKeyType="send"
@@ -416,24 +417,24 @@ export function AskStarsCard({
           </Pressable>
           {showHistory
             ? history.map((item) => (
-                <View key={item.id} style={styles.historyItem}>
-                  <View style={styles.historyItemHeader}>
-                    <Text style={styles.historyQuestion} numberOfLines={2}>
-                      {item.question}
-                    </Text>
-                    <Pressable
-                      accessibilityRole="button"
-                      accessibilityLabel="Delete saved answer"
-                      onPress={() => void handleDeleteHistoryItem(item.id)}
-                      hitSlop={8}
-                    >
-                      <Ionicons name="trash-outline" size={14} color={COLORS.textMuted} />
-                    </Pressable>
-                  </View>
-                  <Text style={styles.historyAnswer}>{item.answer}</Text>
-                  {item.pun ? <Text style={styles.punText}>✨ {item.pun}</Text> : null}
+              <View key={item.id} style={styles.historyItem}>
+                <View style={styles.historyItemHeader}>
+                  <Text style={styles.historyQuestion} numberOfLines={2}>
+                    {item.question}
+                  </Text>
+                  <Pressable
+                    accessibilityRole="button"
+                    accessibilityLabel="Delete saved answer"
+                    onPress={() => void handleDeleteHistoryItem(item.id)}
+                    hitSlop={8}
+                  >
+                    <Ionicons name="trash-outline" size={14} color={COLORS.textMuted} />
+                  </Pressable>
                 </View>
-              ))
+                <Text style={styles.historyAnswer}>{item.answer}</Text>
+                {item.pun ? <Text style={styles.punText}>✨ {item.pun}</Text> : null}
+              </View>
+            ))
             : null}
         </View>
       ) : null}
