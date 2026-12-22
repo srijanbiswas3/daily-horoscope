@@ -1,6 +1,7 @@
 import { Ionicons } from '@expo/vector-icons';
 import React, { useEffect, useState } from 'react';
 import {
+  Alert,
   Platform,
   Pressable,
   ScrollView,
@@ -314,7 +315,7 @@ export function ProfileScreen({
     onAuthChanged();
   };
 
-  const handleDeleteAccount = async () => {
+  const performDeleteAccount = async () => {
     const client = getSupabaseClient();
     if (!client) return;
     const { error } = await client.rpc('delete_own_account');
@@ -325,6 +326,25 @@ export function ProfileScreen({
     await client.auth.signOut();
     setStatusMessage('Your cloud account has been deleted.');
     onAuthChanged();
+  };
+
+  const handleDeleteAccount = () => {
+    const confirmMsg =
+      'Permanently delete your AstroDrop account, profile, tokens, streaks, and saved Q&A history? This cannot be undone.';
+    if (Platform.OS === 'web' && typeof window !== 'undefined' && typeof window.confirm === 'function') {
+      if (window.confirm(confirmMsg)) {
+        void performDeleteAccount();
+      }
+      return;
+    }
+    Alert.alert('Delete Account?', confirmMsg, [
+      { text: 'Cancel', style: 'cancel' },
+      {
+        text: 'Delete',
+        style: 'destructive',
+        onPress: () => void performDeleteAccount(),
+      },
+    ]);
   };
 
   const handleClearCache = async () => {
@@ -436,6 +456,7 @@ export function ProfileScreen({
           value={birthPlace}
           latitude={birthLat}
           longitude={birthLng}
+          timezone={birthTimezone}
           onSelectPlace={(p) => {
             setBirthPlace(p.label);
             setBirthLat(p.latitude);

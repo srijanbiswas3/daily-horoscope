@@ -78,7 +78,14 @@ async function generateWithAi(params: {
       ? 'Write the response in natural Gujarati (ગુજરાતી), keeping the Zodiac sign name in English.'
       : 'Write the response in English.';
 
-  const prompt = `Write a concise, engaging ${params.period} horoscope for ${params.sign.toUpperCase()} for ${params.readingDate} using a ${systemTone}. ${langRule} Keep it 3-4 sentences (55-85 words), grounded, relatable, modern, and practical. No markdown, no bullet points, no hashtags.`;
+  const periodStructure =
+    params.period === 'weekly'
+      ? 'Structure as a weekly arc: state the core theme of the week, mention a mid-week turning point, and close with a practical weekend tip.'
+      : params.period === 'monthly'
+      ? 'Structure as a monthly outlook: cover the big-picture month shift, one growth opportunity (career/relationships), and one pacing/caution reminder. Never sound like a daily note.'
+      : 'Structure as today-only guidance: state today’s vibe, then give one concrete 30-second action or timing tip for today.';
+
+  const prompt = `Write a concise, engaging ${params.period} horoscope for ${params.sign.toUpperCase()} for ${params.readingDate} using a ${systemTone}. ${periodStructure} ${langRule} STRICT GUARDRAILS: No medical, legal, financial, death, or fear-based predictions. Keep it 3-4 sentences (55-85 words), grounded, relatable, modern, and practical. No markdown, no bullet points, no hashtags.`;
 
   if (params.groqKey) {
     const model = process.env.GROQ_MODEL?.trim() || 'openai/gpt-oss-120b';

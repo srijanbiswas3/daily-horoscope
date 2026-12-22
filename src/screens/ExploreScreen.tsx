@@ -517,17 +517,31 @@ export function ExploreScreen({
           ) : (
             <View style={styles.compatGateActions}>
               <Text style={styles.compatGateHint}>
-                {language === 'hi'
-                  ? 'ऊपर कोई भी दो राशियाँ चुनें, फिर 5 Cosmic Tokens से 24 घंटे के लिए मिलान खोलें (Plus में असीमित)।'
-                  : language === 'bn'
-                  ? 'উপরে যেকোনো দুটি রাশি বেছে নিন, তারপর 5 Cosmic Tokens দিয়ে ২৪ ঘণ্টার জন্য মিলন দেখুন (Plus-এ সীমাহীন)।'
-                  : language === 'mr'
-                  ? 'वर कोणतीही दोन राशी निवडा आणि 5 Cosmic Tokens ने २४ तासांसाठी जुळवणी उघडा (Plus मध्ये अमर्याद).'
-                  : language === 'ta'
-                  ? 'மேலே இரண்டு ராசிகளைத் தேர்ந்தெடுத்து 5 Cosmic Tokens மூலம் 24 மணி நேரம் பொருத்தம் காண்க (Plus-இல் வரம்பற்றது).'
-                  : language === 'gu'
-                  ? 'ઉપર કોઈપણ બે રાશિ પસંદ કરી 5 Cosmic Tokens થી 24 કલાક માટે મિલન ખોલો (Plus માં અમર્યાદિત).'
-                  : 'Pick any two signs above, then unlock their match for 24 hours using 5 Cosmic Tokens (unlimited with Plus).'}
+                {compatMode === 'mulank'
+                  ? language === 'hi'
+                    ? 'ऊपर दो जन्मतिथियाँ चुनें, फिर 5 Cosmic Tokens से 24 घंटे के लिए Mulank मिलान खोलें (Plus में असीमित)।'
+                    : language === 'bn'
+                    ? 'উপরে দুটি জন্মতারিখ বেছে নিন, তারপর 5 Cosmic Tokens দিয়ে ২৪ ঘণ্টার জন্য Mulank মিলন দেখুন (Plus-এ সীমাহীন)।'
+                    : language === 'mr'
+                    ? 'वर दोन जन्मतारखा निवडा आणि 5 Cosmic Tokens ने २४ तासांसाठी Mulank जुळवणी उघडा (Plus मध्ये अमर्याद).'
+                    : language === 'ta'
+                    ? 'மேலே இரண்டு பிறந்த தேதிகளைத் தேர்ந்தெடுத்து 5 Cosmic Tokens மூலம் 24 மணி நேரம் Mulank பொருத்தம் காண்க (Plus-இல் வரம்பற்றது).'
+                    : language === 'gu'
+                    ? 'ઉપર બે જન્મતારીખ પસંદ કરી 5 Cosmic Tokens થી 24 કલાક માટે Mulank મિલન ખોલો (Plus માં અમર્યાદિત).'
+                    : system === 'western'
+                      ? 'Pick two birthdates above, then unlock their Birth Number match for 24 hours using 5 Cosmic Tokens (unlimited with Plus).'
+                      : 'Pick two birthdates above, then unlock their Mulank match for 24 hours using 5 Cosmic Tokens (unlimited with Plus).'
+                  : language === 'hi'
+                    ? 'ऊपर कोई भी दो राशियाँ चुनें, फिर 5 Cosmic Tokens से 24 घंटे के लिए मिलान खोलें (Plus में असीमित)।'
+                    : language === 'bn'
+                    ? 'উপরে যেকোনো দুটি রাশি বেছে নিন, তারপর 5 Cosmic Tokens দিয়ে ২৪ ঘণ্টার জন্য মিলন দেখুন (Plus-এ সীমাহীন)।'
+                    : language === 'mr'
+                    ? 'वर कोणतीही दोन राशी निवडा आणि 5 Cosmic Tokens ने २४ तासांसाठी जुळवणी उघडा (Plus मध्ये अमर्याद).'
+                    : language === 'ta'
+                    ? 'மேலே இரண்டு ராசிகளைத் தேர்ந்தெடுத்து 5 Cosmic Tokens மூலம் 24 மணி நேரம் பொருத்தம் காண்க (Plus-இல் வரம்பற்றது).'
+                    : language === 'gu'
+                    ? 'ઉપર કોઈપણ બે રાશિ પસંદ કરી 5 Cosmic Tokens થી 24 કલાક માટે મિલન ખોલો (Plus માં અમર્યાદિત).'
+                    : 'Pick any two signs above, then unlock their match for 24 hours using 5 Cosmic Tokens (unlimited with Plus).'}
               </Text>
               <Pressable
                 accessibilityRole="button"

@@ -130,6 +130,7 @@ export function OnboardingScreen({ onComplete }: OnboardingScreenProps) {
             value={birthPlace}
             latitude={birthLat}
             longitude={birthLng}
+            timezone={birthTimezone}
             onSelectPlace={(p) => {
               setBirthPlace(p.label);
               setBirthLat(p.latitude);

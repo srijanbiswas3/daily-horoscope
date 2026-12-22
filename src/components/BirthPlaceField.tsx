@@ -16,6 +16,7 @@ interface BirthPlaceFieldProps {
   value: string;
   latitude?: number;
   longitude?: number;
+  timezone?: string;
   onSelectPlace: (place: {
     label: string;
     latitude?: number;
@@ -36,6 +37,7 @@ export function BirthPlaceField({
   value,
   latitude,
   longitude,
+  timezone,
   onSelectPlace,
 }: BirthPlaceFieldProps) {
   const { language, t } = useLanguage();
@@ -46,6 +48,8 @@ export function BirthPlaceField({
   const [lngText, setLngText] = useState(
     typeof longitude === 'number' ? String(longitude) : ''
   );
+  const [showAdvancedCoords, setShowAdvancedCoords] = useState(false);
+  const [resolvedTimezone, setResolvedTimezone] = useState<string | undefined>(timezone);
   const [results, setResults] = useState<GeocodedPlace[]>([]);
   const [searching, setSearching] = useState(false);
   const [searchNotice, setSearchNotice] = useState<string | null>(null);
@@ -64,6 +68,10 @@ export function BirthPlaceField({
   useEffect(() => {
     setLngText(typeof longitude === 'number' ? String(longitude) : '');
   }, [longitude]);
+
+  useEffect(() => {
+    setResolvedTimezone(timezone);
+  }, [timezone]);
 
   useEffect(() => {
     return () => {
@@ -129,6 +137,7 @@ export function BirthPlaceField({
     setQuery(item.label);
     setLatText(String(latRounded));
     setLngText(String(lngRounded));
+    setResolvedTimezone(item.timezone);
     setSearching(false);
     setSearchNotice(null);
     setResults([]);
@@ -204,33 +213,61 @@ export function BirthPlaceField({
         <Text style={styles.noticeText}>{searchNotice}</Text>
       ) : null}
 
-      <View style={styles.coordsRow}>
-        <View style={styles.coordField}>
-          <Text style={styles.coordLabel}>Latitude (optional)</Text>
-          <TextInput
-            style={styles.coordInput}
-            accessibilityLabel="Birth Latitude"
-            placeholder="e.g. 19.0760"
-            placeholderTextColor={COLORS.textMuted}
-            keyboardType="numbers-and-punctuation"
-            value={latText}
-            onChangeText={handleLatChange}
-          />
+      {typeof latitude === 'number' && typeof longitude === 'number' && query.trim().length > 0 ? (
+        <View style={styles.resolvedRow}>
+          <Ionicons name="checkmark-circle" size={14} color={COLORS.accent} />
+          <Text style={styles.resolvedText}>
+            {query.trim()}
+            {resolvedTimezone ? ` · ${resolvedTimezone}` : ''}
+          </Text>
         </View>
+      ) : null}
 
-        <View style={styles.coordField}>
-          <Text style={styles.coordLabel}>Longitude (optional)</Text>
-          <TextInput
-            style={styles.coordInput}
-            accessibilityLabel="Birth Longitude"
-            placeholder="e.g. 72.8777"
-            placeholderTextColor={COLORS.textMuted}
-            keyboardType="numbers-and-punctuation"
-            value={lngText}
-            onChangeText={handleLngChange}
-          />
+      <Pressable
+        accessibilityRole="button"
+        accessibilityLabel="Toggle advanced manual coordinates"
+        style={styles.advancedToggle}
+        onPress={() => setShowAdvancedCoords((prev) => !prev)}
+      >
+        <Text style={styles.advancedToggleText}>
+          {showAdvancedCoords ? 'Hide advanced coordinates' : 'Advanced: Manual coordinates'}
+        </Text>
+        <Ionicons
+          name={showAdvancedCoords ? 'chevron-up' : 'chevron-down'}
+          size={14}
+          color={COLORS.textMuted}
+        />
+      </Pressable>
+
+      {showAdvancedCoords ? (
+        <View style={styles.coordsRow}>
+          <View style={styles.coordField}>
+            <Text style={styles.coordLabel}>Latitude (optional)</Text>
+            <TextInput
+              style={styles.coordInput}
+              accessibilityLabel="Birth Latitude"
+              placeholder="e.g. 19.0760"
+              placeholderTextColor={COLORS.textMuted}
+              keyboardType="numbers-and-punctuation"
+              value={latText}
+              onChangeText={handleLatChange}
+            />
+          </View>
+
+          <View style={styles.coordField}>
+            <Text style={styles.coordLabel}>Longitude (optional)</Text>
+            <TextInput
+              style={styles.coordInput}
+              accessibilityLabel="Birth Longitude"
+              placeholder="e.g. 72.8777"
+              placeholderTextColor={COLORS.textMuted}
+              keyboardType="numbers-and-punctuation"
+              value={lngText}
+              onChangeText={handleLngChange}
+            />
+          </View>
         </View>
-      </View>
+      ) : null}
     </View>
   );
 }
@@ -284,6 +321,30 @@ const styles = StyleSheet.create({
     fontSize: 12,
     color: COLORS.textMuted,
     paddingHorizontal: 4,
+  },
+  resolvedRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 6,
+    paddingHorizontal: 4,
+  },
+  resolvedText: {
+    fontSize: 12,
+    color: COLORS.accent,
+    fontWeight: '600',
+  },
+  advancedToggle: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 4,
+    alignSelf: 'flex-start',
+    paddingVertical: 2,
+    paddingHorizontal: 4,
+  },
+  advancedToggleText: {
+    fontSize: 12,
+    color: COLORS.textMuted,
+    fontWeight: '500',
   },
   coordsRow: {
     flexDirection: 'row',

@@ -135,11 +135,15 @@ export function TodayScreen({
     ? calculateMoonSign({ dobIso: profile.dob, birthTime: profile.birthTime, system })
     : null;
   const natalMoonSign = chartData?.natal.moon.sign ?? fallbackMoon?.sign ?? null;
+  const hasBirthTime = Boolean(profile?.birthTime?.trim());
+  const hasBirthCity =
+    typeof profile?.birthLat === 'number' && typeof profile?.birthLng === 'number';
+  const risingIsExact = hasBirthTime && hasBirthCity;
   const vedicSunName = chartData?.natal.sun.sign ?? fallbackSun?.sign ?? westernSign?.name;
-  // In Vedic astrology, people read by Lagna (Ascendant) if known, else Chandra Rashi (Moon); in Western, by Sun Sign.
+  // In Vedic astrology, use Lagna (Ascendant) ONLY when exact birth time is provided; otherwise use Chandra Rashi (Moon Sign).
   const resolvedPrimaryName =
     system === 'vedic'
-      ? rising?.sign ?? natalMoonSign ?? vedicSunName
+      ? (hasBirthTime ? rising?.sign : null) ?? natalMoonSign ?? vedicSunName
       : westernSign?.name;
   const sign = resolvedPrimaryName
     ? getZodiacSignById(resolvedPrimaryName.toLowerCase() as ZodiacSignId)
@@ -450,26 +454,32 @@ export function TodayScreen({
         </View>
 
         <View style={styles.triadRow}>
-          {system === 'vedic' && rising ? (
+          {system === 'vedic' && rising && hasBirthTime ? (
             <View style={styles.triadChip}>
-              <Text style={styles.triadText}>↑ {rising.sign} Lagna</Text>
+              <Text style={styles.triadText}>
+                ↑ Lagna · {rising.sign}
+                {risingIsExact ? '' : ' (approx.)'}
+              </Text>
             </View>
           ) : null}
           <View style={styles.triadChip}>
             <PlanetIcon planet="sun" size={14} />
             <Text style={styles.triadText}>
-              {system === 'vedic' ? vedicSunName ?? sign.name : sign.name}
+              Sun · {system === 'vedic' ? vedicSunName ?? sign.name : sign.name}
             </Text>
           </View>
           {natalMoonSign ? (
             <View style={styles.triadChip}>
               <PlanetIcon planet="moon" size={14} />
-              <Text style={styles.triadText}>{natalMoonSign}</Text>
+              <Text style={styles.triadText}>Moon · {natalMoonSign}</Text>
             </View>
           ) : null}
-          {system === 'western' && rising ? (
+          {system === 'western' && rising && hasBirthTime ? (
             <View style={styles.triadChip}>
-              <Text style={styles.triadText}>↑ {rising.sign} Rising</Text>
+              <Text style={styles.triadText}>
+                ↑ Rising · {rising.sign}
+                {risingIsExact ? '' : ' (approx.)'}
+              </Text>
             </View>
           ) : null}
           <View style={styles.triadChip}>

@@ -40,16 +40,16 @@ export function BirthTimeField({
   const placeholder =
     customPlaceholder ??
     (language === 'hi'
-      ? 'डिफ़ॉल्ट (12:00 PM) · जोड़ने के लिए टैप करें'
+      ? 'अज्ञात (वैकल्पिक) · सटीक समय जोड़ने के लिए टैप करें'
       : language === 'bn'
-      ? 'ডিফল্ট (12:00 PM) · যোগ করতে ট্যাপ করুন'
+      ? 'অজানা (ঐচ্ছিক) · সঠিক সময় যোগ করতে ট্যাপ করুন'
       : language === 'mr'
-      ? 'डीफॉल्ट (12:00 PM) · जोडण्यासाठी टॅप करा'
+      ? 'अज्ञात (ऐच्छिक) · अचूक वेळ जोडण्यासाठी टॅप करा'
       : language === 'ta'
-      ? 'இயல்புநிலை (12:00 PM) · சேர்க்க தட்டவும்'
+      ? 'தெரியவில்லை (விருப்பம்) · துல்லியமான நேரத்தைச் சேர்க்கவும்'
       : language === 'gu'
-      ? 'ડિફોલ્ટ (12:00 PM) · ઉમેરવા ટેપ કરો'
-      : 'Default (12:00 PM) · Tap to add');
+      ? 'અજ્ઞાત (વૈકલ્પિક) · સચોટ સમય ઉમેરવા ટેપ કરો'
+      : 'Unknown (optional) · Tap to add exact time');
   const [showPicker, setShowPicker] = useState(false);
 
   const parsed = parseBirthTime(value);
