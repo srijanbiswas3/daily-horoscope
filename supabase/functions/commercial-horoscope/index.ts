@@ -94,16 +94,20 @@ async function generateWithAi(params: {
           model,
           messages: [{ role: "user", content: prompt }],
           temperature: 0.75,
-          max_tokens: 700,
+          max_tokens: 1200,
+          reasoning_effort: "low",
         }),
       });
       if (res.ok) {
         const json = (await res.json()) as {
-          choices?: Array<{ message?: { content?: string } }>;
+          choices?: Array<{ finish_reason?: string; message?: { content?: string } }>;
         };
-        const text = json.choices?.[0]?.message?.content?.trim();
-        if (text) return { text, provider: "Cosmic AI (Groq)" };
-        errors.push(`groq(${model}):empty`);
+        const choice = json.choices?.[0];
+        const text = choice?.message?.content?.trim();
+        if (text && choice?.finish_reason !== "length" && text.length >= 120 && /[.!?।]$/.test(text)) {
+          return { text, provider: "Cosmic AI (Groq)" };
+        }
+        errors.push(`groq(${model}):truncated_or_empty`);
       } else {
         errors.push(`groq(${model}):${res.status}`);
       }
@@ -127,17 +131,20 @@ async function generateWithAi(params: {
           },
           body: JSON.stringify({
             contents: [{ role: "user", parts: [{ text: prompt }] }],
-            generationConfig: { temperature: 0.75, maxOutputTokens: 800 },
+            generationConfig: { temperature: 0.75, maxOutputTokens: 1600 },
           }),
         }
       );
       if (res.ok) {
         const json = (await res.json()) as {
-          candidates?: Array<{ content?: { parts?: Array<{ text?: string }> } }>;
+          candidates?: Array<{ finishReason?: string; content?: { parts?: Array<{ text?: string }> } }>;
         };
-        const text = json.candidates?.[0]?.content?.parts?.[0]?.text?.trim();
-        if (text) return { text, provider: "Cosmic AI (Gemini)" };
-        errors.push(`gemini(${model}):empty`);
+        const cand = json.candidates?.[0];
+        const text = cand?.content?.parts?.[0]?.text?.trim();
+        if (text && cand?.finishReason !== "MAX_TOKENS" && text.length >= 120 && /[.!?।]$/.test(text)) {
+          return { text, provider: "Cosmic AI (Gemini)" };
+        }
+        errors.push(`gemini(${model}):truncated_or_empty`);
       } else {
         errors.push(`gemini(${model}):${res.status}`);
       }
