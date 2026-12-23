@@ -501,6 +501,16 @@ create table if not exists public.stripe_webhook_events (
 alter table public.stripe_webhook_events enable row level security;
 revoke all on table public.stripe_webhook_events from public, anon, authenticated;
 
+-- Server-only RevenueCat webhook idempotency ledger (Google Play / App Store IAP)
+create table if not exists public.revenuecat_webhook_events (
+  event_id text primary key,
+  event_type text not null,
+  processed_at timestamptz not null default now()
+);
+
+alter table public.revenuecat_webhook_events enable row level security;
+revoke all on table public.revenuecat_webhook_events from public, anon, authenticated;
+
 alter table public.daily_readings enable row level security;
 
 create policy "Anyone can read daily readings"
