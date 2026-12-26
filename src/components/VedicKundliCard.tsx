@@ -932,11 +932,9 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     gap: 5,
-    backgroundColor: COLORS.surfaceAlt,
-    borderWidth: 1,
-    borderColor: COLORS.border,
+    backgroundColor: 'rgba(255,255,255,0.05)',
     borderRadius: 999,
-    paddingHorizontal: 8,
+    paddingHorizontal: 9,
     paddingVertical: 4,
   },
   legendChipText: {
@@ -960,13 +958,13 @@ const styles = StyleSheet.create({
     color: COLORS.textPrimary,
   },
   doshaList: {
-    gap: 10,
+    gap: 14,
   },
   doshaRow: {
-    borderTopWidth: 1,
-    borderTopColor: COLORS.border,
-    paddingTop: 10,
-    gap: 4,
+    borderTopWidth: StyleSheet.hairlineWidth,
+    borderTopColor: 'rgba(255,255,255,0.12)',
+    paddingTop: 12,
+    gap: 5,
   },
   doshaHeader: {
     flexDirection: 'row',
@@ -1004,10 +1002,10 @@ const styles = StyleSheet.create({
     color: COLORS.textSecondary,
   },
   insightBlock: {
-    borderTopWidth: 1,
-    borderTopColor: COLORS.border,
-    paddingTop: 10,
-    gap: 4,
+    borderTopWidth: StyleSheet.hairlineWidth,
+    borderTopColor: 'rgba(255,255,255,0.12)',
+    paddingTop: 13,
+    gap: 5,
   },
   insightHeader: {
     flexDirection: 'row',

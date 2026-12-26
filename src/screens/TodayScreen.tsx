@@ -621,7 +621,7 @@ export function TodayScreen({
       ) : null}
 
       {reading ? (
-        <RetentionBar stats={stats} vote={vote} onVote={handleVote} />
+        <RetentionBar stats={stats} vote={vote} onVote={handleVote} showStats={false} />
       ) : null}
 
       <ShareReadingModal

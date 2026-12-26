@@ -18,6 +18,7 @@ import { CosmicTokenIcon } from '../components/CosmicIcons';
 import { DobField } from '../components/DobField';
 import { InfoTooltipButton } from '../components/InfoTooltipButton';
 import { LegalModal, LegalTab } from '../components/LegalModal';
+import { RetentionBar } from '../components/RetentionBar';
 import { SignBadge } from '../components/SignBadge';
 import { isTurnstileActive, TurnstileWidget } from '../components/TurnstileWidget';
 import { getSupabaseClient, isSupabaseConfigured } from '../lib/supabase';
@@ -33,6 +34,7 @@ import {
   hasRedeemedReferral,
   redeemReferralCode,
 } from '../services/referralService';
+import { loadUserStats, UserStats } from '../services/retentionService';
 import {
   loadUnlockedTargets,
   PlanTier,
@@ -127,11 +129,19 @@ export function ProfileScreen({
   const [previewMoon, setPreviewMoon] = useState<PlanetBody | null>(null);
   const [legalTab, setLegalTab] = useState<LegalTab | null>(null);
   const [showLanguageDropdown, setShowLanguageDropdown] = useState(false);
+  const [userStats, setUserStats] = useState<UserStats>({
+    totalReadingsCount: 0,
+    aiQuestionsCount: 0,
+    currentStreak: 0,
+    longestStreak: 0,
+    lastCheckInDate: null,
+  });
 
   useEffect(() => {
     loadNotificationsEnabled().then(setNotifEnabled);
     loadReminderTime().then(setReminderTime);
     loadWidgetTeaser().then(setWidgetTeaser);
+    loadUserStats(userId).then(setUserStats).catch(() => {});
     if (userId) {
       getOrCreateReferralCode(userId).then(setMyReferralCode);
     } else {
@@ -146,6 +156,10 @@ export function ProfileScreen({
       })
       .catch(() => { });
   }, [userId, unlockTheme]);
+
+  useEffect(() => {
+    loadUserStats(userId).then(setUserStats).catch(() => {});
+  }, [userId, tokensBalance]);
 
   useEffect(() => {
     if (pendingReferralCode) {
@@ -398,6 +412,7 @@ export function ProfileScreen({
           <Text style={styles.tokenBalanceValue}>{tokensBalance}</Text>
           <Text style={styles.tokenBalanceLabel}>Cosmic Tokens</Text>
         </View>
+        <RetentionBar stats={userStats} showFeedback={false} />
         {!userEmail && onOpenAuthModal ? (
           <Pressable
             accessibilityRole="button"

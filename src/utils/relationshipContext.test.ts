@@ -1,9 +1,11 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import {
+  DEFAULT_STATUS_BY_TYPE,
   getContextVerdict,
   getFourDimensions,
   getScoreTier,
+  RELATIONSHIP_SUBOPTIONS,
 } from './relationshipContext';
 
 test('getScoreTier maps scores to all 4 tiers accurately', () => {
@@ -23,24 +25,37 @@ test('getFourDimensions returns 4 clamped dimensions deterministically', () => {
   }
 });
 
-test('getContextVerdict personalizes Love Ex and Marriage readings across languages', () => {
-  const exEn = getContextVerdict({
-    relType: 'love',
-    loveStatus: 'ex',
-    labelA: 'Aries',
-    labelB: 'Libra',
-    language: 'en',
-  });
-  assert.match(exEn, /ex dynamic/i);
-  assert.match(exEn, /Aries/);
-  assert.match(exEn, /Libra/);
+test('every relationship type has distinct non-generic sub-options and verdicts', () => {
+  assert.deepEqual(RELATIONSHIP_SUBOPTIONS.love, ['dating', 'crush', 'complicated', 'ex']);
+  assert.deepEqual(RELATIONSHIP_SUBOPTIONS.marriage, ['planning', 'married']);
+  assert.deepEqual(RELATIONSHIP_SUBOPTIONS.work, ['cofounders', 'boss_team', 'colleagues', 'client_vendor']);
+  assert.deepEqual(RELATIONSHIP_SUBOPTIONS.friendship, ['new', 'close', 'drifting']);
+  assert.deepEqual(RELATIONSHIP_SUBOPTIONS.family, ['parent_child', 'siblings', 'relatives']);
 
-  const marriageHi = getContextVerdict({
+  const marriageMarried = getContextVerdict({
     relType: 'marriage',
-    loveStatus: 'dating',
+    status: 'married',
     labelA: 'Taurus',
     labelB: 'Virgo',
-    language: 'hi',
+    language: 'en',
   });
-  assert.match(marriageHi, /विवाह/);
+  const workCofounders = getContextVerdict({
+    relType: 'work',
+    status: 'cofounders',
+    labelA: 'Aries',
+    labelB: 'Capricorn',
+    language: 'en',
+  });
+  const friendDrifting = getContextVerdict({
+    relType: 'friendship',
+    status: 'drifting',
+    labelA: 'Gemini',
+    labelB: 'Pisces',
+    language: 'en',
+  });
+
+  assert.match(marriageMarried, /ongoing marriage/i);
+  assert.match(workCofounders, /co-founders/i);
+  assert.match(friendDrifting, /drifting friendship/i);
+  assert.equal(DEFAULT_STATUS_BY_TYPE.marriage, 'planning');
 });

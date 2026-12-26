@@ -40,12 +40,13 @@ import {
 import { calculateKundliMatch } from '../utils/kundliMatch';
 import { getMulankNumber } from '../utils/numerology';
 import {
+  AnyRelationshipStatus,
+  DEFAULT_STATUS_BY_TYPE,
   getContextVerdict,
   getFourDimensions,
   getRelationshipStrings,
   getScoreTier,
-  LOVE_STATUSES,
-  LoveStatus,
+  RELATIONSHIP_SUBOPTIONS,
   RELATIONSHIP_TYPES,
   RelationshipType,
 } from '../utils/relationshipContext';
@@ -86,7 +87,7 @@ export function ExploreScreen({
   const [error, setError] = useState<string | null>(null);
   const [compatMode, setCompatMode] = useState<'zodiac' | 'mulank' | 'kundli'>('zodiac');
   const [relType, setRelType] = useState<RelationshipType>('love');
-  const [loveStatus, setLoveStatus] = useState<LoveStatus>('dating');
+  const [relStatus, setRelStatus] = useState<AnyRelationshipStatus>(DEFAULT_STATUS_BY_TYPE.love);
   const [signA, setSignA] = useState<ZodiacSignId>('aries');
   const [signB, setSignB] = useState<ZodiacSignId>('leo');
   const [dobA, setDobA] = useState<string>(userDob || '1998-05-15');
@@ -148,11 +149,13 @@ export function ExploreScreen({
       : `${system === 'western' ? 'Birth No.' : 'Mulank'} ${mulankBInfo.number}`;
   const contextVerdict = getContextVerdict({
     relType,
-    loveStatus,
+    status: relStatus,
     labelA: activeLabelA,
     labelB: activeLabelB,
     language,
   });
+  const [personALabel, personBLabel] = relStrings.personLabels[relType];
+  const subOptions = RELATIONSHIP_SUBOPTIONS[relType];
   const fourDimensions = getFourDimensions(
     activeScore,
     currentPairKey,
@@ -375,7 +378,10 @@ export function ExploreScreen({
                         borderColor: theme.accent,
                       },
                     ]}
-                    onPress={() => setRelType(rt.id)}
+                    onPress={() => {
+                      setRelType(rt.id);
+                      setRelStatus(DEFAULT_STATUS_BY_TYPE[rt.id]);
+                    }}
                   >
                     <Ionicons
                       name={iconName}
@@ -388,6 +394,8 @@ export function ExploreScreen({
                         active && { color: theme.accent, fontWeight: '800' },
                       ]}
                       numberOfLines={1}
+                      adjustsFontSizeToFit
+                      minimumFontScale={0.78}
                     >
                       {relStrings.types[rt.id]}
                     </Text>
@@ -396,64 +404,54 @@ export function ExploreScreen({
               })}
             </View>
 
-            {relType === 'love' ? (
-              <View style={styles.loveStatusWrap}>
-                <View style={styles.stepHeaderRow}>
-                  <View style={[styles.stepCircle, { borderColor: theme.accentBorder, backgroundColor: theme.accentSoft }]}>
-                    <Text style={[styles.stepCircleText, { color: theme.accent }]}>2</Text>
-                  </View>
-                  <Text style={styles.relSectionLabel}>{relStrings.howConnected}</Text>
+            <View style={styles.loveStatusWrap}>
+              <View style={styles.stepHeaderRow}>
+                <View style={[styles.stepCircle, { borderColor: theme.accentBorder, backgroundColor: theme.accentSoft }]}>
+                  <Text style={[styles.stepCircleText, { color: theme.accent }]}>2</Text>
                 </View>
-                <View style={[styles.segmentedBar, { borderColor: theme.accentBorder }]}>
-                  {LOVE_STATUSES.map((st, idx) => {
-                    const active = loveStatus === st.id;
-                    return (
-                      <Pressable
-                        key={st.id}
-                        accessibilityRole="button"
-                        accessibilityLabel={`Relationship status ${relStrings.statuses[st.id]}`}
-                        accessibilityState={{ selected: active }}
-                        style={[
-                          styles.segmentedItem,
-                          idx > 0 && { borderLeftWidth: 1, borderLeftColor: COLORS.border },
-                          active && { backgroundColor: theme.accent },
-                        ]}
-                        onPress={() => setLoveStatus(st.id)}
-                      >
-                        <Text
-                          style={[
-                            styles.segmentedText,
-                            active && {
-                              color: theme.isLight ? '#FFFFFF' : theme.bg,
-                              fontWeight: '800',
-                            },
-                          ]}
-                          numberOfLines={2}
-                        >
-                          {relStrings.statuses[st.id]}
-                        </Text>
-                      </Pressable>
-                    );
-                  })}
-                </View>
-                <Text style={styles.relWordingNote}>{relStrings.wordingNote}</Text>
+                <Text style={styles.relSectionLabel}>{relStrings.step2Headings[relType]}</Text>
               </View>
-            ) : null}
+              <View style={[styles.segmentedBar, { borderColor: theme.accentBorder }]}>
+                {subOptions.map((statusId, idx) => {
+                  const active = relStatus === statusId;
+                  return (
+                    <Pressable
+                      key={statusId}
+                      accessibilityRole="button"
+                      accessibilityLabel={`${relStrings.types[relType]} status ${relStrings.statusLabels[statusId]}`}
+                      accessibilityState={{ selected: active }}
+                      style={[
+                        styles.segmentedItem,
+                        idx > 0 && { borderLeftWidth: 1, borderLeftColor: COLORS.border },
+                        active && { backgroundColor: theme.accent },
+                      ]}
+                      onPress={() => setRelStatus(statusId)}
+                    >
+                      <Text
+                        style={[
+                          styles.segmentedText,
+                          active && {
+                            color: theme.isLight ? '#FFFFFF' : theme.bg,
+                            fontWeight: '800',
+                          },
+                        ]}
+                        numberOfLines={2}
+                      >
+                        {relStrings.statusLabels[statusId]}
+                      </Text>
+                    </Pressable>
+                  );
+                })}
+              </View>
+              <Text style={styles.relWordingNote}>{relStrings.wordingNote}</Text>
+            </View>
 
             <View style={styles.stepHeaderRow}>
               <View style={[styles.stepCircle, { borderColor: theme.accentBorder, backgroundColor: theme.accentSoft }]}>
-                <Text style={[styles.stepCircleText, { color: theme.accent }]}>
-                  {relType === 'love' ? '3' : '2'}
-                </Text>
+                <Text style={[styles.stepCircleText, { color: theme.accent }]}>3</Text>
               </View>
               <Text style={styles.relSectionLabel}>
-                {compatMode === 'zodiac'
-                  ? `${t.explore.zodiacTab}`
-                  : compatMode === 'kundli'
-                  ? labels.explore.kundliGunaMilan
-                  : system === 'western'
-                  ? t.explore.birthNumberTab
-                  : t.explore.mulankTab}
+                {`${personALabel} & ${personBLabel}`}
               </Text>
             </View>
           </View>
@@ -462,7 +460,7 @@ export function ExploreScreen({
             <View style={styles.compatPickers}>
               <Pressable
                 accessibilityRole="button"
-                accessibilityLabel="Choose first sign for compatibility"
+                accessibilityLabel={`Choose ${personALabel} sign for compatibility`}
                 style={[
                   styles.signPickerBtn,
                   pickingSlot === 'A' && {
@@ -472,10 +470,17 @@ export function ExploreScreen({
                 ]}
                 onPress={() => setPickingSlot((prev) => (prev === 'A' ? null : 'A'))}
               >
-                <ZodiacGlyph signId={signA} size={15} color={theme.accent} />
-                <Text style={styles.signPickerText}>
-                  {ORDERED_ZODIAC_SIGNS.find((s) => s.id === signA)?.name}
-                </Text>
+                <View style={styles.signPickerCol}>
+                  <Text style={styles.signPickerMiniLabel} numberOfLines={1}>
+                    {personALabel}
+                  </Text>
+                  <View style={styles.signPickerValueRow}>
+                    <ZodiacGlyph signId={signA} size={14} color={theme.accent} />
+                    <Text style={styles.signPickerText} numberOfLines={1}>
+                      {ORDERED_ZODIAC_SIGNS.find((s) => s.id === signA)?.name}
+                    </Text>
+                  </View>
+                </View>
                 <Ionicons
                   name={pickingSlot === 'A' ? 'chevron-up' : 'chevron-down'}
                   size={14}
@@ -487,7 +492,7 @@ export function ExploreScreen({
 
               <Pressable
                 accessibilityRole="button"
-                accessibilityLabel="Choose second sign for compatibility"
+                accessibilityLabel={`Choose ${personBLabel} sign for compatibility`}
                 style={[
                   styles.signPickerBtn,
                   pickingSlot === 'B' && {
@@ -497,10 +502,17 @@ export function ExploreScreen({
                 ]}
                 onPress={() => setPickingSlot((prev) => (prev === 'B' ? null : 'B'))}
               >
-                <ZodiacGlyph signId={signB} size={15} color={theme.accent} />
-                <Text style={styles.signPickerText}>
-                  {ORDERED_ZODIAC_SIGNS.find((s) => s.id === signB)?.name}
-                </Text>
+                <View style={styles.signPickerCol}>
+                  <Text style={styles.signPickerMiniLabel} numberOfLines={1}>
+                    {personBLabel}
+                  </Text>
+                  <View style={styles.signPickerValueRow}>
+                    <ZodiacGlyph signId={signB} size={14} color={theme.accent} />
+                    <Text style={styles.signPickerText} numberOfLines={1}>
+                      {ORDERED_ZODIAC_SIGNS.find((s) => s.id === signB)?.name}
+                    </Text>
+                  </View>
+                </View>
                 <Ionicons
                   name={pickingSlot === 'B' ? 'chevron-up' : 'chevron-down'}
                   size={14}
@@ -513,8 +525,8 @@ export function ExploreScreen({
               <DobField
                 label={
                   kundliMatch
-                    ? `Person 1 Birthdate → ${kundliMatch.personA.rashi} · ${kundliMatch.personA.nakshatra} (P${kundliMatch.personA.pada})`
-                    : 'Person 1 Birthdate'
+                    ? `${personALabel} → ${kundliMatch.personA.rashi} · ${kundliMatch.personA.nakshatra} (P${kundliMatch.personA.pada})`
+                    : `${personALabel}`
                 }
                 valueIso={dobA}
                 onChangeIso={setDobA}
@@ -522,8 +534,8 @@ export function ExploreScreen({
               <DobField
                 label={
                   kundliMatch
-                    ? `Person 2 Birthdate → ${kundliMatch.personB.rashi} · ${kundliMatch.personB.nakshatra} (P${kundliMatch.personB.pada})`
-                    : 'Person 2 Birthdate'
+                    ? `${personBLabel} → ${kundliMatch.personB.rashi} · ${kundliMatch.personB.nakshatra} (P${kundliMatch.personB.pada})`
+                    : `${personBLabel}`
                 }
                 valueIso={dobB}
                 onChangeIso={setDobB}
@@ -715,9 +727,7 @@ export function ExploreScreen({
                     {activeTier.label}
                   </Text>
                   <Text style={styles.contextBadge}>
-                    {relType === 'love'
-                      ? `${relStrings.types.love} · ${relStrings.statuses[loveStatus]}`
-                      : relStrings.types[relType]}
+                    {`${relStrings.types[relType]} · ${relStrings.statusLabels[relStatus]}`}
                   </Text>
                 </View>
                 <Text style={styles.contextTierDesc}>{activeTier.description}</Text>
@@ -1029,7 +1039,19 @@ export function ExploreScreen({
           ) : (
             <View style={styles.compatGateActions}>
               <Text style={styles.compatGateHint}>
-                {compatMode === 'mulank'
+                {compatMode === 'kundli'
+                  ? language === 'hi'
+                    ? 'ऊपर दो जन्मतिथियाँ चुनें, फिर 5 Cosmic Tokens से 24 घंटे के लिए 36-गुण कुंडली मिलान खोलें (Plus में असीमित)।'
+                    : language === 'bn'
+                    ? 'উপরে দুটি জন্মতারিখ বেছে নিন, তারপর 5 Cosmic Tokens দিয়ে ২৪ ঘণ্টার জন্য ৩৬-গুণ কুষ্ঠি মিলন দেখুন (Plus-এ সীমাহীন)।'
+                    : language === 'mr'
+                    ? 'वर दोन जन्मतारखा निवडा आणि 5 Cosmic Tokens ने २४ तासांसाठी ३६-गुण कुंडली मिलन उघडा (Plus मध्ये अमर्याद).'
+                    : language === 'ta'
+                    ? 'மேலே இரண்டு பிறந்த தேதிகளைத் தேர்ந்தெடுத்து 5 Cosmic Tokens மூலம் 36-குண குண்டலி பொருத்தம் காண்க (Plus-இல் வரம்பற்றது).'
+                    : language === 'gu'
+                    ? 'ઉપર બે જન્મતારીખ પસંદ કરી 5 Cosmic Tokens થી 36-ગુણ કુંડળી મિલન ખોલો (Plus માં અમર્યાદિત).'
+                    : 'Pick two birthdates above, then unlock your 36-Guna Kundli match for 24 hours using 5 Cosmic Tokens (unlimited with Plus).'
+                  : compatMode === 'mulank'
                   ? language === 'hi'
                     ? 'ऊपर दो जन्मतिथियाँ चुनें, फिर 5 Cosmic Tokens से 24 घंटे के लिए Mulank मिलान खोलें (Plus में असीमित)।'
                     : language === 'bn'
@@ -1080,12 +1102,16 @@ export function ExploreScreen({
                   }
                 }}
               >
-                <CosmicTokenIcon size={14} color={theme.bg} />
-                <Text style={[styles.checkMatchBtnText, { color: theme.bg }]}>
+                <CosmicTokenIcon size={14} color={theme.isLight ? '#FFFFFF' : theme.bg} />
+                <Text style={[styles.checkMatchBtnText, { color: theme.isLight ? '#FFFFFF' : theme.bg }]}>
                   {checkingMatch
                     ? '...'
                     : tokensBalance >= 5
-                      ? `${t.explore.checkMatch} (5 / ${tokensBalance} tokens)`
+                      ? `${
+                          language === 'en'
+                            ? `See ${relStrings.types[relType].toLowerCase()} match`
+                            : t.explore.checkMatch
+                        } · 5/${tokensBalance} tokens`
                       : `${t.chart.needTokensPrefix} (${tokensBalance})`}
                 </Text>
               </Pressable>
@@ -1280,9 +1306,9 @@ const styles = StyleSheet.create({
     backgroundColor: COLORS.surface,
     borderWidth: 1,
     borderColor: COLORS.border,
-    borderRadius: 16,
-    padding: 16,
-    gap: 10,
+    borderRadius: 20,
+    padding: 20,
+    gap: 14,
   },
   compatHeader: {
     flexDirection: 'row',
@@ -1328,20 +1354,37 @@ const styles = StyleSheet.create({
   },
   signPickerBtn: {
     flex: 1,
-    minHeight: 44,
+    minHeight: 54,
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
     backgroundColor: COLORS.surfaceAlt,
     borderWidth: 1,
     borderColor: COLORS.border,
-    borderRadius: 10,
+    borderRadius: 12,
     paddingHorizontal: 12,
+    paddingVertical: 8,
+    gap: 6,
+  },
+  signPickerCol: {
+    flex: 1,
+    gap: 2,
+  },
+  signPickerMiniLabel: {
+    fontSize: 10.5,
+    fontWeight: '600',
+    color: COLORS.textMuted,
+  },
+  signPickerValueRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 5,
   },
   signPickerText: {
     fontSize: 14,
-    fontWeight: '600',
+    fontWeight: '700',
     color: COLORS.textPrimary,
+    flexShrink: 1,
   },
   plusSign: {
     fontSize: 16,
@@ -1513,24 +1556,29 @@ const styles = StyleSheet.create({
     color: COLORS.textMuted,
   },
   flagsGrid: {
-    gap: 8,
-    marginTop: 2,
+    gap: 10,
+    marginTop: 4,
+    paddingTop: 14,
+    borderTopWidth: StyleSheet.hairlineWidth,
+    borderTopColor: 'rgba(255,255,255,0.12)',
   },
   bondGrid: {
     flexDirection: 'row',
     flexWrap: 'wrap',
-    gap: 8,
-    marginTop: 2,
+    gap: 10,
+    marginTop: 4,
+    paddingTop: 14,
+    borderTopWidth: StyleSheet.hairlineWidth,
+    borderTopColor: 'rgba(255,255,255,0.12)',
   },
   bondTile: {
-    width: '48.5%',
+    width: '48%',
     flexGrow: 1,
-    backgroundColor: COLORS.surfaceAlt,
-    borderWidth: 1,
-    borderColor: COLORS.border,
+    backgroundColor: 'rgba(255,255,255,0.04)',
     borderRadius: 12,
-    padding: 10,
-    gap: 5,
+    paddingHorizontal: 11,
+    paddingVertical: 10,
+    gap: 6,
   },
   bondTileTop: {
     flexDirection: 'row',
@@ -1641,10 +1689,11 @@ const styles = StyleSheet.create({
     fontStyle: 'italic',
   },
   contextVerdictBox: {
-    borderWidth: 1,
-    borderRadius: 12,
-    padding: 12,
-    gap: 5,
+    borderRadius: 14,
+    paddingHorizontal: 14,
+    paddingVertical: 13,
+    gap: 6,
+    marginTop: 4,
   },
   contextVerdictTop: {
     flexDirection: 'row',
@@ -1674,12 +1723,11 @@ const styles = StyleSheet.create({
     marginTop: 2,
   },
   dimBox: {
-    backgroundColor: COLORS.surfaceAlt,
-    borderWidth: 1,
-    borderColor: COLORS.border,
-    borderRadius: 12,
-    padding: 12,
-    gap: 8,
+    paddingTop: 14,
+    marginTop: 4,
+    borderTopWidth: StyleSheet.hairlineWidth,
+    borderTopColor: 'rgba(255,255,255,0.12)',
+    gap: 10,
   },
   dimBoxTitle: {
     fontSize: 12.5,
@@ -1719,12 +1767,11 @@ const styles = StyleSheet.create({
     fontStyle: 'italic',
   },
   kootaTable: {
-    backgroundColor: COLORS.surfaceAlt,
-    borderWidth: 1,
-    borderColor: COLORS.border,
-    borderRadius: 12,
-    padding: 12,
-    gap: 10,
+    paddingTop: 14,
+    marginTop: 4,
+    borderTopWidth: StyleSheet.hairlineWidth,
+    borderTopColor: 'rgba(255,255,255,0.12)',
+    gap: 12,
   },
   kootaRow: {
     gap: 4,
@@ -1752,20 +1799,18 @@ const styles = StyleSheet.create({
     textAlign: 'right',
   },
   greenFlagBox: {
-    backgroundColor: 'rgba(52, 211, 153, 0.1)',
-    borderWidth: 1,
-    borderColor: 'rgba(52, 211, 153, 0.28)',
+    backgroundColor: 'rgba(52, 211, 153, 0.08)',
     borderRadius: 12,
-    padding: 11,
-    gap: 4,
+    paddingHorizontal: 13,
+    paddingVertical: 11,
+    gap: 5,
   },
   redFlagBox: {
-    backgroundColor: 'rgba(248, 113, 113, 0.1)',
-    borderWidth: 1,
-    borderColor: 'rgba(248, 113, 113, 0.28)',
+    backgroundColor: 'rgba(248, 113, 113, 0.08)',
     borderRadius: 12,
-    padding: 11,
-    gap: 4,
+    paddingHorizontal: 13,
+    paddingVertical: 11,
+    gap: 5,
   },
   flagHeader: {
     flexDirection: 'row',
@@ -1793,10 +1838,11 @@ const styles = StyleSheet.create({
     color: COLORS.textPrimary,
   },
   compatExtraBox: {
-    backgroundColor: COLORS.surfaceAlt,
-    borderRadius: 12,
-    padding: 11,
-    gap: 7,
+    borderTopWidth: StyleSheet.hairlineWidth,
+    borderTopColor: 'rgba(255,255,255,0.12)',
+    paddingTop: 14,
+    marginTop: 2,
+    gap: 8,
   },
   compatExtraRow: {
     flexDirection: 'row',

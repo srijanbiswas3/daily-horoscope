@@ -215,7 +215,7 @@ export function AskScreen({
             onRequestAuth={onRequestAuth}
             onQuestionAsked={handleQuestionAsked}
           />
-          <RetentionBar stats={stats} vote={vote} onVote={handleVote} />
+          <RetentionBar stats={stats} vote={vote} onVote={handleVote} showStats={false} />
         </>
       )}
     </ScrollView>

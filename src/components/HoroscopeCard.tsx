@@ -209,9 +209,9 @@ const styles = StyleSheet.create({
     backgroundColor: COLORS.surface,
     borderWidth: 1,
     borderColor: COLORS.border,
-    borderRadius: 18,
-    padding: 18,
-    gap: 14,
+    borderRadius: 20,
+    padding: 20,
+    gap: 16,
   },
   skeletonBar: {
     height: 14,
@@ -270,7 +270,7 @@ const styles = StyleSheet.create({
   },
   readingText: {
     fontSize: 16,
-    lineHeight: 25,
+    lineHeight: 26,
     color: COLORS.textPrimary,
   },
   aiSection: {
@@ -322,10 +322,10 @@ const styles = StyleSheet.create({
     gap: 10,
   },
   areaRow: {
-    borderTopWidth: 1,
-    borderTopColor: COLORS.border,
-    paddingTop: 10,
-    gap: 4,
+    borderTopWidth: StyleSheet.hairlineWidth,
+    borderTopColor: 'rgba(255,255,255,0.12)',
+    paddingTop: 12,
+    gap: 5,
   },
   areaHeader: {
     flexDirection: 'row',

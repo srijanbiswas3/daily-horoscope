@@ -7,8 +7,10 @@ import { useCosmicTheme } from '../theme/ThemeContext';
 
 interface RetentionBarProps {
   stats: UserStats;
-  vote: AccuracyVote | null;
-  onVote: (vote: AccuracyVote) => void;
+  vote?: AccuracyVote | null;
+  onVote?: (vote: AccuracyVote) => void;
+  showStats?: boolean;
+  showFeedback?: boolean;
 }
 
 const VOTE_OPTIONS: readonly { key: AccuracyVote; label: string }[] = [
@@ -17,56 +19,66 @@ const VOTE_OPTIONS: readonly { key: AccuracyVote; label: string }[] = [
   { key: 'nope', label: 'Off today' },
 ];
 
-export function RetentionBar({ stats, vote, onVote }: RetentionBarProps) {
+export function RetentionBar({
+  stats,
+  vote = null,
+  onVote,
+  showStats = true,
+  showFeedback = true,
+}: RetentionBarProps) {
   const { t } = useLanguage();
   const { theme } = useCosmicTheme();
   return (
     <View style={styles.container}>
-      <View style={styles.statsRow}>
-        <View style={styles.statPill}>
-          <Text style={[styles.statNumber, { color: theme.accent }]}>🔥 {stats.currentStreak}d</Text>
-          <Text style={styles.statLabel}>{t.retention.streak}</Text>
+      {showStats ? (
+        <View style={styles.statsRow}>
+          <View style={styles.statPill}>
+            <Text style={[styles.statNumber, { color: theme.accent }]}>🔥 {stats.currentStreak}d</Text>
+            <Text style={styles.statLabel}>{t.retention.streak}</Text>
+          </View>
+          <View style={styles.statPill}>
+            <Text style={[styles.statNumber, { color: theme.accent }]}>{stats.totalReadingsCount}</Text>
+            <Text style={styles.statLabel}>{t.retention.readings}</Text>
+          </View>
+          <View style={styles.statPill}>
+            <Text style={[styles.statNumber, { color: theme.accent }]}>{stats.aiQuestionsCount}</Text>
+            <Text style={styles.statLabel}>{t.retention.questions}</Text>
+          </View>
         </View>
-        <View style={styles.statPill}>
-          <Text style={[styles.statNumber, { color: theme.accent }]}>{stats.totalReadingsCount}</Text>
-          <Text style={styles.statLabel}>{t.retention.readings}</Text>
-        </View>
-        <View style={styles.statPill}>
-          <Text style={[styles.statNumber, { color: theme.accent }]}>{stats.aiQuestionsCount}</Text>
-          <Text style={styles.statLabel}>{t.retention.questions}</Text>
-        </View>
-      </View>
+      ) : null}
 
-      <View style={styles.feedbackCard}>
-        <Text style={styles.feedbackPrompt}>{t.card.feedbackPrompt}</Text>
-        <View style={styles.voteRow}>
-          {VOTE_OPTIONS.map((opt) => {
-            const active = vote === opt.key;
-            const localizedLabel =
-              opt.key === 'yes'
-                ? t.card.voteYes
-                : opt.key === 'kinda'
-                ? t.card.voteKinda
-                : t.card.voteNope;
-            return (
-              <Pressable
-                key={opt.key}
-                accessibilityRole="button"
-                accessibilityLabel={`Rate reading as ${localizedLabel}`}
-                style={[
-                  styles.voteBtn,
-                  active && { backgroundColor: theme.accentSoft, borderColor: theme.accent },
-                ]}
-                onPress={() => onVote(opt.key)}
-              >
-                <Text style={[styles.voteText, active && { color: theme.accent }]}>
-                  {localizedLabel}
-                </Text>
-              </Pressable>
-            );
-          })}
+      {showFeedback && onVote ? (
+        <View style={styles.feedbackCard}>
+          <Text style={styles.feedbackPrompt}>{t.card.feedbackPrompt}</Text>
+          <View style={styles.voteRow}>
+            {VOTE_OPTIONS.map((opt) => {
+              const active = vote === opt.key;
+              const localizedLabel =
+                opt.key === 'yes'
+                  ? t.card.voteYes
+                  : opt.key === 'kinda'
+                  ? t.card.voteKinda
+                  : t.card.voteNope;
+              return (
+                <Pressable
+                  key={opt.key}
+                  accessibilityRole="button"
+                  accessibilityLabel={`Rate reading as ${localizedLabel}`}
+                  style={[
+                    styles.voteBtn,
+                    active && { backgroundColor: theme.accentSoft, borderColor: theme.accent },
+                  ]}
+                  onPress={() => onVote(opt.key)}
+                >
+                  <Text style={[styles.voteText, active && { color: theme.accent }]}>
+                    {localizedLabel}
+                  </Text>
+                </Pressable>
+              );
+            })}
+          </View>
         </View>
-      </View>
+      ) : null}
     </View>
   );
 }
