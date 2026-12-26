@@ -24,6 +24,10 @@ export function PremiumGateCard({
   onTokenUnlockPress,
 }: PremiumGateCardProps) {
   const { theme } = useCosmicTheme();
+  const isLight = Boolean(theme.isLight);
+  const titleColor = isLight ? '#1E1633' : COLORS.textPrimary;
+  const descColor = isLight ? '#493E66' : COLORS.textSecondary;
+  const accentBtnInk = isLight ? '#FFFFFF' : theme.bg;
 
   return (
     <View style={[styles.card, { backgroundColor: theme.surface, borderColor: theme.accentBorder }]}>
@@ -32,8 +36,8 @@ export function PremiumGateCard({
           <Ionicons name="lock-closed" size={16} color={theme.accent} />
         </View>
         <View style={styles.titleBlock}>
-          <Text style={styles.title}>{title}</Text>
-          <Text style={[styles.badge, { backgroundColor: theme.accent, color: theme.bg }]}>
+          <Text style={[styles.title, { color: titleColor }]}>{title}</Text>
+          <Text style={[styles.badge, { backgroundColor: theme.accent, color: accentBtnInk }]}>
             PLUS
           </Text>
         </View>
@@ -51,7 +55,7 @@ export function PremiumGateCard({
         </View>
       ) : null}
 
-      <Text style={styles.description}>{description}</Text>
+      <Text style={[styles.description, { color: descColor }]}>{description}</Text>
 
       {onUnlockPress ? (
         <Pressable
@@ -64,8 +68,8 @@ export function PremiumGateCard({
           ]}
           onPress={onUnlockPress}
         >
-          <Ionicons name="sparkles" size={15} color={theme.bg} />
-          <Text style={[styles.ctaText, { color: theme.bg }]}>Unlock with Plus</Text>
+          <Ionicons name="sparkles" size={15} color={accentBtnInk} />
+          <Text style={[styles.ctaText, { color: accentBtnInk }]}>Unlock with Plus</Text>
         </Pressable>
       ) : null}
       {onTokenUnlockPress && tokenCtaLabel ? (

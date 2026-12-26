@@ -59,6 +59,8 @@ const THEME_SHORT_LABEL: Record<CosmicThemeId, string> = {
   aurora_borealis: 'Aurora',
   solar_supernova: 'Supernova',
   midnight_gold: 'Gold',
+  ivory_dawn: 'Ivory',
+  sky_opal: 'Opal',
 };
 
 export function ShareReadingModal({
@@ -84,6 +86,12 @@ export function ShareReadingModal({
   if (!data) return null;
 
   const firstName = extractFirstName(data.userName);
+  const isLightCard = Boolean(activeTheme.isLight);
+  const cardInk = isLightCard ? '#1E1633' : COLORS.textPrimary;
+  const cardInkSecondary = isLightCard ? '#493E66' : COLORS.textSecondary;
+  const cardInkMuted = isLightCard ? '#6E638C' : COLORS.textMuted;
+  const cardDivider = isLightCard ? 'rgba(30,22,51,0.14)' : 'rgba(255,255,255,0.14)';
+  const btnInk = isLightCard ? '#FFFFFF' : '#09071A';
 
   const handleClose = () => {
     setCleanMode(false);
@@ -266,7 +274,7 @@ export function ShareReadingModal({
                       },
                     ]}
                   >
-                    <Text style={styles.signPillText}>
+                    <Text style={[styles.signPillText, { color: cardInk }]}>
                       {data.signSymbol} {data.signName}
                     </Text>
                   </View>
@@ -282,7 +290,11 @@ export function ShareReadingModal({
                   <Text
                     style={[
                       styles.readingText,
-                      { fontSize: fontSizeForBody, lineHeight: fontSizeForBody * 1.48 },
+                      {
+                        color: cardInk,
+                        fontSize: fontSizeForBody,
+                        lineHeight: fontSizeForBody * 1.48,
+                      },
                     ]}
                   >
                     {data.readingText.trim()}
@@ -306,10 +318,10 @@ export function ShareReadingModal({
                 </View>
 
                 <View style={styles.cardFooter}>
-                  <View style={styles.footerDivider} />
+                  <View style={[styles.footerDivider, { backgroundColor: cardDivider }]} />
                   <View style={styles.footerRow}>
-                    <Text style={styles.footerDate}>{data.dateLabel}</Text>
-                    <Text style={styles.footerHandle}>astrodrop-app.vercel.app</Text>
+                    <Text style={[styles.footerDate, { color: cardInkMuted }]}>{data.dateLabel}</Text>
+                    <Text style={[styles.footerHandle, { color: cardInkSecondary }]}>astrodrop-app.vercel.app</Text>
                   </View>
                 </View>
               </LinearGradient>
@@ -399,8 +411,8 @@ export function ShareReadingModal({
                   disabled={sharingImage}
                   onPress={() => void handleShareImage()}
                 >
-                  <Ionicons name="image-outline" size={18} color="#09071A" />
-                  <Text style={styles.primaryBtnText}>
+                  <Ionicons name="image-outline" size={18} color={btnInk} />
+                  <Text style={[styles.primaryBtnText, { color: btnInk }]}>
                     {sharingImage ? 'Saving...' : 'Share image'}
                   </Text>
                 </Pressable>

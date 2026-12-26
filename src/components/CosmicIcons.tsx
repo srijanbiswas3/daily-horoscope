@@ -265,7 +265,7 @@ const flareStyles = StyleSheet.create({
 
 export function CosmicTokenIcon({
   size = 15,
-  color = '#E879F9',
+  color = '#F5C451',
 }: {
   size?: number;
   color?: string;
@@ -274,7 +274,8 @@ export function CosmicTokenIcon({
     <Svg width={size} height={size} viewBox="0 0 24 24">
       <Polygon
         points="12,1.5 21,7.5 21,16.5 12,22.5 3,16.5 3,7.5"
-        fill="rgba(232, 121, 249, 0.22)"
+        fill={color}
+        fillOpacity={0.22}
         stroke={color}
         strokeWidth={1.7}
         strokeLinejoin="round"

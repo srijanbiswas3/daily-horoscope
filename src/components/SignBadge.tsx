@@ -46,13 +46,11 @@ const styles = StyleSheet.create({
   },
   symbol: {
     fontSize: 15,
-    color: COLORS.accent,
   },
   label: {
     fontFamily: FONTS.bodySemiBold,
     fontSize: 13,
     fontWeight: '600',
-    color: COLORS.accent,
     letterSpacing: 0.3,
   },
 });

@@ -118,6 +118,10 @@ export function DobField({
   };
 
   if (Platform.OS === 'web') {
+    const isLight = Boolean(theme.isLight);
+    const fieldInk = isLight ? '#1E1633' : COLORS.textPrimary;
+    const fieldMuted = isLight ? '#5B5272' : COLORS.textMuted;
+    const btnInk = isLight ? '#FFFFFF' : theme.bg;
     return (
       <View style={styles.container}>
         <Text style={styles.label}>{label}</Text>
@@ -142,7 +146,12 @@ export function DobField({
           >
             <Ionicons name="calendar-outline" size={17} color={theme.accent} />
           </View>
-          <Text style={[styles.valueText, !hasValue && styles.placeholderText]}>
+          <Text
+            style={[
+              styles.valueText,
+              { color: hasValue ? fieldInk : fieldMuted },
+            ]}
+          >
             {hasValue ? formatDisplayDate(pickerDate) : placeholder}
           </Text>
           <Ionicons
@@ -170,7 +179,7 @@ export function DobField({
               </Pressable>
 
               <View style={styles.monthYearGroup}>
-                <Text style={styles.monthLabel}>{MONTHS[viewMonth]}</Text>
+                <Text style={[styles.monthLabel, { color: fieldInk }]}>{MONTHS[viewMonth]}</Text>
                 <Pressable
                   accessibilityRole="button"
                   accessibilityLabel="Choose birth year"
@@ -184,7 +193,7 @@ export function DobField({
                   <Text
                     style={[
                       styles.yearPillText,
-                      { color: pickingYear ? theme.bg : theme.accent },
+                      { color: pickingYear ? btnInk : theme.accent },
                     ]}
                   >
                     {viewYear}
@@ -192,7 +201,7 @@ export function DobField({
                   <Ionicons
                     name={pickingYear ? 'chevron-up' : 'chevron-down'}
                     size={13}
-                    color={pickingYear ? theme.bg : theme.accent}
+                    color={pickingYear ? btnInk : theme.accent}
                   />
                 </Pressable>
               </View>
@@ -232,7 +241,8 @@ export function DobField({
                       <Text
                         style={[
                           styles.yearCellText,
-                          selected && { color: theme.bg, fontWeight: '800' },
+                          isLight && !selected && { color: fieldInk },
+                          selected && { color: btnInk, fontWeight: '800' },
                         ]}
                       >
                         {yr}
@@ -280,7 +290,8 @@ export function DobField({
                         <Text
                           style={[
                             styles.dayCellText,
-                            isSelected && { color: theme.bg, fontWeight: '800' },
+                            isLight && !isSelected && !isFuture && { color: fieldInk },
+                            isSelected && { color: btnInk, fontWeight: '800' },
                             isFuture && styles.dayCellTextDisabled,
                           ]}
                         >
@@ -311,13 +322,13 @@ export function DobField({
         ]}
         onPress={() => setShowPicker((prev) => !prev)}
       >
-        <View style={styles.iconBadge}>
-          <Ionicons name="calendar-outline" size={17} color={COLORS.accent} />
+        <View style={[styles.iconBadge, { backgroundColor: theme.accentSoft, borderColor: theme.accentBorder }]}>
+          <Ionicons name="calendar-outline" size={17} color={theme.accent} />
         </View>
         <Text style={[styles.valueText, !hasValue && styles.placeholderText]}>
           {hasValue ? formatDisplayDate(pickerDate) : placeholder}
         </Text>
-        <Ionicons name="chevron-down" size={16} color={COLORS.accent} />
+        <Ionicons name="chevron-down" size={16} color={theme.accent} />
       </Pressable>
 
       {showPicker && (
@@ -335,10 +346,10 @@ export function DobField({
             <Pressable
               accessibilityRole="button"
               accessibilityLabel="Confirm birth date"
-              style={styles.iosDoneBtn}
+              style={[styles.iosDoneBtn, { backgroundColor: theme.accent }]}
               onPress={() => setShowPicker(false)}
             >
-              <Text style={styles.iosDoneText}>Done</Text>
+              <Text style={[styles.iosDoneText, { color: theme.isLight ? '#FFFFFF' : theme.bg }]}>Done</Text>
             </Pressable>
           )}
         </View>

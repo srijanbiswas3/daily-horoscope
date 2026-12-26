@@ -4,6 +4,7 @@ import { Animated, Easing, StyleSheet, Text, View } from 'react-native';
 import Svg, { Circle, Line } from 'react-native-svg';
 import { ZODIAC_CONSTELLATIONS } from '../data/constellations';
 import { COLORS } from '../theme/colors';
+import { useCosmicTheme } from '../theme/ThemeContext';
 import { ZodiacSignId } from '../utils/zodiac';
 
 interface ZodiacConstellationProps {
@@ -19,6 +20,7 @@ export function ZodiacConstellation({
   dateRange,
   compact = false,
 }: ZodiacConstellationProps) {
+  const { theme } = useCosmicTheme();
   const data = ZODIAC_CONSTELLATIONS[signId];
   const floatAnim = useRef(new Animated.Value(0)).current;
   const pulseAnim = useRef(new Animated.Value(0.65)).current;
@@ -112,7 +114,7 @@ export function ZodiacConstellation({
       colors={['#12193B', '#1B2552', '#101633']}
       start={{ x: 0, y: 0 }}
       end={{ x: 1, y: 1 }}
-      style={styles.heroCard}
+      style={[styles.heroCard, { borderColor: theme.accentBorder }]}
     >
       <Animated.View
         style={[
@@ -165,7 +167,7 @@ export function ZodiacConstellation({
 
       {signName ? (
         <View style={styles.captionRow}>
-          <Text style={styles.captionTitle}>{signName} Constellation</Text>
+          <Text style={[styles.captionTitle, { color: theme.accent }]}>{signName} Constellation</Text>
           {dateRange ? <Text style={styles.captionDate}>{dateRange}</Text> : null}
         </View>
       ) : null}

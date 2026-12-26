@@ -171,8 +171,8 @@ export function VedicScreen({
         <RefreshControl
           refreshing={refreshing}
           onRefresh={() => loadVedic(true)}
-          tintColor={COLORS.accent}
-          colors={[COLORS.accent]}
+          tintColor={theme.accent}
+          colors={[theme.accent]}
         />
       }
     >

@@ -10,6 +10,7 @@ import {
 import { GeocodedPlace, searchBirthPlaces } from '../api/geocodingService';
 import { useLanguage } from '../context/LanguageContext';
 import { COLORS } from '../theme/colors';
+import { useCosmicTheme } from '../theme/ThemeContext';
 import { ConstellationLoader } from './ConstellationLoader';
 
 interface BirthPlaceFieldProps {
@@ -41,6 +42,7 @@ export function BirthPlaceField({
   onSelectPlace,
 }: BirthPlaceFieldProps) {
   const { language, t } = useLanguage();
+  const { theme } = useCosmicTheme();
   const [query, setQuery] = useState(value);
   const [latText, setLatText] = useState(
     typeof latitude === 'number' ? String(latitude) : ''
@@ -171,7 +173,7 @@ export function BirthPlaceField({
     <View style={styles.container}>
       <Text style={styles.label}>{t.profile.birthCityLabel}</Text>
       <View style={styles.inputWrap}>
-        <Ionicons name="location-outline" size={17} color={COLORS.accent} />
+        <Ionicons name="location-outline" size={17} color={theme.accent} />
         <TextInput
           style={styles.input}
           accessibilityLabel="Birth Place"
@@ -215,8 +217,8 @@ export function BirthPlaceField({
 
       {typeof latitude === 'number' && typeof longitude === 'number' && query.trim().length > 0 ? (
         <View style={styles.resolvedRow}>
-          <Ionicons name="checkmark-circle" size={14} color={COLORS.accent} />
-          <Text style={styles.resolvedText}>
+          <Ionicons name="checkmark-circle" size={14} color={theme.accent} />
+          <Text style={[styles.resolvedText, { color: theme.accent }]}>
             {query.trim()}
             {resolvedTimezone ? ` · ${resolvedTimezone}` : ''}
           </Text>

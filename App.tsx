@@ -33,6 +33,7 @@ import { syncNativeWidgetFromStorage } from './src/services/widgetService';
 import { AstrologyProvider } from './src/context/AstrologyContext';
 import { LanguageProvider, useLanguage } from './src/context/LanguageContext';
 import { getSupabaseClient, isSupabaseConfigured } from './src/lib/supabase';
+import { AskScreen } from './src/screens/AskScreen';
 import { AuthScreen } from './src/screens/AuthScreen';
 import { ExploreScreen } from './src/screens/ExploreScreen';
 import { OnboardingScreen } from './src/screens/OnboardingScreen';
@@ -64,7 +65,7 @@ import { getCosmicLoadingPun } from './src/utils/loadingPuns';
 import { COLORS } from './src/theme/colors';
 import { ThemeProvider, useCosmicTheme } from './src/theme/ThemeContext';
 
-type TabKey = 'today' | 'vedic' | 'explore' | 'profile';
+type TabKey = 'today' | 'ask' | 'vedic' | 'explore' | 'profile';
 
 export default function App() {
   const [profile, setProfile] = useState<UserProfile | null>(null);
@@ -81,8 +82,11 @@ export default function App() {
   const [showWelcome, setShowWelcome] = useState(false);
   const [initializing, setInitializing] = useState(true);
   const [activeTab, setActiveTab] = useState<TabKey>('today');
+  const [dailyReadingText, setDailyReadingText] = useState<string>('');
+  const [statsRefreshNonce, setStatsRefreshNonce] = useState<number>(0);
   const [visitedTabs, setVisitedTabs] = useState<Record<TabKey, boolean>>({
     today: true,
+    ask: false,
     vedic: false,
     explore: false,
     profile: false,
@@ -176,6 +180,9 @@ export default function App() {
       if (lower.includes('explore') || lower.includes('from=moon_widget')) {
         setActiveTab('explore');
         setVisitedTabs((prev) => (prev.explore ? prev : { ...prev, explore: true }));
+      } else if (lower.includes('ask') || lower.includes('qa')) {
+        setActiveTab('ask');
+        setVisitedTabs((prev) => (prev.ask ? prev : { ...prev, ask: true }));
       } else if (
         lower.includes('chart') ||
         lower.includes('vedic') ||
@@ -321,7 +328,7 @@ export default function App() {
     <AstrologyProvider>
     <ThemeProvider>
       <SafeAreaProvider>
-      <StatusBar style="light" />
+      <ThemedStatusBar />
       <CosmicBackdrop>
         <SafeAreaView style={styles.safeArea} edges={['top', 'bottom']}>
           <View style={styles.centeredShell}>
@@ -353,13 +360,28 @@ export default function App() {
                         profile={profile}
                         userId={userId}
                         isPremium={isPremium}
-                        tokensBalance={tokensBalance}
+                        statsRefreshNonce={statsRefreshNonce}
                         onTokensChanged={() => loadTokenBalance(userId).then(setTokensBalance)}
-                        onSpendToken={handleSpendToken}
+                        onReadingTextChanged={setDailyReadingText}
                         onOpenUpgrade={() => setShowPaywallModal(true)}
                         onRequestPersonalize={() => setShowOnboardingModal(true)}
                         onRequestAuth={() => setShowAuthModal(true)}
                         onOpenExplore={() => handleSelectTab('explore')}
+                      />
+                    </View>
+                  )}
+                  {visitedTabs.ask && (
+                    <View style={[styles.tabPane, activeTab !== 'ask' && styles.tabPaneHidden]}>
+                      <AskScreen
+                        profile={profile}
+                        userId={userId}
+                        tokensBalance={tokensBalance}
+                        liveHoroscopeText={dailyReadingText}
+                        onSpendToken={handleSpendToken}
+                        onOpenBuyTokens={() => setShowPaywallModal(true)}
+                        onRequestPersonalize={() => setShowOnboardingModal(true)}
+                        onRequestAuth={() => setShowAuthModal(true)}
+                        onQuestionAsked={() => setStatsRefreshNonce((n) => n + 1)}
                       />
                     </View>
                   )}
@@ -418,6 +440,14 @@ export default function App() {
                     activeIcon="sparkles"
                     active={activeTab === 'today'}
                     onPress={() => handleSelectTab('today')}
+                  />
+                  <TabButton
+                    tabKey="ask"
+                    label="Ask"
+                    icon="chatbubbles-outline"
+                    activeIcon="chatbubbles"
+                    active={activeTab === 'ask'}
+                    onPress={() => handleSelectTab('ask')}
                   />
                   <TabButton
                     tabKey="chart"
@@ -538,8 +568,13 @@ export default function App() {
   );
 }
 
+function ThemedStatusBar() {
+  const { theme } = useCosmicTheme();
+  return <StatusBar style={theme.isLight ? 'dark' : 'light'} />;
+}
+
 interface TabButtonProps {
-  tabKey: 'today' | 'chart' | 'explore' | 'you';
+  tabKey: 'today' | 'ask' | 'chart' | 'explore' | 'you';
   label: string;
   icon: keyof typeof Ionicons.glyphMap;
   activeIcon: keyof typeof Ionicons.glyphMap;

@@ -59,6 +59,8 @@ const THEME_SHORT_LABEL: Record<CosmicThemeId, string> = {
   aurora_borealis: 'Aurora',
   solar_supernova: 'Supernova',
   midnight_gold: 'Gold',
+  ivory_dawn: 'Ivory',
+  sky_opal: 'Opal',
 };
 
 export function ShareQuoteModal({
@@ -85,6 +87,12 @@ export function ShareQuoteModal({
   if (!quote) return null;
 
   const firstName = extractFirstName(quote.userName);
+  const isLightCard = Boolean(activeTheme.isLight);
+  const cardInk = isLightCard ? '#1E1633' : COLORS.textPrimary;
+  const cardInkSecondary = isLightCard ? '#493E66' : COLORS.textSecondary;
+  const cardInkMuted = isLightCard ? '#6E638C' : COLORS.textMuted;
+  const cardDivider = isLightCard ? 'rgba(30,22,51,0.14)' : 'rgba(255,255,255,0.14)';
+  const btnInk = isLightCard ? '#FFFFFF' : '#09071A';
   const dateText =
     quote.dateLabel ||
     new Date().toLocaleDateString('en-US', {
@@ -270,7 +278,7 @@ export function ShareQuoteModal({
                     },
                   ]}
                 >
-                  <Text style={styles.signPillText}>
+                  <Text style={[styles.signPillText, { color: cardInk }]}>
                     {quote.signSymbol} {quote.signName}
                   </Text>
                 </View>
@@ -284,12 +292,12 @@ export function ShareQuoteModal({
                       { borderLeftColor: activeTheme.accent },
                     ]}
                   >
-                    <Text style={styles.questionEyebrow}>
+                    <Text style={[styles.questionEyebrow, { color: cardInkMuted }]}>
                       {showName && firstName
                         ? `${firstName.toUpperCase()} ASKED`
                         : 'ASK THE STARS'}
                     </Text>
-                    <Text style={styles.questionText} numberOfLines={3}>
+                    <Text style={[styles.questionText, { color: cardInkSecondary }]} numberOfLines={3}>
                       “{quote.question.trim()}”
                     </Text>
                   </View>
@@ -304,7 +312,11 @@ export function ShareQuoteModal({
                 <Text
                   style={[
                     styles.answerText,
-                    { fontSize: fontSizeForAnswer, lineHeight: fontSizeForAnswer * 1.48 },
+                    {
+                      color: cardInk,
+                      fontSize: fontSizeForAnswer,
+                      lineHeight: fontSizeForAnswer * 1.48,
+                    },
                   ]}
                 >
                   {quote.answer.trim()}
@@ -328,10 +340,10 @@ export function ShareQuoteModal({
               </View>
 
               <View style={styles.cardFooter}>
-                <View style={styles.footerDivider} />
+                <View style={[styles.footerDivider, { backgroundColor: cardDivider }]} />
                 <View style={styles.footerRow}>
-                  <Text style={styles.footerDate}>{dateText}</Text>
-                  <Text style={styles.footerHandle}>astrodrop-app.vercel.app</Text>
+                  <Text style={[styles.footerDate, { color: cardInkMuted }]}>{dateText}</Text>
+                  <Text style={[styles.footerHandle, { color: cardInkSecondary }]}>astrodrop-app.vercel.app</Text>
                 </View>
               </View>
               </LinearGradient>
@@ -441,8 +453,8 @@ export function ShareQuoteModal({
                   disabled={sharingImage}
                   onPress={() => void handleShareImage()}
                 >
-                  <Ionicons name="image-outline" size={18} color="#09071A" />
-                  <Text style={styles.primaryBtnText}>
+                  <Ionicons name="image-outline" size={18} color={btnInk} />
+                  <Text style={[styles.primaryBtnText, { color: btnInk }]}>
                     {sharingImage ? 'Saving...' : 'Share image'}
                   </Text>
                 </Pressable>

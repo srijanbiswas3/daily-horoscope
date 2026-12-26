@@ -31,6 +31,7 @@ import { useLanguage } from '../context/LanguageContext';
 import { COLORS } from '../theme/colors';
 import { FONTS } from '../theme/fonts';
 import { useCosmicTheme } from '../theme/ThemeContext';
+import { getAstrologyLabels } from '../utils/astrologyI18n';
 import {
   getMulankCompatibility,
   getSignCompatibility,
@@ -64,6 +65,7 @@ export function ExploreScreen({
   const { theme } = useCosmicTheme();
   const { system } = useAstrologySystem();
   const { language, t } = useLanguage();
+  const labels = getAstrologyLabels(language);
   const [unlockedPairs, setUnlockedPairs] = useState<string[]>([]);
   const [checkingMatch, setCheckingMatch] = useState(false);
   const [selectedSign, setSelectedSign] = useState<ZodiacSignInfo | null>(null);
@@ -192,17 +194,17 @@ export function ExploreScreen({
                 {compatMode === 'zodiac'
                   ? t.explore.signCompat
                   : compatMode === 'kundli'
-                  ? 'Kundli Guna Milan'
+                  ? labels.explore.kundliGunaMilan
                   : system === 'western'
                   ? t.explore.birthNoCompat
                   : t.explore.mulankCompat}
               </Text>
               <InfoTooltipButton
-                title="Compatibility Modes"
+                title={labels.explore.compatModesTitle}
                 message={
                   system === 'western'
-                    ? 'Compare any two Zodiac signs, Birth Numbers (1–9), or run a Vedic 36-Guna Ashta-Koota Kundli match from birthdates.'
-                    : 'Compare any two Zodiac signs, Mulank (1–9) Graha Maitri, or run a classical 36-Guna Ashta-Koota Kundli match from birthdates.'
+                    ? labels.explore.compatModesWestern
+                    : labels.explore.compatModesVedic
                 }
               />
             </View>
@@ -542,7 +544,7 @@ export function ExploreScreen({
           {isCurrentPairUnlocked ? (
             compatMode === 'kundli' && kundliMatch ? (
               <>
-                <Text style={styles.compatHeadline}>
+                <Text style={[styles.compatHeadline, { color: theme.accent }]}>
                   {kundliMatch.verdict} · {kundliMatch.totalScore}/36 Gunas
                 </Text>
                 <Text style={styles.compatBody}>{kundliMatch.summary}</Text>
@@ -622,7 +624,7 @@ export function ExploreScreen({
               </>
             ) : (
             <>
-              <Text style={styles.compatHeadline}>{compatibility.headline}</Text>
+              <Text style={[styles.compatHeadline, { color: theme.accent }]}>{compatibility.headline}</Text>
               <Text style={styles.compatBody}>{compatibility.strengths}</Text>
               {compatibility.genderDynamic ? (
                 <Text style={styles.compatBody}>{compatibility.genderDynamic}</Text>
@@ -903,7 +905,7 @@ export function ExploreScreen({
               key={sign.id}
               accessibilityRole="button"
               accessibilityLabel={`Read today's horoscope for ${sign.name}`}
-              style={({ pressed }) => [styles.card, pressed && styles.cardPressed]}
+              style={({ pressed }) => [styles.card, pressed && { opacity: 0.85, borderColor: theme.accent }]}
               onPress={() => openSign(sign)}
             >
               <ZodiacConstellation signId={sign.id} compact />

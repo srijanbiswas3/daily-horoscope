@@ -315,7 +315,7 @@ export function AskStarsCard({
     <View style={styles.card}>
       <View style={styles.headerRow}>
         <View style={styles.headerLeft}>
-          <Ionicons name="chatbubbles-outline" size={18} color={COLORS.accent} />
+          <Ionicons name="chatbubbles-outline" size={18} color={theme.accent} />
           <Text style={styles.title}>{t.askStars.title}</Text>
         </View>
         <Pressable
@@ -424,7 +424,7 @@ export function AskStarsCard({
       {reply && reply.aiConfigured && (reply.answer || reply.vibeCheck) ? (
         <View style={styles.replyBox}>
           <Text style={styles.replyText}>{reply.answer || reply.vibeCheck}</Text>
-          {reply.pun ? <Text style={styles.punText}>✨ {reply.pun}</Text> : null}
+          {reply.pun ? <Text style={[styles.punText, { color: theme.accent }]}>✨ {reply.pun}</Text> : null}
           <Pressable
             accessibilityRole="button"
             accessibilityLabel="Share this quote as a social card"
@@ -476,7 +476,7 @@ export function AskStarsCard({
             ? displayedHistory.map((item) => (
               <View key={item.id} style={styles.historyItem}>
                 <View style={styles.historyItemHeader}>
-                  <Text style={styles.historyQuestion} numberOfLines={2}>
+                  <Text style={[styles.historyQuestion, { color: theme.accent }]} numberOfLines={2}>
                     {item.question}
                   </Text>
                   <View style={styles.historyActions}>
@@ -514,7 +514,7 @@ export function AskStarsCard({
                   </View>
                 </View>
                 <Text style={styles.historyAnswer}>{item.answer}</Text>
-                {item.pun ? <Text style={styles.punText}>✨ {item.pun}</Text> : null}
+                {item.pun ? <Text style={[styles.punText, { color: theme.accent }]}>✨ {item.pun}</Text> : null}
               </View>
             ))
             : null}

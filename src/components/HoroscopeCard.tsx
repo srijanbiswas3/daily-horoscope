@@ -12,6 +12,7 @@ import { ConstellationLoader } from './ConstellationLoader';
 import { getCosmicLoadingPun } from '../utils/loadingPuns';
 import { COLORS } from '../theme/colors';
 import { FONTS } from '../theme/fonts';
+import { useCosmicTheme } from '../theme/ThemeContext';
 import { formatHumanPeriodLabel } from '../utils/date';
 
 interface HoroscopeCardProps {
@@ -40,6 +41,7 @@ export function HoroscopeCard({
   signName,
 }: HoroscopeCardProps) {
   const { language, t } = useLanguage();
+  const { theme } = useCosmicTheme();
   const fadeAnim = useRef(new Animated.Value(0)).current;
   const slideAnim = useRef(new Animated.Value(8)).current;
 
@@ -90,11 +92,11 @@ export function HoroscopeCard({
         <Pressable
           accessibilityRole="button"
           accessibilityLabel="Try loading horoscope again"
-          style={styles.retryBtn}
+          style={[styles.retryBtn, { backgroundColor: theme.accent }]}
           onPress={onRetry}
         >
-          <Ionicons name="refresh" size={16} color={COLORS.bg} />
-          <Text style={styles.retryText}>{t.today.retry}</Text>
+          <Ionicons name="refresh" size={16} color={theme.isLight ? '#FFFFFF' : theme.bg} />
+          <Text style={[styles.retryText, { color: theme.isLight ? '#FFFFFF' : theme.bg }]}>{t.today.retry}</Text>
         </Pressable>
       </View>
     );
@@ -127,10 +129,10 @@ export function HoroscopeCard({
       ]}
     >
       <View style={styles.metaRow}>
-        <Text style={styles.dateLabel}>{displayDate}</Text>
+        <Text style={[styles.dateLabel, { color: theme.accent }]}>{displayDate}</Text>
         {personalLeadIn ? (
-          <View style={styles.personalPill}>
-            <Text style={styles.personalPillText}>{personalLeadIn}</Text>
+          <View style={[styles.personalPill, { backgroundColor: theme.accentSoft, borderColor: theme.accentBorder }]}>
+            <Text style={[styles.personalPillText, { color: theme.accent }]}>{personalLeadIn}</Text>
           </View>
         ) : null}
       </View>
@@ -140,8 +142,8 @@ export function HoroscopeCard({
           <Text style={styles.readingText}>{displayVibeCheck}</Text>
 
           {aiInsight.pun ? (
-            <View style={styles.punBox}>
-              <Text style={styles.punLabel}>{t.card.cosmicPun}</Text>
+            <View style={[styles.punBox, { backgroundColor: theme.accentSoft, borderColor: theme.accentBorder }]}>
+              <Text style={[styles.punLabel, { color: theme.accent }]}>{t.card.cosmicPun}</Text>
               <Text style={styles.punText}>{aiInsight.pun}</Text>
             </View>
           ) : null}
@@ -162,7 +164,7 @@ export function HoroscopeCard({
 
           {aiInsight.nextMove ? (
             <View style={styles.moveBox}>
-              <Text style={styles.moveLabel}>{t.card.nextMove}</Text>
+              <Text style={[styles.moveLabel, { color: theme.accent }]}>{t.card.nextMove}</Text>
               <Text style={styles.moveText}>{aiInsight.nextMove}</Text>
             </View>
           ) : null}
@@ -190,10 +192,11 @@ function AreaRow({
   title: string;
   text: string;
 }) {
+  const { theme } = useCosmicTheme();
   return (
     <View style={styles.areaRow}>
       <View style={styles.areaHeader}>
-        <Ionicons name={icon} size={15} color={COLORS.accent} />
+        <Ionicons name={icon} size={15} color={theme.accent} />
         <Text style={styles.areaTitle}>{title}</Text>
       </View>
       <Text style={styles.areaText}>{text}</Text>

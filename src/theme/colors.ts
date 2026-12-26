@@ -17,13 +17,16 @@ export type CosmicThemeId =
   | 'nebula_aurora'
   | 'aurora_borealis'
   | 'solar_supernova'
-  | 'midnight_gold';
+  | 'midnight_gold'
+  | 'ivory_dawn'
+  | 'sky_opal';
 
 export interface CosmicTheme {
   id: CosmicThemeId;
   name: string;
   tagline: string;
   isFree?: boolean;
+  isLight?: boolean;
   bg: string;
   surface: string;
   surfaceAlt: string;
@@ -108,6 +111,43 @@ export const COSMIC_THEMES: Record<CosmicThemeId, CosmicTheme> = {
     nebulaGlows: ['#6366F1', '#F5C451', '#3B82F6'],
     starColors: ['#F5C451', '#A5B4FC', '#FFE599'],
   },
+  ivory_dawn: {
+    id: 'ivory_dawn',
+    name: 'Ivory Dawn',
+    tagline: 'Warm pearl, blush & gilded light',
+    isFree: true,
+    isLight: true,
+    bg: '#F8F4EE',
+    surface: 'rgba(255, 255, 255, 0.86)',
+    surfaceAlt: 'rgba(243, 236, 228, 0.92)',
+    fieldBg: '#FFFFFF',
+    fieldActiveBg: '#FFF7ED',
+    border: 'rgba(138, 102, 66, 0.22)',
+    accent: '#B45309',
+    accentSoft: 'rgba(217, 119, 6, 0.14)',
+    accentBorder: 'rgba(180, 83, 9, 0.38)',
+    gradientColors: ['#FFFBF5', '#FDEEE3', '#F5E4F0', '#EEE9FA'],
+    nebulaGlows: ['#F59E0B', '#F472B6', '#A78BFA'],
+    starColors: ['#D97706', '#EC4899', '#8B5CF6'],
+  },
+  sky_opal: {
+    id: 'sky_opal',
+    name: 'Sky Opal',
+    tagline: 'Airy cloud blue, mist & indigo',
+    isLight: true,
+    bg: '#EFF6FF',
+    surface: 'rgba(255, 255, 255, 0.86)',
+    surfaceAlt: 'rgba(229, 238, 252, 0.9)',
+    fieldBg: '#FFFFFF',
+    fieldActiveBg: '#F0F9FF',
+    border: 'rgba(67, 56, 202, 0.18)',
+    accent: '#4338CA',
+    accentSoft: 'rgba(79, 70, 229, 0.12)',
+    accentBorder: 'rgba(67, 56, 202, 0.35)',
+    gradientColors: ['#F8FBFF', '#E6F2FF', '#ECE9FF', '#E2F5F0'],
+    nebulaGlows: ['#38BDF8', '#818CF8', '#2DD4BF'],
+    starColors: ['#0284C7', '#4F46E5', '#0D9488'],
+  },
 };
 
 export const COSMIC_THEME_LIST: CosmicTheme[] = [
@@ -115,4 +155,6 @@ export const COSMIC_THEME_LIST: CosmicTheme[] = [
   COSMIC_THEMES.aurora_borealis,
   COSMIC_THEMES.solar_supernova,
   COSMIC_THEMES.midnight_gold,
+  COSMIC_THEMES.ivory_dawn,
+  COSMIC_THEMES.sky_opal,
 ];

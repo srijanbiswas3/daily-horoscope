@@ -95,7 +95,7 @@ export function LegalModal({
                   <Text style={styles.body}>
                     AstroDrop ("we", "our") respects your privacy. This policy explains how we collect, use, and protect your information.
                   </Text>
-                  <Text style={styles.subheading}>1. Information We Collect</Text>
+                  <Text style={[styles.subheading, { color: theme.accent }]}>1. Information We Collect</Text>
                   <Text style={styles.body}>
                     • Birth Details: Name, date of birth (13+ required), optional birth time, and optional birth city/coordinates used to calculate your Sun, Moon, Rising, Vedic Kundli, and Numerology readings.{'\n'}
                     • Account Info: Email address or phone number and authentication ID when you sign up via Supabase Auth (Google, Email/Password, or Phone if enabled).{'\n'}
@@ -103,7 +103,7 @@ export function LegalModal({
                     • Product Analytics: Basic pseudonymous retention events (app opens, reading views, feature taps, streaks) logged in Supabase (and optionally PostHog) to improve the app.{'\n'}
                     • Anti-Abuse & Coupon Records: A one-way SHA-256 hash of your normalized email or phone number is retained solely to prevent repeat claiming of one-time signup/referral bonuses and single-use promo coupons after account deletion (plus anonymized paid coupon redemption metadata without plaintext email/phone).
                   </Text>
-                  <Text style={styles.subheading}>2. Third-Party Services</Text>
+                  <Text style={[styles.subheading, { color: theme.accent }]}>2. Third-Party Services</Text>
                   <Text style={styles.body}>
                     We do not sell your personal information. Service providers include:{'\n'}
                     • Supabase: Cloud authentication, Edge Functions, and RLS-protected PostgreSQL storage.{'\n'}
@@ -112,7 +112,7 @@ export function LegalModal({
                     • Payment Providers (Google Play Billing / Apple StoreKit / RevenueCat / Stripe): Payment processing (we never store your full card number).{'\n'}
                     • OpenStreetMap Nominatim / Komoot Photon / MyMemory: Geocodes optional birth city searches and translates fallback reading text.
                   </Text>
-                  <Text style={styles.subheading}>3. Age Requirement, Deletion & Contact</Text>
+                  <Text style={[styles.subheading, { color: theme.accent }]}>3. Age Requirement, Deletion & Contact</Text>
                   <Text style={styles.body}>
                     You must be at least 13 years old (or the minimum digital consent age in your region) to use this app. You can permanently delete your cloud account, profile, and saved Q&A history anytime from You → Delete Account, or contact OrbitWorks at orbitworks.co@gmail.com.
                   </Text>
@@ -126,15 +126,15 @@ export function LegalModal({
                   <Text style={styles.body}>
                     By accessing or using AstroDrop, you agree to these Terms.
                   </Text>
-                  <Text style={styles.subheading}>1. Accounts & Cosmic Tokens</Text>
+                  <Text style={[styles.subheading, { color: theme.accent }]}>1. Accounts & Cosmic Tokens</Text>
                   <Text style={styles.body}>
                     New signed-up accounts receive 15 Cosmic Tokens and can earn 1 daily check-in token per day. Cosmic Tokens have no cash value, are non-transferable, and are tied to your account.
                   </Text>
-                  <Text style={styles.subheading}>2. Subscriptions & Payments</Text>
+                  <Text style={[styles.subheading, { color: theme.accent }]}>2. Subscriptions & Payments</Text>
                   <Text style={styles.body}>
                     Cosmic Plus subscriptions renew automatically unless canceled at least 24 hours before the end of the current billing period via your payment provider (App Store, Google Play, or Stripe billing portal).
                   </Text>
-                  <Text style={styles.subheading}>3. Acceptable Use</Text>
+                  <Text style={[styles.subheading, { color: theme.accent }]}>3. Acceptable Use</Text>
                   <Text style={styles.body}>
                     You agree not to abuse API endpoints, bypass server-side token checks, or use automated scraping against the service.
                   </Text>

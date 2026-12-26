@@ -3,6 +3,7 @@ import { Pressable, StyleSheet, Text, View } from 'react-native';
 import { useLanguage } from '../context/LanguageContext';
 import { AccuracyVote, UserStats } from '../services/retentionService';
 import { COLORS } from '../theme/colors';
+import { useCosmicTheme } from '../theme/ThemeContext';
 
 interface RetentionBarProps {
   stats: UserStats;
@@ -18,19 +19,20 @@ const VOTE_OPTIONS: readonly { key: AccuracyVote; label: string }[] = [
 
 export function RetentionBar({ stats, vote, onVote }: RetentionBarProps) {
   const { t } = useLanguage();
+  const { theme } = useCosmicTheme();
   return (
     <View style={styles.container}>
       <View style={styles.statsRow}>
         <View style={styles.statPill}>
-          <Text style={styles.statNumber}>🔥 {stats.currentStreak}d</Text>
+          <Text style={[styles.statNumber, { color: theme.accent }]}>🔥 {stats.currentStreak}d</Text>
           <Text style={styles.statLabel}>{t.retention.streak}</Text>
         </View>
         <View style={styles.statPill}>
-          <Text style={styles.statNumber}>{stats.totalReadingsCount}</Text>
+          <Text style={[styles.statNumber, { color: theme.accent }]}>{stats.totalReadingsCount}</Text>
           <Text style={styles.statLabel}>{t.retention.readings}</Text>
         </View>
         <View style={styles.statPill}>
-          <Text style={styles.statNumber}>{stats.aiQuestionsCount}</Text>
+          <Text style={[styles.statNumber, { color: theme.accent }]}>{stats.aiQuestionsCount}</Text>
           <Text style={styles.statLabel}>{t.retention.questions}</Text>
         </View>
       </View>
@@ -51,10 +53,13 @@ export function RetentionBar({ stats, vote, onVote }: RetentionBarProps) {
                 key={opt.key}
                 accessibilityRole="button"
                 accessibilityLabel={`Rate reading as ${localizedLabel}`}
-                style={[styles.voteBtn, active && styles.voteBtnActive]}
+                style={[
+                  styles.voteBtn,
+                  active && { backgroundColor: theme.accentSoft, borderColor: theme.accent },
+                ]}
                 onPress={() => onVote(opt.key)}
               >
-                <Text style={[styles.voteText, active && styles.voteTextActive]}>
+                <Text style={[styles.voteText, active && { color: theme.accent }]}>
                   {localizedLabel}
                 </Text>
               </Pressable>

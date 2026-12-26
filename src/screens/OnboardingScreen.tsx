@@ -86,8 +86,8 @@ export function OnboardingScreen({ onComplete }: OnboardingScreenProps) {
         keyboardShouldPersistTaps="handled"
       >
         <View style={styles.header}>
-          <View style={styles.iconCircle}>
-            <Ionicons name="sparkles" size={28} color={COLORS.accent} />
+          <View style={[styles.iconCircle, { backgroundColor: theme.accentSoft, borderColor: theme.accentBorder }]}>
+            <Ionicons name="sparkles" size={28} color={theme.accent} />
           </View>
           <Text style={styles.title}>{t.onboarding.title}</Text>
           <Text style={styles.subtitle}>

@@ -81,6 +81,10 @@ export function BirthTimeField({
   };
 
   if (Platform.OS === 'web') {
+    const isLight = Boolean(theme.isLight);
+    const fieldInk = isLight ? '#1E1633' : COLORS.textPrimary;
+    const fieldMuted = isLight ? '#5B5272' : COLORS.textMuted;
+    const btnInk = isLight ? '#FFFFFF' : theme.bg;
     return (
       <View style={styles.container}>
         <Text style={styles.label}>{label}</Text>
@@ -110,7 +114,12 @@ export function BirthTimeField({
           >
             <Ionicons name="time-outline" size={17} color={theme.accent} />
           </View>
-          <Text style={[styles.valueText, !hasValue && styles.placeholderText]}>
+          <Text
+            style={[
+              styles.valueText,
+              { color: hasValue ? fieldInk : fieldMuted },
+            ]}
+          >
             {hasValue ? display12 : placeholder}
           </Text>
           {hasValue ? (
@@ -132,7 +141,7 @@ export function BirthTimeField({
             </Pressable>
           ) : (
             <View style={styles.optionalPill}>
-              <Text style={styles.optionalPillText}>Optional</Text>
+              <Text style={[styles.optionalPillText, isLight && { color: fieldMuted }]}>Optional</Text>
             </View>
           )}
           <Ionicons
@@ -151,7 +160,7 @@ export function BirthTimeField({
           >
             <View style={[styles.timePreviewRow, { borderBottomColor: theme.border }]}>
               <View style={styles.timePreviewDigits}>
-                <Text style={styles.timePreviewText}>
+                <Text style={[styles.timePreviewText, { color: fieldInk }]}>
                   {String(currentHour12).padStart(2, '0')} :{' '}
                   {String(currentMinutes).padStart(2, '0')}
                 </Text>
@@ -179,7 +188,8 @@ export function BirthTimeField({
                       <Text
                         style={[
                           styles.meridiemBtnText,
-                          active && { color: theme.bg, fontWeight: '800' },
+                          isLight && !active && { color: fieldMuted },
+                          active && { color: btnInk, fontWeight: '800' },
                         ]}
                       >
                         {period}
@@ -216,7 +226,8 @@ export function BirthTimeField({
                         <Text
                           style={[
                             styles.wheelItemText,
-                            active && { color: theme.bg, fontWeight: '800' },
+                            isLight && !active && { color: fieldInk },
+                            active && { color: btnInk, fontWeight: '800' },
                           ]}
                         >
                           {String(h).padStart(2, '0')}
@@ -252,7 +263,8 @@ export function BirthTimeField({
                         <Text
                           style={[
                             styles.wheelItemText,
-                            active && { color: theme.bg, fontWeight: '800' },
+                            isLight && !active && { color: fieldInk },
+                            active && { color: btnInk, fontWeight: '800' },
                           ]}
                         >
                           {String(m).padStart(2, '0')}
@@ -274,7 +286,7 @@ export function BirthTimeField({
                   setShowPicker(false);
                 }}
               >
-                <Text style={styles.footerSecondaryText}>Unknown / Clear</Text>
+                <Text style={[styles.footerSecondaryText, isLight && { color: fieldMuted }]}>Unknown / Clear</Text>
               </Pressable>
               <Pressable
                 accessibilityRole="button"
@@ -285,7 +297,7 @@ export function BirthTimeField({
                   setShowPicker(false);
                 }}
               >
-                <Text style={[styles.footerPrimaryText, { color: theme.bg }]}>Done</Text>
+                <Text style={[styles.footerPrimaryText, { color: btnInk }]}>Done</Text>
               </Pressable>
             </View>
           </View>
@@ -307,8 +319,8 @@ export function BirthTimeField({
         ]}
         onPress={() => setShowPicker((prev) => !prev)}
       >
-        <View style={styles.iconBadge}>
-          <Ionicons name="time-outline" size={17} color={COLORS.accent} />
+        <View style={[styles.iconBadge, { backgroundColor: theme.accentSoft, borderColor: theme.accentBorder }]}>
+          <Ionicons name="time-outline" size={17} color={theme.accent} />
         </View>
         <Text style={[styles.valueText, !hasValue && styles.placeholderText]}>
           {hasValue ? display12 : placeholder}
@@ -323,12 +335,12 @@ export function BirthTimeField({
               onChange('');
               setShowPicker(false);
             }}
-            style={styles.clearChip}
+            style={[styles.clearChip, { backgroundColor: theme.accentSoft, borderColor: theme.accentBorder }]}
           >
-            <Text style={styles.clearChipText}>Clear</Text>
+            <Text style={[styles.clearChipText, { color: theme.accent }]}>Clear</Text>
           </Pressable>
         ) : null}
-        <Ionicons name="chevron-down" size={16} color={COLORS.accent} />
+        <Ionicons name="chevron-down" size={16} color={theme.accent} />
       </Pressable>
 
       {showPicker ? (
@@ -345,10 +357,10 @@ export function BirthTimeField({
             <Pressable
               accessibilityRole="button"
               accessibilityLabel="Done selecting birth time"
-              style={styles.doneBtn}
+              style={[styles.doneBtn, { backgroundColor: theme.accent }]}
               onPress={() => setShowPicker(false)}
             >
-              <Text style={styles.doneText}>Done</Text>
+              <Text style={[styles.doneText, { color: theme.isLight ? '#FFFFFF' : theme.bg }]}>Done</Text>
             </Pressable>
           ) : null}
         </View>

@@ -13,7 +13,6 @@ import { AiHoroscopeInsight, fetchAiHoroscope } from '../api/aiHoroscopeClient';
 import { getHoroscopeReading } from '../api/horoscopeService';
 import { getPersonalizedChartData, PersonalizedChartData } from '../api/natalChartService';
 import { HoroscopePeriod, HoroscopeReading } from '../api/types';
-import { AskStarsCard } from '../components/AskStarsCard';
 import { AstrologyMemeCard } from '../components/AstrologyMemeCard';
 import { PlanetIcon } from '../components/CosmicIcons';
 import { HoroscopeCard } from '../components/HoroscopeCard';
@@ -24,7 +23,6 @@ import { ZodiacConstellation } from '../components/ZodiacConstellation';
 import { trackEvent } from '../services/analyticsService';
 import {
   AccuracyVote,
-  incrementAiQuestionCount,
   loadTodayFeedback,
   loadUserStats,
   recordDailyReadingCheckIn,
@@ -38,6 +36,7 @@ import { FONTS } from '../theme/fonts';
 import { useCosmicTheme } from '../theme/ThemeContext';
 import { useAstrologySystem } from '../context/AstrologyContext';
 import { useLanguage } from '../context/LanguageContext';
+import { getAstrologyLabels } from '../utils/astrologyI18n';
 import {
   calculateMoonSign,
   calculateRisingSign,
@@ -53,9 +52,9 @@ interface TodayScreenProps {
   profile: UserProfile | null;
   userId?: string | null;
   isPremium?: boolean;
-  tokensBalance: number;
+  statsRefreshNonce?: number;
   onTokensChanged: () => void;
-  onSpendToken: () => Promise<boolean>;
+  onReadingTextChanged?: (text: string) => void;
   onOpenUpgrade: () => void;
   onRequestPersonalize: () => void;
   onRequestAuth?: () => void;
@@ -78,10 +77,9 @@ export function TodayScreen({
   profile,
   userId,
   isPremium = false,
-  tokensBalance,
+  statsRefreshNonce = 0,
   onTokensChanged,
-  onSpendToken,
-  onOpenUpgrade,
+  onReadingTextChanged,
   onRequestPersonalize,
   onRequestAuth,
   onOpenExplore,
@@ -89,6 +87,7 @@ export function TodayScreen({
   const { theme } = useCosmicTheme();
   const { system, toggleSystem } = useAstrologySystem();
   const { language, t } = useLanguage();
+  const labels = getAstrologyLabels(language);
   const greetingText = (() => {
     const h = new Date().getHours();
     if (h < 12) return t.greetings.morning;
@@ -185,6 +184,9 @@ export function TodayScreen({
           { forceRefresh }
         );
         setReading(result);
+        if (activeTimeframe.period === 'daily') {
+          onReadingTextChanged?.(result.text);
+        }
         setLoading(false);
         setRefreshing(false);
         if (activeTimeframe.period === 'daily') {
@@ -309,7 +311,7 @@ export function TodayScreen({
     if (profile) {
       loadUserStats(userId).then(setStats);
     }
-  }, [profile, userId]);
+  }, [profile, userId, statsRefreshNonce]);
 
   useEffect(() => {
     loadReading(false);
@@ -339,13 +341,6 @@ export function TodayScreen({
       period: activeTimeframe.period,
       accurate: nextVote,
     });
-  };
-
-  const handleQuestionAsked = async () => {
-    if (!sign) return;
-    trackEvent('ai_question_asked', { sign: sign.id });
-    const next = await incrementAiQuestionCount(userId);
-    setStats(next);
   };
 
   const handleShare = () => {
@@ -432,7 +427,7 @@ export function TodayScreen({
               Read today’s horoscope for any sign without signing in.
             </Text>
           </View>
-          <Ionicons name="arrow-forward" size={18} color={COLORS.accent} />
+          <Ionicons name="arrow-forward" size={18} color={theme.accent} />
         </Pressable>
       </ScrollView>
     );
@@ -446,8 +441,8 @@ export function TodayScreen({
         <RefreshControl
           refreshing={refreshing}
           onRefresh={() => loadReading(true)}
-          tintColor={COLORS.accent}
-          colors={[COLORS.accent]}
+          tintColor={theme.accent}
+          colors={[theme.accent]}
         />
       }
     >
@@ -466,28 +461,28 @@ export function TodayScreen({
           {system === 'vedic' && rising && hasBirthTime ? (
             <View style={styles.triadChip}>
               <Text style={styles.triadText}>
-                ↑ Lagna · {rising.sign}
-                {risingIsExact ? '' : ' (approx.)'}
+                ↑ {labels.risingLabel} · {rising.sign}
+                {risingIsExact ? '' : ` ${labels.approxLabel}`}
               </Text>
             </View>
           ) : null}
           <View style={styles.triadChip}>
             <PlanetIcon planet="sun" size={14} />
             <Text style={styles.triadText}>
-              Sun · {system === 'vedic' ? vedicSunName ?? sign.name : sign.name}
+              {labels.sunLabel} · {system === 'vedic' ? vedicSunName ?? sign.name : sign.name}
             </Text>
           </View>
           {natalMoonSign ? (
             <View style={styles.triadChip}>
               <PlanetIcon planet="moon" size={14} />
-              <Text style={styles.triadText}>Moon · {natalMoonSign}</Text>
+              <Text style={styles.triadText}>{labels.moonLabel} · {natalMoonSign}</Text>
             </View>
           ) : null}
           {system === 'western' && rising && hasBirthTime ? (
             <View style={styles.triadChip}>
               <Text style={styles.triadText}>
-                ↑ Rising · {rising.sign}
-                {risingIsExact ? '' : ' (approx.)'}
+                ↑ {labels.risingLabel} · {rising.sign}
+                {risingIsExact ? '' : ` ${labels.approxLabel}`}
               </Text>
             </View>
           ) : null}
@@ -510,7 +505,7 @@ export function TodayScreen({
           >
             <Ionicons name="swap-horizontal" size={12} color={theme.accent} />
             <Text style={[styles.triadText, { color: theme.accent, fontWeight: '700' }]}>
-              {system === 'vedic' ? 'Vedic' : 'Western'}
+              {system === 'vedic' ? labels.systemVedic : labels.systemWestern}
             </Text>
           </Pressable>
         </View>
@@ -557,6 +552,12 @@ export function TodayScreen({
           </Pressable>
         ) : null}
       </View>
+
+      <AstrologyMemeCard
+        signId={sign.id}
+        signName={sign.name}
+        rulingPlanet={sign.rulingPlanet}
+      />
 
       <ZodiacConstellation
         signId={sign.id}
@@ -607,7 +608,7 @@ export function TodayScreen({
           >
             <Ionicons name="share-outline" size={16} color={theme.accent} />
             <Text style={[styles.shareText, { color: theme.accent }]}>
-              Share
+              {labels.share}
             </Text>
           </Pressable>
         ) : null}
@@ -625,39 +626,14 @@ export function TodayScreen({
       />
 
       {rewardBanner ? (
-        <View style={styles.rewardBanner}>
-          <Text style={styles.rewardText}>{rewardBanner}</Text>
+        <View style={[styles.rewardBanner, { backgroundColor: theme.accentSoft, borderColor: theme.accentBorder }]}>
+          <Text style={[styles.rewardText, { color: theme.accent }]}>{rewardBanner}</Text>
         </View>
       ) : null}
 
       {reading ? (
         <RetentionBar stats={stats} vote={vote} onVote={handleVote} />
       ) : null}
-
-      {reading ? (
-        <AskStarsCard
-          name={profile.name}
-          dob={profile.dob}
-          birthTime={profile.birthTime}
-          birthPlace={profile.birthPlace}
-          sign={sign}
-          period={activeTimeframe.period}
-          liveHoroscopeText={reading.text}
-          userId={userId}
-          isLoggedIn={Boolean(userId)}
-          tokensBalance={tokensBalance}
-          onSpendToken={onSpendToken}
-          onOpenBuyTokens={onOpenUpgrade}
-          onRequestAuth={onRequestAuth}
-          onQuestionAsked={handleQuestionAsked}
-        />
-      ) : null}
-
-      <AstrologyMemeCard
-        signId={sign.id}
-        signName={sign.name}
-        rulingPlanet={sign.rulingPlanet}
-      />
 
       <ShareReadingModal
         visible={Boolean(shareReading)}

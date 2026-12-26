@@ -298,7 +298,7 @@ export const CosmicBackdrop = React.memo(function CosmicBackdrop({
       end={{ x: 0.95, y: 1 }}
       style={styles.gradient}
     >
-      <View pointerEvents="none" style={StyleSheet.absoluteFill}>
+      <View pointerEvents="none" style={[StyleSheet.absoluteFill, theme.isLight && { opacity: 0.45 }]}>
         <Svg
           width="100%"
           height="100%"

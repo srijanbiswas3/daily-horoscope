@@ -1,7 +1,8 @@
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { Ionicons } from '@expo/vector-icons';
-import React, { useCallback, useEffect, useState } from 'react';
+import React, { useCallback, useEffect, useRef, useState } from 'react';
 import {
+  Alert,
   Image,
   Linking,
   Platform,
@@ -41,6 +42,7 @@ export function AstrologyMemeCard({
   const [sharingImage, setSharingImage] = useState(false);
   const [collapsed, setCollapsed] = useState(false);
   const [imageRatio, setImageRatio] = useState(1);
+  const memeViewRef = useRef<React.ComponentRef<typeof View> | null>(null);
 
   useEffect(() => {
     AsyncStorage.getItem(MEME_COLLAPSED_KEY)
@@ -119,8 +121,17 @@ export function AstrologyMemeCard({
     trackEvent('share_tapped', { sign: signId, period: 'meme' });
     setSharingImage(true);
     try {
-      const ok = await shareRemoteImage(meme.url, meme.title);
-      if (ok) return;
+      const result = await shareRemoteImage(meme.url, meme.title, memeViewRef);
+      if (result.ok) return;
+
+      // On native, surface the real reason instead of silently sending plain text when user tapped "Share image".
+      if (Platform.OS !== 'web') {
+        Alert.alert(
+          'Could not share image',
+          result.error || 'Please try again in a moment.'
+        );
+        return;
+      }
     } finally {
       setSharingImage(false);
     }
@@ -205,7 +216,7 @@ export function AstrologyMemeCard({
         <>
           <Text style={styles.memeTitle}>{meme.title}</Text>
 
-          <View style={styles.imageFrame}>
+          <View ref={memeViewRef} collapsable={false} style={styles.imageFrame}>
             <Image
               source={{ uri: meme.url }}
               style={[styles.memeImage, { aspectRatio: imageRatio }]}

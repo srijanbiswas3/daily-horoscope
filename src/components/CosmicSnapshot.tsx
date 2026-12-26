@@ -2,7 +2,10 @@ import React from 'react';
 import { StyleSheet, Text, View } from 'react-native';
 import { PersonalizedChartData } from '../api/natalChartService';
 import { useAstrologySystem } from '../context/AstrologyContext';
+import { useLanguage } from '../context/LanguageContext';
 import { COLORS } from '../theme/colors';
+import { useCosmicTheme } from '../theme/ThemeContext';
+import { getAstrologyLabels } from '../utils/astrologyI18n';
 import { getBirthdayStats } from '../utils/date';
 import { getDestinyNumber, getLifePathNumber, getMulankNumber } from '../utils/numerology';
 import { ZodiacSignInfo } from '../utils/zodiac';
@@ -27,6 +30,10 @@ export function CosmicSnapshot({
   onUnlockPress,
 }: CosmicSnapshotProps) {
   const { system } = useAstrologySystem();
+  const { language } = useLanguage();
+  const { theme } = useCosmicTheme();
+  const labels = getAstrologyLabels(language);
+  const s = labels.snapshot;
   const mulank = getMulankNumber(dob);
   const lifePath = getLifePathNumber(dob);
   const destiny = getDestinyNumber(name);
@@ -34,27 +41,27 @@ export function CosmicSnapshot({
 
   return (
     <View style={styles.container}>
-      <Text style={styles.sectionTitle}>Your Chart & Cosmic Profile</Text>
+      <Text style={styles.sectionTitle}>{s.sectionTitle}</Text>
 
       {chartData ? (
         isPremium ? (
           <View style={styles.chartCard}>
             <View style={styles.chartHeader}>
-              <Text style={styles.chartTitle}>Natal Placements & Transits</Text>
-              <Text style={styles.chartTag}>{chartData.displayTime}</Text>
+              <Text style={styles.chartTitle}>{s.chartTitle}</Text>
+              <Text style={[styles.chartTag, { color: theme.accent, backgroundColor: theme.accentSoft }]}>{chartData.displayTime}</Text>
             </View>
 
             <View style={styles.planetsRow}>
-              <PlanetChip planet="sun" label="Sun" sign={chartData.natal.sun.sign} deg={chartData.natal.sun.degrees_in_sign} />
-              <PlanetChip planet="moon" label="Moon" sign={chartData.natal.moon.sign} deg={chartData.natal.moon.degrees_in_sign} />
-              <PlanetChip planet="mercury" label="Mercury" sign={chartData.natal.mercury.sign} deg={chartData.natal.mercury.degrees_in_sign} />
-              <PlanetChip planet="venus" label="Venus" sign={chartData.natal.venus.sign} deg={chartData.natal.venus.degrees_in_sign} />
-              <PlanetChip planet="mars" label="Mars" sign={chartData.natal.mars.sign} deg={chartData.natal.mars.degrees_in_sign} />
+              <PlanetChip planet="sun" label={labels.planets.Su} sign={chartData.natal.sun.sign} deg={chartData.natal.sun.degrees_in_sign} />
+              <PlanetChip planet="moon" label={labels.planets.Mo} sign={chartData.natal.moon.sign} deg={chartData.natal.moon.degrees_in_sign} />
+              <PlanetChip planet="mercury" label={labels.planets.Me} sign={chartData.natal.mercury.sign} deg={chartData.natal.mercury.degrees_in_sign} />
+              <PlanetChip planet="venus" label={labels.planets.Ve} sign={chartData.natal.venus.sign} deg={chartData.natal.venus.degrees_in_sign} />
+              <PlanetChip planet="mars" label={labels.planets.Ma} sign={chartData.natal.mars.sign} deg={chartData.natal.mars.degrees_in_sign} />
             </View>
 
             {chartData.activeTransits.length > 0 ? (
               <View style={styles.transitsBlock}>
-                <Text style={styles.transitsHeading}>Today’s Active Transits</Text>
+                <Text style={[styles.transitsHeading, { color: theme.accent }]}>{s.activeTransits}</Text>
                 {chartData.activeTransits.map((t, idx) => (
                   <Text key={`${t.transitPlanet}-${t.natalPlanet}-${idx}`} style={styles.transitItem}>
                     • {t.summary} ({t.orb}° orb)
@@ -65,15 +72,15 @@ export function CosmicSnapshot({
 
             {chartData.todaySky.retrogrades.length > 0 ? (
               <Text style={styles.retroText}>
-                Sky Today: Moon in {chartData.todaySky.moon.sign} · Retrograde:{' '}
+                {s.skyToday}: {s.moonIn} {chartData.todaySky.moon.sign} · {s.retrograde}:{' '}
                 {chartData.todaySky.retrogrades.join(', ')}
               </Text>
             ) : null}
           </View>
         ) : (
           <PremiumGateCard
-            title="Natal Placements & Active Transits"
-            description="Unlock your 5 personal planetary placements, exact degrees, retrogrades, and today’s live sky transits."
+            title={s.gateTitle}
+            description={s.gateDesc}
             onUnlockPress={onUnlockPress}
           />
         )
@@ -81,38 +88,38 @@ export function CosmicSnapshot({
 
       <View style={styles.grid}>
         <View style={styles.tile}>
-          <Text style={styles.tileLabel}>Element</Text>
+          <Text style={styles.tileLabel}>{s.element}</Text>
           <View style={styles.tileValueRow}>
             <ElementIcon element={sign.element} size={18} />
             <Text style={styles.tileValue}>{sign.element}</Text>
           </View>
         </View>
         <View style={styles.tile}>
-          <Text style={styles.tileLabel}>Ruling Planet</Text>
+          <Text style={styles.tileLabel}>{s.rulingPlanet}</Text>
           <Text style={styles.tileValue}>{sign.rulingPlanet}</Text>
         </View>
         <View style={styles.tile}>
-          <Text style={styles.tileLabel}>Quality</Text>
+          <Text style={styles.tileLabel}>{s.quality}</Text>
           <Text style={styles.tileValue}>{sign.quality}</Text>
         </View>
         <View style={styles.tile}>
-          <Text style={styles.tileLabel}>Next Birthday</Text>
+          <Text style={styles.tileLabel}>{s.nextBirthday}</Text>
           <Text style={styles.tileValue}>
-            {isBirthdayToday ? 'Today! 🎂' : `${daysUntilBirthday}d (Age ${age + 1})`}
+            {isBirthdayToday ? s.todayBirthday : `${daysUntilBirthday}d (${age + 1})`}
           </Text>
         </View>
       </View>
 
       <View style={styles.numerologyCard}>
         <View style={styles.numRow}>
-          <View style={styles.numCircle}>
-            <Text style={styles.numDigit}>{mulank.number}</Text>
+          <View style={[styles.numCircle, { backgroundColor: theme.accentSoft, borderColor: theme.accentBorder }]}>
+            <Text style={[styles.numDigit, { color: theme.accent }]}>{mulank.number}</Text>
           </View>
           <View style={styles.numContent}>
             <Text style={styles.numTitle}>
               {system === 'western'
-                ? `Birth Number · ${mulank.title}`
-                : `Mulank · ${mulank.planet}`}
+                ? `${s.birthNumber} · ${mulank.title}`
+                : `${s.mulank} · ${mulank.planet}`}
             </Text>
             <Text style={styles.numDesc}>
               {mulank.title}: {mulank.summary}
@@ -123,11 +130,11 @@ export function CosmicSnapshot({
         <View style={styles.divider} />
 
         <View style={styles.numRow}>
-          <View style={styles.numCircle}>
-            <Text style={styles.numDigit}>{lifePath.number}</Text>
+          <View style={[styles.numCircle, { backgroundColor: theme.accentSoft, borderColor: theme.accentBorder }]}>
+            <Text style={[styles.numDigit, { color: theme.accent }]}>{lifePath.number}</Text>
           </View>
           <View style={styles.numContent}>
-            <Text style={styles.numTitle}>Life Path (Bhagyank) · {lifePath.title}</Text>
+            <Text style={styles.numTitle}>{s.lifePath} · {lifePath.title}</Text>
             <Text style={styles.numDesc}>{lifePath.summary}</Text>
           </View>
         </View>
@@ -135,11 +142,11 @@ export function CosmicSnapshot({
         <View style={styles.divider} />
 
         <View style={styles.numRow}>
-          <View style={styles.numCircle}>
-            <Text style={styles.numDigit}>{destiny.number}</Text>
+          <View style={[styles.numCircle, { backgroundColor: theme.accentSoft, borderColor: theme.accentBorder }]}>
+            <Text style={[styles.numDigit, { color: theme.accent }]}>{destiny.number}</Text>
           </View>
           <View style={styles.numContent}>
-            <Text style={styles.numTitle}>Name Destiny · {destiny.title}</Text>
+            <Text style={styles.numTitle}>{s.nameDestiny} · {destiny.title}</Text>
             <Text style={styles.numDesc}>{destiny.summary}</Text>
           </View>
         </View>

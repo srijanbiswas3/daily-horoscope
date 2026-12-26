@@ -1,6 +1,6 @@
 import React from 'react';
 import Svg, { Circle, Path } from 'react-native-svg';
-import { COLORS } from '../theme/colors';
+import { useCosmicTheme } from '../theme/ThemeContext';
 import { ZodiacSignId } from '../utils/zodiac';
 
 interface ZodiacGlyphProps {
@@ -12,10 +12,12 @@ interface ZodiacGlyphProps {
 export function ZodiacGlyph({
   signId,
   size = 16,
-  color = COLORS.accent,
+  color,
 }: ZodiacGlyphProps) {
+  const { theme } = useCosmicTheme();
+  const resolvedColor = color ?? theme.accent;
   const strokeProps = {
-    stroke: color,
+    stroke: resolvedColor,
     strokeWidth: 1.85,
     strokeLinecap: 'round' as const,
     strokeLinejoin: 'round' as const,

@@ -62,6 +62,8 @@ const THEME_SHORT_LABEL: Record<CosmicThemeId, string> = {
   aurora_borealis: 'Aurora',
   solar_supernova: 'Supernova',
   midnight_gold: 'Gold',
+  ivory_dawn: 'Ivory',
+  sky_opal: 'Opal',
 };
 
 export function ShareCompatibilityModal({
@@ -84,6 +86,14 @@ export function ShareCompatibilityModal({
   );
 
   if (!data) return null;
+
+  const isLightCard = Boolean(activeTheme.isLight);
+  const cardInk = isLightCard ? '#1E1633' : COLORS.textPrimary;
+  const cardInkSecondary = isLightCard ? '#493E66' : COLORS.textSecondary;
+  const cardInkMuted = isLightCard ? '#6E638C' : COLORS.textMuted;
+  const cardChipBg = isLightCard ? 'rgba(30,22,51,0.07)' : 'rgba(255,255,255,0.08)';
+  const cardDivider = isLightCard ? 'rgba(30,22,51,0.14)' : 'rgba(255,255,255,0.14)';
+  const btnInk = isLightCard ? '#FFFFFF' : '#09071A';
 
   const handleClose = () => {
     setCleanMode(false);
@@ -239,11 +249,11 @@ export function ShareCompatibilityModal({
                     ASTRODROP
                   </Text>
                 </View>
-                <Text style={styles.matchTag}>COMPATIBILITY</Text>
+                <Text style={[styles.matchTag, { color: cardInkMuted }]}>COMPATIBILITY</Text>
               </View>
 
               <View style={styles.scoreBlock}>
-                <Text style={styles.pairTitle}>
+                <Text style={[styles.pairTitle, { color: cardInk }]}>
                   {data.labelA} × {data.labelB}
                 </Text>
                 <View
@@ -258,14 +268,14 @@ export function ShareCompatibilityModal({
                   <Text style={[styles.scoreNumber, { color: activeTheme.accent }]}>
                     {data.score}%
                   </Text>
-                  <Text style={styles.scoreSub}>Match</Text>
+                  <Text style={[styles.scoreSub, { color: cardInkSecondary }]}>Match</Text>
                 </View>
-                <Text style={styles.headlineText}>{data.headline}</Text>
+                <Text style={[styles.headlineText, { color: cardInkSecondary }]}>{data.headline}</Text>
                 {data.bondScores?.length ? (
                   <View style={styles.bondChipRow}>
                     {data.bondScores.map((bond) => (
-                      <View key={bond.key} style={styles.bondChip}>
-                        <Text style={styles.bondChipText}>
+                      <View key={bond.key} style={[styles.bondChip, { backgroundColor: cardChipBg }]}>
+                        <Text style={[styles.bondChipText, { color: cardInk }]}>
                           {bond.emoji} {bond.label} {bond.score}%
                         </Text>
                       </View>
@@ -277,11 +287,11 @@ export function ShareCompatibilityModal({
               <View style={styles.flagsWrap}>
                 <View style={styles.greenBox}>
                   <View style={styles.flagTitleRow}>
-                    <Ionicons name="checkmark-circle" size={13} color="#34D399" />
-                    <Text style={styles.greenTitle}>Green Flags</Text>
+                    <Ionicons name="checkmark-circle" size={13} color={isLightCard ? '#059669' : '#34D399'} />
+                    <Text style={[styles.greenTitle, isLightCard && { color: '#059669' }]}>Green Flags</Text>
                   </View>
                   {data.greenFlags.map((flag) => (
-                    <Text key={flag} style={styles.flagText}>
+                    <Text key={flag} style={[styles.flagText, { color: cardInk }]}>
                       • {flag}
                     </Text>
                   ))}
@@ -289,24 +299,24 @@ export function ShareCompatibilityModal({
 
                 <View style={styles.redBox}>
                   <View style={styles.flagTitleRow}>
-                    <Ionicons name="warning" size={13} color="#F87171" />
-                    <Text style={styles.redTitle}>Red Flags</Text>
+                    <Ionicons name="warning" size={13} color={isLightCard ? '#DC2626' : '#F87171'} />
+                    <Text style={[styles.redTitle, isLightCard && { color: '#DC2626' }]}>Red Flags</Text>
                   </View>
                   {data.redFlags.map((flag) => (
-                    <Text key={flag} style={styles.flagText}>
+                    <Text key={flag} style={[styles.flagText, { color: cardInk }]}>
                       • {flag}
                     </Text>
                   ))}
                 </View>
 
-                <Text style={styles.dateIdeaText} numberOfLines={2}>
+                <Text style={[styles.dateIdeaText, { color: cardInkSecondary }]} numberOfLines={2}>
                   ✨ Best date: {data.bestDateIdea}
                 </Text>
               </View>
 
               <View style={styles.cardFooter}>
-                <View style={styles.footerDivider} />
-                <Text style={styles.footerHandle}>astrodrop-app.vercel.app</Text>
+                <View style={[styles.footerDivider, { backgroundColor: cardDivider }]} />
+                <Text style={[styles.footerHandle, { color: cardInkSecondary }]}>astrodrop-app.vercel.app</Text>
               </View>
               </LinearGradient>
             </View>
@@ -371,8 +381,8 @@ export function ShareCompatibilityModal({
                   disabled={sharingImage}
                   onPress={() => void handleShareImage()}
                 >
-                  <Ionicons name="image-outline" size={18} color="#09071A" />
-                  <Text style={styles.primaryBtnText}>
+                  <Ionicons name="image-outline" size={18} color={btnInk} />
+                  <Text style={[styles.primaryBtnText, { color: btnInk }]}>
                     {sharingImage ? 'Saving...' : 'Share image'}
                   </Text>
                 </Pressable>

@@ -299,13 +299,13 @@ export function PaywallModal({
               {checkout ? (
                 <View style={styles.plusCard}>
                   <Text style={styles.plusTitle}>{checkout.title}</Text>
-                  <Text style={styles.comboPrice}>
+                  <Text style={[styles.comboPrice, { color: theme.accent }]}>
                     Total: {discountedTotalDisplay}
                     {appliedCoupon ? `  (${appliedCoupon.discountPercent}% off)` : ''}
                   </Text>
                   {appliedCoupon ? (
-                    <View style={styles.appliedCouponRow}>
-                      <Text style={styles.appliedCouponText}>
+                    <View style={[styles.appliedCouponRow, { backgroundColor: theme.accentSoft, borderColor: theme.accent }]}>
+                      <Text style={[styles.appliedCouponText, { color: theme.accent }]}>
                         Coupon {appliedCoupon.code} applied (-{appliedCoupon.discountPercent}%)
                         {appliedCoupon.replacesLoyalty ? ' · replaces 25% streak rate' : ''}
                       </Text>
@@ -337,8 +337,8 @@ export function PaywallModal({
                         setCouponError(null);
                       }}
                     >
-                      <Ionicons name="pricetag-outline" size={16} color={COLORS.accent} />
-                      <Text style={styles.couponToggleText}>Have a coupon?</Text>
+                      <Ionicons name="pricetag-outline" size={16} color={theme.accent} />
+                      <Text style={[styles.couponToggleText, { color: theme.accent }]}>Have a coupon?</Text>
                     </Pressable>
                   ) : null}
 
@@ -374,7 +374,7 @@ export function PaywallModal({
 
                   {!isSignedIn && onRequestAuth ? (
                     <>
-                      <View style={styles.noticeBox}>
+                      <View style={[styles.noticeBox, { backgroundColor: theme.accentSoft, borderColor: theme.accent }]}>
                         <Text style={styles.noticeText}>
                           Sign in before payment so your Plus plan & Cosmic Tokens stay synced to your account across devices.
                         </Text>
@@ -426,7 +426,7 @@ export function PaywallModal({
                   )}
 
                   {gatewayNotice ? (
-                    <View style={styles.noticeBox}>
+                    <View style={[styles.noticeBox, { backgroundColor: theme.accentSoft, borderColor: theme.accent }]}>
                       <Text style={styles.noticeText}>{gatewayNotice}</Text>
                     </View>
                   ) : null}
@@ -435,7 +435,7 @@ export function PaywallModal({
                     <Pressable
                       accessibilityRole="button"
                       accessibilityLabel="Claim directly in development mode"
-                      style={styles.devClaimBtn}
+                      style={[styles.devClaimBtn, { backgroundColor: theme.accentSoft, borderColor: theme.accent }]}
                       onPress={async () => {
                         await onRedeemSuccess({
                           activatePlus: checkout.activatePlus,
@@ -446,7 +446,7 @@ export function PaywallModal({
                         onClose();
                       }}
                     >
-                      <Text style={styles.devClaimText}>Claim Directly (Dev Mode)</Text>
+                      <Text style={[styles.devClaimText, { color: theme.accent }]}>Claim Directly (Dev Mode)</Text>
                     </Pressable>
                   ) : null}
 
@@ -469,8 +469,8 @@ export function PaywallModal({
                   <View style={styles.currentCard}>
                     <View style={styles.rowBetween}>
                       <Text style={styles.currentLabel}>{t.paywall.currentPlan}</Text>
-                      <View style={styles.currentBadge}>
-                        <Text style={styles.currentBadgeText}>
+                      <View style={[styles.currentBadge, { backgroundColor: theme.accentSoft, borderColor: theme.accentBorder }]}>
+                        <Text style={[styles.currentBadgeText, { color: theme.accent }]}>
                           {currentPlan === 'premium' ? t.paywall.plusActive : t.paywall.free}
                         </Text>
                       </View>
@@ -485,8 +485,8 @@ export function PaywallModal({
 
                   <View style={styles.plusCard}>
                     <Text style={styles.plusTitle}>{t.paywall.comboBundles}</Text>
-                    <View style={styles.loyaltyBanner}>
-                      <Text style={styles.loyaltyText}>
+                    <View style={[styles.loyaltyBanner, { backgroundColor: theme.accentSoft, borderColor: theme.accentBorder }]}>
+                      <Text style={[styles.loyaltyText, { color: theme.accent }]}>
                         {hasLoyaltyDiscount
                           ? `🔥 20-Day Streak Unlocked: 25% Loyalty Discount applied!`
                           : `🔥 Streak: ${currentStreak}/20 days — reach 20 days for 25% OFF Plus!`}
@@ -554,15 +554,18 @@ export function PaywallModal({
                             key={bundle.id}
                             accessibilityRole="button"
                             accessibilityLabel={`Select ${bundle.title} for ${displayPrice}`}
-                            style={[styles.comboTile, active && styles.comboTileActive]}
+                            style={[
+                              styles.comboTile,
+                              active && { borderColor: theme.accent, backgroundColor: theme.accentSoft },
+                            ]}
                             onPress={() => setSelectedCombo(bundle.id)}
                           >
                             <View style={styles.rowBetween}>
                               <View style={styles.comboLeft}>
-                                <Text style={styles.comboBadge}>{bundle.badge}</Text>
+                                <Text style={[styles.comboBadge, { backgroundColor: theme.accent, color: theme.isLight ? '#FFFFFF' : theme.bg }]}>{bundle.badge}</Text>
                                 <Text style={styles.comboName}>{bundle.title}</Text>
                               </View>
-                              <Text style={styles.comboPrice}>{displayPrice}</Text>
+                              <Text style={[styles.comboPrice, { color: theme.accent }]}>{displayPrice}</Text>
                             </View>
                             <Text style={styles.comboSub}>{bundle.subtitle}</Text>
                           </Pressable>
@@ -573,11 +576,11 @@ export function PaywallModal({
                     <Pressable
                       accessibilityRole="button"
                       accessibilityLabel="Proceed to combo checkout"
-                      style={styles.primaryBtn}
+                      style={[styles.primaryBtn, { backgroundColor: theme.accent }]}
                       onPress={startComboCheckout}
                     >
-                      <Ionicons name="card-outline" size={18} color={COLORS.bg} />
-                      <Text style={styles.primaryBtnText}>
+                      <Ionicons name="card-outline" size={18} color={theme.isLight ? '#FFFFFF' : theme.bg} />
+                      <Text style={[styles.primaryBtnText, { color: theme.isLight ? '#FFFFFF' : theme.bg }]}>
                         Proceed to Payment ({activeComboDisplayPrice})
                       </Text>
                     </Pressable>
@@ -611,13 +614,16 @@ export function PaywallModal({
                             key={pack.id}
                             accessibilityRole="button"
                             accessibilityLabel={`Select ${pack.tokens} tokens for ${packPrice}`}
-                            style={[styles.packTile, active && styles.packTileActive]}
+                            style={[
+                              styles.packTile,
+                              active && { borderColor: theme.accent, backgroundColor: theme.accentSoft },
+                            ]}
                             onPress={() => setSelectedPack(pack.id)}
                           >
-                            <Text style={styles.packTag}>{pack.tag}</Text>
+                            <Text style={[styles.packTag, { color: theme.accent }]}>{pack.tag}</Text>
                             <Text style={styles.packCount}>{pack.tokens}</Text>
                             <Text style={styles.packLabel}>Tokens</Text>
-                            <Text style={styles.packPrice}>{packPrice}</Text>
+                            <Text style={[styles.packPrice, { color: theme.accent }]}>{packPrice}</Text>
                           </Pressable>
                         );
                       })}
@@ -669,9 +675,10 @@ export function PaywallModal({
 }
 
 function FeatureLine({ text }: { text: string }) {
+  const { theme } = useCosmicTheme();
   return (
     <View style={styles.featureRow}>
-      <Ionicons name="checkmark-circle" size={16} color={COLORS.accent} />
+      <Ionicons name="checkmark-circle" size={16} color={theme.accent} />
       <Text style={styles.featureText}>{text}</Text>
     </View>
   );

@@ -49,6 +49,7 @@ import { FONTS } from '../theme/fonts';
 import { useCosmicTheme } from '../theme/ThemeContext';
 import { useAstrologySystem } from '../context/AstrologyContext';
 import { SUPPORTED_LANGUAGES, useLanguage } from '../context/LanguageContext';
+import { getAstrologyLabels } from '../utils/astrologyI18n';
 import { calculateMoonSign, calculateRisingSign, calculateSunSign } from '../utils/astronomy';
 import { isAtLeastAge } from '../utils/date';
 import { getPersonalizedChartData, PlanetBody } from '../api/natalChartService';
@@ -94,6 +95,7 @@ export function ProfileScreen({
   const { theme, themeId, setThemeId, unlockedThemes, unlockTheme, themes } = useCosmicTheme();
   const { system, setSystem } = useAstrologySystem();
   const { language, setLanguage, t } = useLanguage();
+  const labels = getAstrologyLabels(language);
   const [pendingThemeId, setPendingThemeId] = useState<string | null>(null);
   const [name, setName] = useState(profile?.name ?? '');
   const [dob, setDob] = useState(profile?.dob ?? '');
@@ -363,7 +365,7 @@ export function ProfileScreen({
       keyboardShouldPersistTaps="handled"
     >
       <View style={styles.header}>
-        <Text style={styles.title}>You & Settings</Text>
+        <Text style={styles.title}>{labels.settingsTitle}</Text>
         <Text style={styles.subtitle}>
           Manage your membership, birth details, cloud sync, and preferences.
         </Text>
@@ -483,7 +485,7 @@ export function ProfileScreen({
                   system === 'vedic' && { color: theme.bg, fontWeight: '800' },
                 ]}
               >
-                Vedic
+                {labels.systemVedic}
               </Text>
             </Pressable>
             <Pressable
@@ -501,7 +503,7 @@ export function ProfileScreen({
                   system === 'western' && { color: theme.bg, fontWeight: '800' },
                 ]}
               >
-                Western
+                {labels.systemWestern}
               </Text>
             </Pressable>
           </View>
@@ -513,9 +515,9 @@ export function ProfileScreen({
           onPress={() => setSystem(system === 'vedic' ? 'western' : 'vedic')}
         >
           <Text style={styles.systemHintText}>
-            Not matching?{' '}
+            {labels.notMatchingHint}{' '}
             <Text style={{ color: theme.accent, fontWeight: '600' }}>
-              Try changing to {system === 'vedic' ? 'Western' : 'Vedic'}
+              {system === 'vedic' ? labels.trySwitchToWestern : labels.trySwitchToVedic}
             </Text>
           </Text>
         </Pressable>
@@ -562,7 +564,7 @@ export function ProfileScreen({
         {resolvedMoonSign ? (
           <View style={styles.signRow}>
             <Text style={styles.signLabel}>{t.profile.moonSignLabel}</Text>
-            <Text style={styles.risingValue}>
+            <Text style={[styles.risingValue, { color: theme.accent }]}>
               {resolvedMoonSign}
               {resolvedMoonDegree !== null ? ` (${resolvedMoonDegree}°)` : ''}
             </Text>
@@ -574,7 +576,7 @@ export function ProfileScreen({
             <Text style={styles.signLabel}>
               {system === 'vedic' ? 'Lagna (Ascendant)' : t.profile.risingSignLabel}
             </Text>
-            <Text style={styles.risingValue}>
+            <Text style={[styles.risingValue, { color: theme.accent }]}>
               {previewRising.sign} ({previewRising.degree}°)
             </Text>
           </View>
@@ -619,7 +621,7 @@ export function ProfileScreen({
           <Text style={styles.sectionHeading}>{t.profile.themeTitle}</Text>
           <InfoTooltipButton
             title="Cosmic Nebula Themes"
-            message="Cosmic Nebula is free. Unlock extra palettes permanently for 25 Cosmic Tokens each, or unlock all palettes with Plus."
+            message="Cosmic Nebula & Ivory Dawn are free. Unlock extra palettes permanently for 25 Cosmic Tokens each, or unlock all palettes with Plus."
           />
         </View>
         <View style={styles.themeGrid}>
@@ -824,7 +826,7 @@ export function ProfileScreen({
                 setAuthMode((m) => (m === 'signin' ? 'signup' : 'signin'))
               }
             >
-              <Text style={styles.linkText}>
+              <Text style={[styles.linkText, { color: theme.accent }]}>
                 {authMode === 'signin'
                   ? t.profile.newHereCreate
                   : t.profile.alreadyAccountSignIn}
@@ -911,7 +913,7 @@ export function ProfileScreen({
         {userId ? (
           <>
             <View style={styles.referralCodeBox}>
-              <Text style={styles.referralCodeText}>{myReferralCode || 'COSMIC-...'}</Text>
+              <Text style={[styles.referralCodeText, { color: theme.accent }]}>{myReferralCode || 'COSMIC-...'}</Text>
               <Pressable
                 accessibilityRole="button"
                 accessibilityLabel="Share referral invite"
@@ -948,7 +950,7 @@ export function ProfileScreen({
                 <Pressable
                   accessibilityRole="button"
                   accessibilityLabel="Redeem referral code"
-                  style={styles.redeemBtn}
+                  style={[styles.redeemBtn, { backgroundColor: theme.accentSoft, borderColor: theme.accent }]}
                   onPress={async () => {
                     const res = await redeemReferralCode(friendCodeInput, userId);
                     setStatusMessage(res.message);
@@ -959,7 +961,7 @@ export function ProfileScreen({
                     }
                   }}
                 >
-                  <Text style={styles.redeemBtnText}>Claim +5</Text>
+                  <Text style={[styles.redeemBtnText, { color: theme.accent }]}>Claim +5</Text>
                 </Pressable>
               </View>
             ) : null}
@@ -999,7 +1001,7 @@ export function ProfileScreen({
           style={styles.widgetPreview}
           onPress={onJumpToToday}
         >
-          <Text style={styles.widgetPreviewTitle}>
+          <Text style={[styles.widgetPreviewTitle, { color: theme.accent }]}>
             {widgetTeaser?.moonSummary ?? '🌙 AstroDrop'}
           </Text>
           <Text style={styles.widgetPreviewLine}>

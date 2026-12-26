@@ -158,8 +158,8 @@ export function AuthScreen({ onAuthenticated, onContinueLocal }: AuthScreenProps
     >
       <ScrollView contentContainerStyle={styles.container} keyboardShouldPersistTaps="handled">
         <View style={styles.header}>
-          <View style={styles.iconCircle}>
-            <Ionicons name="shield-checkmark-outline" size={28} color={COLORS.accent} />
+          <View style={[styles.iconCircle, { backgroundColor: theme.accentSoft, borderColor: theme.accentBorder }]}>
+            <Ionicons name="shield-checkmark-outline" size={28} color={theme.accent} />
           </View>
           <Text style={styles.title}>{t.auth.title}</Text>
           <Text style={styles.subtitle}>
@@ -251,7 +251,7 @@ export function AuthScreen({ onAuthenticated, onContinueLocal }: AuthScreenProps
                 setMessage(null);
               }}
             >
-              <Text style={styles.switchText}>
+              <Text style={[styles.switchText, { color: theme.accent }]}>
                 {mode === 'signup'
                   ? t.auth.switchToSignIn
                   : t.auth.switchToSignUp}
@@ -267,10 +267,10 @@ export function AuthScreen({ onAuthenticated, onContinueLocal }: AuthScreenProps
               <Pressable
                 accessibilityRole="button"
                 accessibilityLabel="Continue on this device"
-                style={styles.primaryBtn}
+                style={[styles.primaryBtn, { backgroundColor: theme.accent }]}
                 onPress={onContinueLocal}
               >
-                <Text style={styles.primaryBtnText}>{t.auth.continueDevice}</Text>
+                <Text style={[styles.primaryBtnText, { color: theme.isLight ? '#FFFFFF' : theme.bg }]}>{t.auth.continueDevice}</Text>
               </Pressable>
             ) : null}
           </View>

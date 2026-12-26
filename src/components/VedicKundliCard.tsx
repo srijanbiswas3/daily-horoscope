@@ -16,6 +16,7 @@ import { useAstrologySystem } from '../context/AstrologyContext';
 import { useLanguage } from '../context/LanguageContext';
 import { COLORS } from '../theme/colors';
 import { useCosmicTheme } from '../theme/ThemeContext';
+import { getAstrologyLabels } from '../utils/astrologyI18n';
 import { VARGA_CHARTS, VargaChartId } from '../utils/divisionalCharts';
 import { EnragingSunFlare, PlanetIcon, PlanetIconId } from './CosmicIcons';
 
@@ -261,12 +262,16 @@ function WesternNatalWheelSvg({
   houses,
   sunSign,
   moonSign,
+  sunLabel,
+  moonLabel,
   showSymbols,
   accentColor,
 }: {
   houses: VedicHouse[];
   sunSign: string;
   moonSign: string;
+  sunLabel: string;
+  moonLabel: string;
   showSymbols: boolean;
   accentColor: string;
 }) {
@@ -386,7 +391,7 @@ function WesternNatalWheelSvg({
           fontWeight="800"
           textAnchor="middle"
         >
-          {`SUN ${sunSign.slice(0, 3).toUpperCase()}`}
+          {`${sunLabel} ${sunSign.slice(0, 3).toUpperCase()}`}
         </SvgText>
         <SvgText
           x={cx}
@@ -396,7 +401,7 @@ function WesternNatalWheelSvg({
           fontWeight="700"
           textAnchor="middle"
         >
-          {`MOON ${moonSign.slice(0, 3).toUpperCase()}`}
+          {`${moonLabel} ${moonSign.slice(0, 3).toUpperCase()}`}
         </SvgText>
       </Svg>
     </View>
@@ -414,11 +419,13 @@ export function VedicKundliCard({
 }: VedicKundliCardProps) {
   const { theme } = useCosmicTheme();
   const { system, setSystem } = useAstrologySystem();
-  const { t } = useLanguage();
+  const { language, t } = useLanguage();
+  const labels = getAstrologyLabels(language);
   const [showSymbols, setShowSymbols] = useState(true);
   const [selectedVarga, setSelectedVarga] = useState<VargaChartId>('D1');
   const activeVargaMeta =
     VARGA_CHARTS.find((c) => c.id === selectedVarga) ?? VARGA_CHARTS[0];
+  const activeVargaLocalized = labels.varga[activeVargaMeta.id];
   const activeVedicHouses =
     insights.divisionalCharts?.[selectedVarga] ?? insights.houses;
 
@@ -429,15 +436,15 @@ export function VedicKundliCard({
           <View style={styles.headerTextWrap}>
             <Text style={styles.title}>
               {system === 'vedic'
-                ? `${activeVargaMeta.sanskritName} Chart (${activeVargaMeta.id})`
-                : 'Western Natal Wheel (Tropical)'}
+                ? `${activeVargaLocalized.title} ${labels.vedicChartSuffix} (${activeVargaMeta.id})`
+                : labels.westernChartTitle}
             </Text>
             <Text style={styles.subtitle}>
               {system === 'vedic'
                 ? activeVargaMeta.id === 'D1'
-                  ? `Rashi: ${insights.rashi} · ${insights.nakshatra} (Pada ${insights.pada})`
-                  : activeVargaMeta.purpose
-                : `Sun: ${insights.westernSunSign} · Moon: ${insights.westernMoonSign}`}
+                  ? `${labels.rashiLabel}: ${insights.rashi} · ${insights.nakshatra} (${labels.padaLabel} ${insights.pada})`
+                  : activeVargaLocalized.purpose
+                : `${labels.sunLabel}: ${insights.westernSunSign} · ${labels.moonLabel}: ${insights.westernMoonSign}`}
             </Text>
           </View>
           <Text style={[styles.badge, { color: theme.accent, backgroundColor: theme.accentSoft }]}>
@@ -454,10 +461,10 @@ export function VedicKundliCard({
           >
             <Text style={[styles.accuracyNoteText, { color: theme.accent }]}>
               {!insights.timeKnown && missingPlace
-                ? 'Note: Birth time & city not set — houses & Moon Pada use a 12:00 estimate. Add both in You → Settings for exact accuracy.'
+                ? labels.noteBothMissing
                 : !insights.timeKnown
-                ? 'Note: Birth time not set — Moon Pada & house cusps use a 12:00 estimate. Add your birth time in You → Settings.'
-                : 'Note: Birth city not set — add your birth location in You → Settings for exact local coordinates.'}
+                ? labels.noteTimeMissing
+                : labels.noteCityMissing}
             </Text>
           </View>
         ) : null}
@@ -480,7 +487,7 @@ export function VedicKundliCard({
                   system === 'vedic' && { color: theme.bg, fontWeight: '800' },
                 ]}
               >
-                Vedic
+                {labels.systemVedic}
               </Text>
             </Pressable>
             <Pressable
@@ -498,7 +505,7 @@ export function VedicKundliCard({
                   system === 'western' && { color: theme.bg, fontWeight: '800' },
                 ]}
               >
-                Western
+                {labels.systemWestern}
               </Text>
             </Pressable>
           </View>
@@ -580,9 +587,9 @@ export function VedicKundliCard({
             </View>
             <Text style={styles.vargaDescText}>
               <Text style={{ color: theme.accent, fontWeight: '700' }}>
-                {activeVargaMeta.id} · {activeVargaMeta.sanskritName}:{' '}
+                {activeVargaMeta.id} · {activeVargaLocalized.title}:{' '}
               </Text>
-              {activeVargaMeta.purpose}
+              {activeVargaLocalized.purpose}
             </Text>
             <NorthIndianKundliSvg
               houses={activeVedicHouses}
@@ -595,6 +602,8 @@ export function VedicKundliCard({
             houses={insights.westernHouses}
             sunSign={insights.westernSunSign}
             moonSign={insights.westernMoonSign}
+            sunLabel={labels.sunLabel.toUpperCase()}
+            moonLabel={labels.moonLabel.toUpperCase()}
             showSymbols={showSymbols}
             accentColor={theme.accent}
           />
@@ -607,13 +616,13 @@ export function VedicKundliCard({
                 <Svg width={14} height={14} viewBox="-7 -7 14 14">
                   <GrahaGlyph rawCode={item.code} x={0} y={0} />
                 </Svg>
-                <Text style={styles.legendChipText}>{item.label}</Text>
+                <Text style={styles.legendChipText}>{labels.planets[item.code]}</Text>
               </View>
             ))}
           </View>
         ) : (
           <Text style={styles.legend}>
-            Su: Sun · Mo: Moon · Ma: Mars · Me: Mercury · Ju: Jupiter · Ve: Venus · Sa: Saturn · Ra/Ke: Nodes
+            {`Su: ${labels.planets.Su} · Mo: ${labels.planets.Mo} · Ma: ${labels.planets.Ma} · Me: ${labels.planets.Me} · Ju: ${labels.planets.Ju} · Ve: ${labels.planets.Ve} · Sa: ${labels.planets.Sa} · Ra/Ke: ${labels.nodesShort}`}
           </Text>
         )}
       </View>
@@ -631,13 +640,15 @@ export function VedicKundliCard({
                 <View
                   style={[
                     styles.statusPill,
-                    d.present ? styles.statusPresent : styles.statusClear,
+                    d.present
+                      ? { backgroundColor: theme.accentSoft }
+                      : styles.statusClear,
                   ]}
                 >
                   <Text
                     style={[
                       styles.statusText,
-                      { color: d.present ? COLORS.accent : COLORS.success },
+                      { color: d.present ? theme.accent : COLORS.success },
                     ]}
                   >
                     {d.present ? t.chart.present : t.chart.clear}
