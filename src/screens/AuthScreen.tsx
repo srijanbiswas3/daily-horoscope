@@ -17,7 +17,7 @@ import { useLanguage } from '../context/LanguageContext';
 import { getSupabaseClient, isSupabaseConfigured } from '../lib/supabase';
 import { trackEvent } from '../services/analyticsService';
 import { tryNativeGoogleSignIn } from '../services/nativeGoogleAuth';
-import { COLORS } from '../theme/colors';
+import { COLORS, getThemeInk } from '../theme/colors';
 import { FONTS } from '../theme/fonts';
 import { useCosmicTheme } from '../theme/ThemeContext';
 
@@ -28,6 +28,7 @@ interface AuthScreenProps {
 
 export function AuthScreen({ onAuthenticated, onContinueLocal }: AuthScreenProps) {
   const { theme } = useCosmicTheme();
+  const ink = getThemeInk(theme);
   const { t } = useLanguage();
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
@@ -161,8 +162,8 @@ export function AuthScreen({ onAuthenticated, onContinueLocal }: AuthScreenProps
           <View style={[styles.iconCircle, { backgroundColor: theme.accentSoft, borderColor: theme.accentBorder }]}>
             <Ionicons name="shield-checkmark-outline" size={28} color={theme.accent} />
           </View>
-          <Text style={styles.title}>{t.auth.title}</Text>
-          <Text style={styles.subtitle}>
+          <Text style={[styles.title, { color: ink.primary }]}>{t.auth.title}</Text>
+          <Text style={[styles.subtitle, { color: ink.secondary }]}>
             {t.auth.subtitle}
           </Text>
         </View>
@@ -278,15 +279,15 @@ export function AuthScreen({ onAuthenticated, onContinueLocal }: AuthScreenProps
 
         <View style={styles.legalRow}>
           <Pressable onPress={() => setLegalTab('privacy')}>
-            <Text style={styles.legalLink}>Privacy Policy</Text>
+            <Text style={[styles.legalLink, { color: ink.secondary }]}>Privacy Policy</Text>
           </Pressable>
-          <Text style={styles.legalDot}>·</Text>
+          <Text style={[styles.legalDot, { color: ink.muted }]}>·</Text>
           <Pressable onPress={() => setLegalTab('terms')}>
-            <Text style={styles.legalLink}>Terms</Text>
+            <Text style={[styles.legalLink, { color: ink.secondary }]}>Terms</Text>
           </Pressable>
-          <Text style={styles.legalDot}>·</Text>
+          <Text style={[styles.legalDot, { color: ink.muted }]}>·</Text>
           <Pressable onPress={() => setLegalTab('disclaimer')}>
-            <Text style={styles.legalLink}>13+ & Disclaimer</Text>
+            <Text style={[styles.legalLink, { color: ink.secondary }]}>13+ & Disclaimer</Text>
           </Pressable>
         </View>
       </ScrollView>

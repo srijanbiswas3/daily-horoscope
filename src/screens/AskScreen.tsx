@@ -22,7 +22,7 @@ import {
   UserStats,
 } from '../services/retentionService';
 import { UserProfile } from '../storage/profileStorage';
-import { COLORS } from '../theme/colors';
+import { COLORS, getThemeInk } from '../theme/colors';
 import { FONTS } from '../theme/fonts';
 import { useCosmicTheme } from '../theme/ThemeContext';
 import { getAstrologyLabels } from '../utils/astrologyI18n';
@@ -53,6 +53,7 @@ export function AskScreen({
   onQuestionAsked,
 }: AskScreenProps) {
   const { theme } = useCosmicTheme();
+  const ink = getThemeInk(theme);
   const { system } = useAstrologySystem();
   const { language, t } = useLanguage();
   const labels = getAstrologyLabels(language);
@@ -141,8 +142,8 @@ export function AskScreen({
       <View style={styles.header}>
         <View style={styles.headerTop}>
           <View style={styles.headerText}>
-            <Text style={styles.title}>{t.askStars.title}</Text>
-            <Text style={styles.subtitle}>{t.askStars.subtitle}</Text>
+            <Text style={[styles.title, { color: ink.primary }]}>{t.askStars.title}</Text>
+            <Text style={[styles.subtitle, { color: ink.secondary }]}>{t.askStars.subtitle}</Text>
           </View>
           {sign ? <SignBadge sign={sign} compact /> : null}
         </View>

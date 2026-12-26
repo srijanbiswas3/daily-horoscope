@@ -62,7 +62,7 @@ import {
   UserProfile,
 } from './src/storage/profileStorage';
 import { getCosmicLoadingPun } from './src/utils/loadingPuns';
-import { COLORS } from './src/theme/colors';
+import { COLORS, getThemeInk } from './src/theme/colors';
 import { ThemeProvider, useCosmicTheme } from './src/theme/ThemeContext';
 
 type TabKey = 'today' | 'ask' | 'vedic' | 'explore' | 'profile';
@@ -335,7 +335,7 @@ export default function App() {
             {initializing || !fontsLoaded ? (
               <View style={styles.splash}>
                 <ConstellationLoader size="large" />
-                <Text style={styles.splashPunText}>{getCosmicLoadingPun(0)}</Text>
+                <ThemedSplashPun text={getCosmicLoadingPun(0)} />
               </View>
             ) : showWelcome ? (
               <View style={styles.appShell}>
@@ -432,7 +432,7 @@ export default function App() {
                   )}
                 </View>
 
-                <View style={styles.tabBar} accessibilityRole="tablist">
+                <ThemedTabBar>
                   <TabButton
                     tabKey="today"
                     label="Today"
@@ -473,7 +473,7 @@ export default function App() {
                     active={activeTab === 'profile'}
                     onPress={() => handleSelectTab('profile')}
                   />
-                </View>
+                </ThemedTabBar>
               </View>
             )}
           </View>
@@ -505,14 +505,10 @@ export default function App() {
             <CosmicBackdrop>
               <SafeAreaView style={styles.modalRoot} edges={['top', 'bottom']}>
                 <View style={styles.modalShell}>
-                  <Pressable
-                    accessibilityRole="button"
-                    accessibilityLabel="Close birth details form"
-                    style={styles.modalClose}
+                  <ThemedModalClose
+                    label="Close birth details form"
                     onPress={() => setShowOnboardingModal(false)}
-                  >
-                    <Ionicons name="close" size={22} color={COLORS.textPrimary} />
-                  </Pressable>
+                  />
                   <OnboardingScreen onComplete={handleSaveProfile} />
                 </View>
               </SafeAreaView>
@@ -530,17 +526,13 @@ export default function App() {
             <CosmicBackdrop>
               <SafeAreaView style={styles.modalRoot} edges={['top', 'bottom']}>
                 <View style={styles.modalShell}>
-                  <Pressable
-                    accessibilityRole="button"
-                    accessibilityLabel="Close sign in"
-                    style={styles.modalClose}
+                  <ThemedModalClose
+                    label="Close sign in"
                     onPress={() => {
                       setShowAuthModal(false);
                       setPendingPaywallAfterAuth(false);
                     }}
-                  >
-                    <Ionicons name="close" size={22} color={COLORS.textPrimary} />
-                  </Pressable>
+                  />
                   <AuthScreen
                     onAuthenticated={() => {
                       setShowAuthModal(false);
@@ -573,6 +565,52 @@ function ThemedStatusBar() {
   return <StatusBar style={theme.isLight ? 'dark' : 'light'} />;
 }
 
+function ThemedSplashPun({ text }: { text: string }) {
+  const { theme } = useCosmicTheme();
+  const ink = getThemeInk(theme);
+  return <Text style={[styles.splashPunText, { color: ink.secondary }]}>{text}</Text>;
+}
+
+function ThemedTabBar({ children }: { children: React.ReactNode }) {
+  const { theme } = useCosmicTheme();
+  const ink = getThemeInk(theme);
+  return (
+    <View
+      style={[
+        styles.tabBar,
+        { backgroundColor: ink.tabBarBg, borderTopColor: ink.tabBarBorder },
+      ]}
+      accessibilityRole="tablist"
+    >
+      {children}
+    </View>
+  );
+}
+
+function ThemedModalClose({
+  label,
+  onPress,
+}: {
+  label: string;
+  onPress: () => void;
+}) {
+  const { theme } = useCosmicTheme();
+  const ink = getThemeInk(theme);
+  return (
+    <Pressable
+      accessibilityRole="button"
+      accessibilityLabel={label}
+      style={[
+        styles.modalClose,
+        ink.isLight && { backgroundColor: ink.chipBg, borderWidth: 1, borderColor: ink.chipBorder },
+      ]}
+      onPress={onPress}
+    >
+      <Ionicons name="close" size={22} color={ink.primary} />
+    </Pressable>
+  );
+}
+
 interface TabButtonProps {
   tabKey: 'today' | 'ask' | 'chart' | 'explore' | 'you';
   label: string;
@@ -584,6 +622,7 @@ interface TabButtonProps {
 
 function TabButton({ tabKey, label, icon, activeIcon, active, onPress }: TabButtonProps) {
   const { theme } = useCosmicTheme();
+  const ink = getThemeInk(theme);
   const { t } = useLanguage();
   const displayLabel = t.tabs[tabKey] || label;
   return (
@@ -597,11 +636,12 @@ function TabButton({ tabKey, label, icon, activeIcon, active, onPress }: TabButt
       <Ionicons
         name={active ? activeIcon : icon}
         size={21}
-        color={active ? theme.accent : COLORS.textMuted}
+        color={active ? theme.accent : ink.muted}
       />
       <Text
         style={[
           styles.tabLabel,
+          { color: ink.muted },
           active && { color: theme.accent, fontWeight: '700' },
         ]}
       >

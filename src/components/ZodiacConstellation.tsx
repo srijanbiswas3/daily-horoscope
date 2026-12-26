@@ -122,22 +122,14 @@ export function ZodiacConstellation({
           { transform: [{ translateY }], opacity: pulseAnim },
         ]}
       >
-        <Svg width="100%" height={140} viewBox="0 0 220 140">
+        <Svg width={86} height={52} viewBox="0 0 220 140">
           <Circle
             cx={110}
             cy={70}
             r={62}
-            stroke="rgba(160, 169, 209, 0.16)"
-            strokeWidth={1}
-            strokeDasharray="3 5"
-            fill="none"
-          />
-          <Circle
-            cx={110}
-            cy={70}
-            r={44}
-            stroke="rgba(245, 196, 81, 0.12)"
-            strokeWidth={1}
+            stroke="rgba(160, 169, 209, 0.2)"
+            strokeWidth={1.5}
+            strokeDasharray="4 6"
             fill="none"
           />
           {data.lines.map(([a, b], idx) => (
@@ -147,8 +139,9 @@ export function ZodiacConstellation({
               y1={data.stars[a].y}
               x2={data.stars[b].x}
               y2={data.stars[b].y}
-              stroke="rgba(245, 196, 81, 0.55)"
-              strokeWidth={1.8}
+              stroke={theme.accent}
+              strokeOpacity={0.68}
+              strokeWidth={2.4}
             />
           ))}
           {data.stars.map((star, idx) => (
@@ -156,18 +149,21 @@ export function ZodiacConstellation({
               <Circle
                 cx={star.x}
                 cy={star.y}
-                r={star.r * 2.4}
-                fill="rgba(245, 196, 81, 0.2)"
+                r={star.r * 2.5}
+                fill={theme.accent}
+                fillOpacity={0.24}
               />
-              <Circle cx={star.x} cy={star.y} r={star.r} fill="#F7F8FC" />
+              <Circle cx={star.x} cy={star.y} r={star.r * 1.15} fill="#F7F8FC" />
             </React.Fragment>
           ))}
         </Svg>
       </Animated.View>
 
       {signName ? (
-        <View style={styles.captionRow}>
-          <Text style={[styles.captionTitle, { color: theme.accent }]}>{signName} Constellation</Text>
+        <View style={styles.captionCol}>
+          <Text style={[styles.captionTitle, { color: theme.accent }]} numberOfLines={1}>
+            {signName} Constellation
+          </Text>
           {dateRange ? <Text style={styles.captionDate}>{dateRange}</Text> : null}
         </View>
       ) : null}
@@ -181,31 +177,32 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
   },
   heroCard: {
-    borderRadius: 18,
+    flexDirection: 'row',
+    alignItems: 'center',
+    borderRadius: 14,
     borderWidth: 1,
     borderColor: 'rgba(245, 196, 81, 0.25)',
-    paddingHorizontal: 16,
-    paddingVertical: 12,
-    gap: 6,
+    paddingHorizontal: 12,
+    paddingVertical: 6,
+    gap: 12,
     overflow: 'hidden',
   },
   svgBox: {
     alignItems: 'center',
     justifyContent: 'center',
   },
-  captionRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
+  captionCol: {
+    flex: 1,
+    gap: 2,
   },
   captionTitle: {
-    fontSize: 13,
+    fontSize: 13.5,
     fontWeight: '700',
     color: COLORS.accent,
-    letterSpacing: 0.4,
+    letterSpacing: 0.3,
   },
   captionDate: {
-    fontSize: 12,
+    fontSize: 11.5,
     color: COLORS.textSecondary,
   },
 });

@@ -59,6 +59,137 @@ const SHOOTING_STARS = [
   { top: '14%', left: '15%', delay: 1200, repeatDelay: 7000 },
 ] as const;
 
+interface LightGlitterSpec {
+  top: `${number}%`;
+  left: `${number}%`;
+  size: number;
+  delay: number;
+  duration: number;
+  kind: 'star' | 'diamond' | 'pearl';
+}
+
+const LIGHT_GLITTER_FIELD: readonly LightGlitterSpec[] = [
+  { top: '5%', left: '16%', size: 13, delay: 0, duration: 1700, kind: 'star' },
+  { top: '8%', left: '68%', size: 9, delay: 400, duration: 1500, kind: 'diamond' },
+  { top: '12%', left: '89%', size: 14, delay: 800, duration: 1900, kind: 'star' },
+  { top: '18%', left: '34%', size: 7, delay: 200, duration: 1400, kind: 'pearl' },
+  { top: '22%', left: '7%', size: 11, delay: 600, duration: 1800, kind: 'star' },
+  { top: '27%', left: '56%', size: 12, delay: 1000, duration: 1650, kind: 'star' },
+  { top: '31%', left: '92%', size: 8, delay: 300, duration: 1550, kind: 'diamond' },
+  { top: '38%', left: '24%', size: 10, delay: 750, duration: 2000, kind: 'diamond' },
+  { top: '43%', left: '79%', size: 14, delay: 150, duration: 1750, kind: 'star' },
+  { top: '48%', left: '47%', size: 7, delay: 950, duration: 1350, kind: 'pearl' },
+  { top: '54%', left: '12%', size: 13, delay: 500, duration: 1850, kind: 'star' },
+  { top: '60%', left: '63%', size: 10, delay: 1200, duration: 1600, kind: 'diamond' },
+  { top: '65%', left: '87%', size: 12, delay: 350, duration: 1950, kind: 'star' },
+  { top: '71%', left: '38%', size: 8, delay: 850, duration: 1450, kind: 'pearl' },
+  { top: '76%', left: '18%', size: 14, delay: 100, duration: 1800, kind: 'star' },
+  { top: '82%', left: '72%', size: 11, delay: 650, duration: 1700, kind: 'diamond' },
+  { top: '88%', left: '44%', size: 13, delay: 1100, duration: 1900, kind: 'star' },
+  { top: '93%', left: '82%', size: 9, delay: 450, duration: 1500, kind: 'pearl' },
+];
+
+function LightGlitterSpark({
+  spec,
+  color,
+}: {
+  spec: LightGlitterSpec;
+  color: string;
+}) {
+  const shimmer = useRef(new Animated.Value(0.25)).current;
+
+  useEffect(() => {
+    const loop = Animated.loop(
+      Animated.sequence([
+        Animated.delay(spec.delay),
+        Animated.timing(shimmer, {
+          toValue: 1,
+          duration: spec.duration,
+          easing: Easing.inOut(Easing.sin),
+          useNativeDriver: true,
+        }),
+        Animated.timing(shimmer, {
+          toValue: 0.18,
+          duration: spec.duration,
+          easing: Easing.inOut(Easing.sin),
+          useNativeDriver: true,
+        }),
+      ])
+    );
+    loop.start();
+    return () => loop.stop();
+  }, [shimmer, spec.delay, spec.duration]);
+
+  const scale = shimmer.interpolate({
+    inputRange: [0.18, 1],
+    outputRange: [0.7, 1.28],
+  });
+  const rotate = shimmer.interpolate({
+    inputRange: [0.18, 1],
+    outputRange: ['-8deg', '10deg'],
+  });
+
+  if (spec.kind === 'pearl') {
+    return (
+      <Animated.View
+        pointerEvents="none"
+        style={[
+          styles.starPos,
+          {
+            top: spec.top,
+            left: spec.left,
+            width: spec.size,
+            height: spec.size,
+            borderRadius: spec.size / 2,
+            backgroundColor: '#FFFFFF',
+            borderWidth: 1,
+            borderColor: color,
+            opacity: shimmer,
+            transform: [{ scale }],
+          },
+        ]}
+      />
+    );
+  }
+
+  return (
+    <Animated.View
+      pointerEvents="none"
+      style={[
+        styles.starPos,
+        {
+          top: spec.top,
+          left: spec.left,
+          opacity: shimmer,
+          transform: [{ scale }, { rotate }],
+        },
+      ]}
+    >
+      <Svg width={spec.size} height={spec.size} viewBox="0 0 24 24">
+        {spec.kind === 'diamond' ? (
+          <>
+            <Path
+              d="M12 1 L19 12 L12 23 L5 12 Z"
+              fill={color}
+              fillOpacity={0.42}
+            />
+            <Path d="M12 5 L15.5 12 L12 19 L8.5 12 Z" fill="#FFFFFF" fillOpacity={0.9} />
+          </>
+        ) : (
+          <>
+            <Path
+              d="M12 0 L14.8 9.2 L24 12 L14.8 14.8 L12 24 L9.2 14.8 L0 12 L9.2 9.2 Z"
+              fill={color}
+              fillOpacity={0.78}
+            />
+            <Circle cx={12} cy={12} r={2.8} fill="#FFFFFF" fillOpacity={0.95} />
+          </>
+        )}
+      </Svg>
+    </Animated.View>
+  );
+}
+
 function GlitterStar({ spec, colorOverride }: { spec: StarSpec; colorOverride?: string }) {
   const starColor = colorOverride ?? spec.color;
   const anim = useRef(new Animated.Value(0.2)).current;
@@ -298,7 +429,7 @@ export const CosmicBackdrop = React.memo(function CosmicBackdrop({
       end={{ x: 0.95, y: 1 }}
       style={styles.gradient}
     >
-      <View pointerEvents="none" style={[StyleSheet.absoluteFill, theme.isLight && { opacity: 0.45 }]}>
+      <View pointerEvents="none" style={[StyleSheet.absoluteFill, theme.isLight && { opacity: 0.85 }]}>
         <Svg
           width="100%"
           height="100%"
@@ -308,24 +439,30 @@ export const CosmicBackdrop = React.memo(function CosmicBackdrop({
         >
           <Defs>
             <RadialGradient id="nebulaA" cx="50%" cy="50%" r="50%">
-              <Stop offset="0%" stopColor={glowA} stopOpacity="0.34" />
-              <Stop offset="55%" stopColor={glowA} stopOpacity="0.12" />
+              <Stop offset="0%" stopColor={glowA} stopOpacity={theme.isLight ? '0.26' : '0.34'} />
+              <Stop offset="55%" stopColor={glowA} stopOpacity={theme.isLight ? '0.1' : '0.12'} />
               <Stop offset="100%" stopColor={glowA} stopOpacity="0" />
             </RadialGradient>
             <RadialGradient id="nebulaB" cx="50%" cy="50%" r="50%">
-              <Stop offset="0%" stopColor={glowB} stopOpacity="0.28" />
-              <Stop offset="55%" stopColor={glowB} stopOpacity="0.1" />
+              <Stop offset="0%" stopColor={glowB} stopOpacity={theme.isLight ? '0.22' : '0.28'} />
+              <Stop offset="55%" stopColor={glowB} stopOpacity={theme.isLight ? '0.09' : '0.1'} />
               <Stop offset="100%" stopColor={glowB} stopOpacity="0" />
             </RadialGradient>
             <RadialGradient id="nebulaC" cx="50%" cy="50%" r="50%">
-              <Stop offset="0%" stopColor={glowC} stopOpacity="0.3" />
-              <Stop offset="60%" stopColor={glowC} stopOpacity="0.1" />
+              <Stop offset="0%" stopColor={glowC} stopOpacity={theme.isLight ? '0.22' : '0.3'} />
+              <Stop offset="60%" stopColor={glowC} stopOpacity={theme.isLight ? '0.08' : '0.1'} />
               <Stop offset="100%" stopColor={glowC} stopOpacity="0" />
             </RadialGradient>
           </Defs>
           <Circle cx="18" cy="18" r="42" fill="url(#nebulaA)" />
           <Circle cx="86" cy="46" r="44" fill="url(#nebulaB)" />
           <Circle cx="28" cy="84" r="46" fill="url(#nebulaC)" />
+          {theme.isLight ? (
+            <>
+              <Circle cx="76" cy="16" r="24" fill="#FFFFFF" fillOpacity="0.45" />
+              <Circle cx="48" cy="52" r="28" fill="#FFFFFF" fillOpacity="0.3" />
+            </>
+          ) : null}
         </Svg>
 
         {STAR_FIELD.map((spec, idx) => (
@@ -335,12 +472,25 @@ export const CosmicBackdrop = React.memo(function CosmicBackdrop({
             colorOverride={
               spec.sparkle
                 ? theme.starColors[idx % theme.starColors.length]
+                : theme.isLight
+                ? idx % 2 === 0
+                  ? '#FFFFFF'
+                  : theme.starColors[idx % theme.starColors.length]
                 : idx % 3 === 0
                 ? theme.starColors[idx % theme.starColors.length]
                 : undefined
             }
           />
         ))}
+        {theme.isLight
+          ? LIGHT_GLITTER_FIELD.map((spec, idx) => (
+              <LightGlitterSpark
+                key={`glitter-${idx}`}
+                spec={spec}
+                color={theme.starColors[idx % theme.starColors.length]}
+              />
+            ))
+          : null}
         {FLOATING_CONSTELLATIONS.map((item, idx) => (
           <FloatingConstellation
             key={`constellation-${item.signId}`}

@@ -16,7 +16,7 @@ import { DobField } from '../components/DobField';
 import { SignBadge } from '../components/SignBadge';
 import { ZodiacConstellation } from '../components/ZodiacConstellation';
 import { ProfileExtraFields } from '../storage/profileStorage';
-import { COLORS } from '../theme/colors';
+import { COLORS, getThemeInk } from '../theme/colors';
 import { FONTS } from '../theme/fonts';
 import { useLanguage } from '../context/LanguageContext';
 import { useCosmicTheme } from '../theme/ThemeContext';
@@ -30,6 +30,7 @@ interface OnboardingScreenProps {
 
 export function OnboardingScreen({ onComplete }: OnboardingScreenProps) {
   const { theme } = useCosmicTheme();
+  const ink = getThemeInk(theme);
   const { t } = useLanguage();
   const [name, setName] = useState('');
   const [dob, setDob] = useState('');
@@ -89,15 +90,15 @@ export function OnboardingScreen({ onComplete }: OnboardingScreenProps) {
           <View style={[styles.iconCircle, { backgroundColor: theme.accentSoft, borderColor: theme.accentBorder }]}>
             <Ionicons name="sparkles" size={28} color={theme.accent} />
           </View>
-          <Text style={styles.title}>{t.onboarding.title}</Text>
-          <Text style={styles.subtitle}>
+          <Text style={[styles.title, { color: ink.primary }]}>{t.onboarding.title}</Text>
+          <Text style={[styles.subtitle, { color: ink.secondary }]}>
             {t.onboarding.subtitle}
           </Text>
         </View>
 
         <View style={styles.form}>
           <View style={styles.fieldGroup}>
-            <Text style={styles.label}>{t.onboarding.nameLabel}</Text>
+            <Text style={[styles.label, { color: ink.secondary }]}>{t.onboarding.nameLabel}</Text>
             <TextInput
               style={styles.input}
               accessibilityLabel="Your Name"

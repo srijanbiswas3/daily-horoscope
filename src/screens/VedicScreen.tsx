@@ -20,10 +20,9 @@ import { UserProfile } from '../storage/profileStorage';
 import { useAstrologySystem } from '../context/AstrologyContext';
 import { useLanguage } from '../context/LanguageContext';
 import { getCosmicLoadingPun } from '../utils/loadingPuns';
-import { COLORS } from '../theme/colors';
+import { COLORS, getThemeInk } from '../theme/colors';
 import { FONTS } from '../theme/fonts';
 import { useCosmicTheme } from '../theme/ThemeContext';
-import { getMoonPhase } from '../utils/astronomy';
 import { toLocalIsoDate } from '../utils/date';
 
 interface VedicScreenProps {
@@ -50,6 +49,7 @@ export function VedicScreen({
   onRequestPersonalize,
 }: VedicScreenProps) {
   const { theme } = useCosmicTheme();
+  const ink = getThemeInk(theme);
   const { system } = useAstrologySystem();
   const { language, t } = useLanguage();
   const [insights, setInsights] = useState<VedicInsights | null>(null);
@@ -69,7 +69,6 @@ export function VedicScreen({
   const [loading, setLoading] = useState(Boolean(profile));
   const [refreshing, setRefreshing] = useState(false);
   const [error, setError] = useState<string | null>(null);
-  const moonPhase = getMoonPhase();
 
   const loadVedic = useCallback(
     async (isRefresh = false) => {
@@ -137,16 +136,13 @@ export function VedicScreen({
     return (
       <ScrollView style={styles.scroll} contentContainerStyle={styles.container}>
         <View style={styles.header}>
-          <Text style={styles.title}>{t.chart.title}</Text>
-          <Text style={styles.subtitle}>
+          <Text style={[styles.title, { color: ink.primary }]}>{t.chart.title}</Text>
+          <Text style={[styles.subtitle, { color: ink.secondary }]}>
             {t.chart.subtitle}
           </Text>
         </View>
 
         <View style={styles.guestCard}>
-          <Text style={styles.moonText}>
-            {moonPhase.emoji} {moonPhase.name} ({moonPhase.illuminationPct}%)
-          </Text>
           <Text style={styles.guestBody}>
             {t.today.guestBody}
           </Text>
@@ -177,8 +173,8 @@ export function VedicScreen({
       }
     >
       <View style={styles.header}>
-        <Text style={styles.title}>{t.chart.title}</Text>
-        <Text style={styles.subtitle}>
+        <Text style={[styles.title, { color: ink.primary }]}>{t.chart.title}</Text>
+        <Text style={[styles.subtitle, { color: ink.secondary }]}>
           {system === 'western'
             ? t.chart.subtitleWestern
             : t.chart.subtitleVedic}
@@ -188,7 +184,7 @@ export function VedicScreen({
       {loading && !insights ? (
         <View style={styles.centerBox}>
           <ConstellationLoader size="large" />
-          <Text style={styles.loadingText}>{getCosmicLoadingPun(3)}</Text>
+          <Text style={[styles.loadingText, { color: ink.secondary }]}>{getCosmicLoadingPun(3)}</Text>
         </View>
       ) : error && !insights ? (
         <View style={styles.errorCard}>

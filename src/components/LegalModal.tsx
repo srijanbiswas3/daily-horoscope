@@ -9,7 +9,7 @@ import {
   View,
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
-import { COLORS } from '../theme/colors';
+import { COLORS, getThemeInk } from '../theme/colors';
 import { FONTS } from '../theme/fonts';
 import { useCosmicTheme } from '../theme/ThemeContext';
 import { CosmicBackdrop } from './CosmicBackdrop';
@@ -28,6 +28,7 @@ export function LegalModal({
   onClose,
 }: LegalModalProps) {
   const { theme } = useCosmicTheme();
+  const ink = getThemeInk(theme);
   const [tab, setTab] = useState<LegalTab>(initialTab);
 
   return (
@@ -40,14 +41,17 @@ export function LegalModal({
         <SafeAreaView style={styles.root} edges={['top', 'bottom']}>
           <View style={styles.shell}>
             <View style={styles.header}>
-              <Text style={styles.title}>Legal & Privacy</Text>
+              <Text style={[styles.title, { color: ink.primary }]}>Legal & Privacy</Text>
               <Pressable
                 accessibilityRole="button"
                 accessibilityLabel="Close legal information"
                 onPress={onClose}
-                style={styles.closeBtn}
+                style={[
+                  styles.closeBtn,
+                  ink.isLight && { backgroundColor: ink.chipBg, borderWidth: 1, borderColor: ink.chipBorder },
+                ]}
               >
-                <Ionicons name="close" size={22} color={COLORS.textPrimary} />
+                <Ionicons name="close" size={22} color={ink.primary} />
               </Pressable>
             </View>
 
@@ -68,13 +72,15 @@ export function LegalModal({
                     onPress={() => setTab(item.id)}
                     style={[
                       styles.tabPill,
+                      ink.isLight && !active && { backgroundColor: ink.chipBg, borderColor: ink.chipBorder },
                       active && { backgroundColor: theme.accent, borderColor: theme.accent },
                     ]}
                   >
                     <Text
                       style={[
                         styles.tabText,
-                        active && { color: theme.bg, fontWeight: '700' },
+                        !active && { color: ink.secondary },
+                        active && { color: ink.btnInk, fontWeight: '700' },
                       ]}
                     >
                       {item.label}

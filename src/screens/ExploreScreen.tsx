@@ -28,7 +28,7 @@ import {
 } from '../services/subscriptionService';
 import { useAstrologySystem } from '../context/AstrologyContext';
 import { useLanguage } from '../context/LanguageContext';
-import { COLORS } from '../theme/colors';
+import { COLORS, getThemeInk } from '../theme/colors';
 import { FONTS } from '../theme/fonts';
 import { useCosmicTheme } from '../theme/ThemeContext';
 import { getAstrologyLabels } from '../utils/astrologyI18n';
@@ -39,6 +39,16 @@ import {
 } from '../utils/compatibility';
 import { calculateKundliMatch } from '../utils/kundliMatch';
 import { getMulankNumber } from '../utils/numerology';
+import {
+  getContextVerdict,
+  getFourDimensions,
+  getRelationshipStrings,
+  getScoreTier,
+  LOVE_STATUSES,
+  LoveStatus,
+  RELATIONSHIP_TYPES,
+  RelationshipType,
+} from '../utils/relationshipContext';
 import { ORDERED_ZODIAC_SIGNS, ZodiacSignId, ZodiacSignInfo } from '../utils/zodiac';
 
 interface ExploreScreenProps {
@@ -63,6 +73,7 @@ export function ExploreScreen({
   onOpenUpgrade,
 }: ExploreScreenProps) {
   const { theme } = useCosmicTheme();
+  const ink = getThemeInk(theme);
   const { system } = useAstrologySystem();
   const { language, t } = useLanguage();
   const labels = getAstrologyLabels(language);
@@ -74,6 +85,8 @@ export function ExploreScreen({
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [compatMode, setCompatMode] = useState<'zodiac' | 'mulank' | 'kundli'>('zodiac');
+  const [relType, setRelType] = useState<RelationshipType>('love');
+  const [loveStatus, setLoveStatus] = useState<LoveStatus>('dating');
   const [signA, setSignA] = useState<ZodiacSignId>('aries');
   const [signB, setSignB] = useState<ZodiacSignId>('leo');
   const [dobA, setDobA] = useState<string>(userDob || '1998-05-15');
@@ -117,6 +130,35 @@ export function ExploreScreen({
       ? `kundli:${dobA}|${dobB}`
       : `mulank:${mulankAInfo.number}|${mulankBInfo.number}`;
   const isCurrentPairUnlocked = isPremium || unlockedPairs.includes(currentPairKey);
+  const relStrings = getRelationshipStrings(language);
+  const activeScore =
+    compatMode === 'kundli' && kundliMatch ? kundliMatch.percentage : compatibility.score;
+  const activeTier = getScoreTier(activeScore, language);
+  const activeLabelA =
+    compatMode === 'zodiac'
+      ? ORDERED_ZODIAC_SIGNS.find((s) => s.id === signA)?.name ?? signA
+      : compatMode === 'kundli' && kundliMatch
+      ? kundliMatch.personA.rashi
+      : `${system === 'western' ? 'Birth No.' : 'Mulank'} ${mulankAInfo.number}`;
+  const activeLabelB =
+    compatMode === 'zodiac'
+      ? ORDERED_ZODIAC_SIGNS.find((s) => s.id === signB)?.name ?? signB
+      : compatMode === 'kundli' && kundliMatch
+      ? kundliMatch.personB.rashi
+      : `${system === 'western' ? 'Birth No.' : 'Mulank'} ${mulankBInfo.number}`;
+  const contextVerdict = getContextVerdict({
+    relType,
+    loveStatus,
+    labelA: activeLabelA,
+    labelB: activeLabelB,
+    language,
+  });
+  const fourDimensions = getFourDimensions(
+    activeScore,
+    currentPairKey,
+    relType,
+    language
+  );
 
   useEffect(() => {
     if (isPremium) return;
@@ -181,8 +223,8 @@ export function ExploreScreen({
     <View style={styles.container}>
       <ScrollView contentContainerStyle={styles.scrollContent}>
         <View style={styles.header}>
-          <Text style={styles.title}>{t.explore.title}</Text>
-          <Text style={styles.subtitle}>
+          <Text style={[styles.title, { color: ink.primary }]}>{t.explore.title}</Text>
+          <Text style={[styles.subtitle, { color: ink.secondary }]}>
             {t.explore.subtitle}
           </Text>
         </View>
@@ -298,6 +340,122 @@ export function ExploreScreen({
                 Kundli (36)
               </Text>
             </Pressable>
+          </View>
+
+          <View style={styles.relContextWrap}>
+            <View style={styles.stepHeaderRow}>
+              <View style={[styles.stepCircle, { borderColor: theme.accentBorder, backgroundColor: theme.accentSoft }]}>
+                <Text style={[styles.stepCircleText, { color: theme.accent }]}>1</Text>
+              </View>
+              <Text style={styles.relSectionLabel}>{relStrings.whatToCheck}</Text>
+            </View>
+            <View style={styles.relTileRow}>
+              {RELATIONSHIP_TYPES.map((rt) => {
+                const active = relType === rt.id;
+                const iconName: keyof typeof Ionicons.glyphMap =
+                  rt.id === 'love'
+                    ? 'heart'
+                    : rt.id === 'marriage'
+                    ? 'diamond-outline'
+                    : rt.id === 'work'
+                    ? 'briefcase-outline'
+                    : rt.id === 'friendship'
+                    ? 'people-outline'
+                    : 'home-outline';
+                return (
+                  <Pressable
+                    key={rt.id}
+                    accessibilityRole="button"
+                    accessibilityLabel={`Check ${relStrings.types[rt.id]} compatibility`}
+                    accessibilityState={{ selected: active }}
+                    style={[
+                      styles.relTile,
+                      active && {
+                        backgroundColor: theme.accentSoft,
+                        borderColor: theme.accent,
+                      },
+                    ]}
+                    onPress={() => setRelType(rt.id)}
+                  >
+                    <Ionicons
+                      name={iconName}
+                      size={18}
+                      color={active ? theme.accent : COLORS.textSecondary}
+                    />
+                    <Text
+                      style={[
+                        styles.relTileText,
+                        active && { color: theme.accent, fontWeight: '800' },
+                      ]}
+                      numberOfLines={1}
+                    >
+                      {relStrings.types[rt.id]}
+                    </Text>
+                  </Pressable>
+                );
+              })}
+            </View>
+
+            {relType === 'love' ? (
+              <View style={styles.loveStatusWrap}>
+                <View style={styles.stepHeaderRow}>
+                  <View style={[styles.stepCircle, { borderColor: theme.accentBorder, backgroundColor: theme.accentSoft }]}>
+                    <Text style={[styles.stepCircleText, { color: theme.accent }]}>2</Text>
+                  </View>
+                  <Text style={styles.relSectionLabel}>{relStrings.howConnected}</Text>
+                </View>
+                <View style={[styles.segmentedBar, { borderColor: theme.accentBorder }]}>
+                  {LOVE_STATUSES.map((st, idx) => {
+                    const active = loveStatus === st.id;
+                    return (
+                      <Pressable
+                        key={st.id}
+                        accessibilityRole="button"
+                        accessibilityLabel={`Relationship status ${relStrings.statuses[st.id]}`}
+                        accessibilityState={{ selected: active }}
+                        style={[
+                          styles.segmentedItem,
+                          idx > 0 && { borderLeftWidth: 1, borderLeftColor: COLORS.border },
+                          active && { backgroundColor: theme.accent },
+                        ]}
+                        onPress={() => setLoveStatus(st.id)}
+                      >
+                        <Text
+                          style={[
+                            styles.segmentedText,
+                            active && {
+                              color: theme.isLight ? '#FFFFFF' : theme.bg,
+                              fontWeight: '800',
+                            },
+                          ]}
+                          numberOfLines={2}
+                        >
+                          {relStrings.statuses[st.id]}
+                        </Text>
+                      </Pressable>
+                    );
+                  })}
+                </View>
+                <Text style={styles.relWordingNote}>{relStrings.wordingNote}</Text>
+              </View>
+            ) : null}
+
+            <View style={styles.stepHeaderRow}>
+              <View style={[styles.stepCircle, { borderColor: theme.accentBorder, backgroundColor: theme.accentSoft }]}>
+                <Text style={[styles.stepCircleText, { color: theme.accent }]}>
+                  {relType === 'love' ? '3' : '2'}
+                </Text>
+              </View>
+              <Text style={styles.relSectionLabel}>
+                {compatMode === 'zodiac'
+                  ? `${t.explore.zodiacTab}`
+                  : compatMode === 'kundli'
+                  ? labels.explore.kundliGunaMilan
+                  : system === 'western'
+                  ? t.explore.birthNumberTab
+                  : t.explore.mulankTab}
+              </Text>
+            </View>
           </View>
 
           {compatMode === 'zodiac' ? (
@@ -542,7 +700,66 @@ export function ExploreScreen({
           ) : null}
 
           {isCurrentPairUnlocked ? (
-            compatMode === 'kundli' && kundliMatch ? (
+            <>
+              <View
+                style={[
+                  styles.contextVerdictBox,
+                  {
+                    backgroundColor: theme.accentSoft,
+                    borderColor: theme.accentBorder,
+                  },
+                ]}
+              >
+                <View style={styles.contextVerdictTop}>
+                  <Text style={[styles.contextTierTitle, { color: theme.accent }]}>
+                    {activeTier.label}
+                  </Text>
+                  <Text style={styles.contextBadge}>
+                    {relType === 'love'
+                      ? `${relStrings.types.love} · ${relStrings.statuses[loveStatus]}`
+                      : relStrings.types[relType]}
+                  </Text>
+                </View>
+                <Text style={styles.contextTierDesc}>{activeTier.description}</Text>
+                <Text style={styles.contextVerdictText}>{contextVerdict}</Text>
+              </View>
+
+              <View style={styles.dimBox}>
+                <Text style={styles.dimBoxTitle}>{relStrings.dimensionsTitle}</Text>
+                <View style={styles.dimGrid}>
+                  {fourDimensions.map((dim) => {
+                    const barColor =
+                      dim.score >= 78
+                        ? '#34D399'
+                        : dim.score <= 52
+                        ? '#F87171'
+                        : theme.accent;
+                    return (
+                      <View key={dim.key} style={styles.dimRow}>
+                        <View style={styles.dimRowTop}>
+                          <Text style={styles.dimLabel}>
+                            {dim.label}{' '}
+                            <Text style={styles.dimHint}>({dim.planetHint})</Text>
+                          </Text>
+                          <Text style={[styles.dimScore, { color: barColor }]}>
+                            {dim.score}%
+                          </Text>
+                        </View>
+                        <View style={styles.bondTrack}>
+                          <View
+                            style={[
+                              styles.bondFill,
+                              { width: `${dim.score}%`, backgroundColor: barColor },
+                            ]}
+                          />
+                        </View>
+                      </View>
+                    );
+                  })}
+                </View>
+              </View>
+
+            {compatMode === 'kundli' && kundliMatch ? (
               <>
                 <Text style={[styles.compatHeadline, { color: theme.accent }]}>
                   {kundliMatch.verdict} · {kundliMatch.totalScore}/36 Gunas
@@ -807,7 +1024,8 @@ export function ExploreScreen({
                 </Text>
               </Pressable>
             </>
-            )
+            )}
+            </>
           ) : (
             <View style={styles.compatGateActions}>
               <Text style={styles.compatGateHint}>
@@ -898,7 +1116,7 @@ export function ExploreScreen({
           )}
         </View>
 
-        <Text style={styles.sectionHeading}>{t.explore.allSignsTitle}</Text>
+        <Text style={[styles.sectionHeading, { color: ink.primary }]}>{t.explore.allSignsTitle}</Text>
         <View style={styles.grid}>
           {ORDERED_ZODIAC_SIGNS.map((sign) => (
             <Pressable
@@ -1343,6 +1561,156 @@ const styles = StyleSheet.create({
     fontSize: 11,
     lineHeight: 15,
     color: COLORS.textMuted,
+  },
+  relContextWrap: {
+    gap: 10,
+  },
+  stepHeaderRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 8,
+  },
+  stepCircle: {
+    width: 22,
+    height: 22,
+    borderRadius: 11,
+    borderWidth: 1,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  stepCircleText: {
+    fontSize: 11.5,
+    fontWeight: '800',
+  },
+  loveStatusWrap: {
+    gap: 7,
+  },
+  relSectionLabel: {
+    fontSize: 13,
+    fontWeight: '700',
+    color: COLORS.textPrimary,
+  },
+  relTileRow: {
+    flexDirection: 'row',
+    gap: 6,
+  },
+  relTile: {
+    flex: 1,
+    minHeight: 56,
+    borderRadius: 12,
+    borderWidth: 1,
+    borderColor: COLORS.border,
+    backgroundColor: COLORS.surfaceAlt,
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: 4,
+    paddingHorizontal: 3,
+    paddingVertical: 8,
+  },
+  relTileText: {
+    fontSize: 10.5,
+    fontWeight: '600',
+    color: COLORS.textSecondary,
+    textAlign: 'center',
+  },
+  segmentedBar: {
+    flexDirection: 'row',
+    borderRadius: 12,
+    borderWidth: 1,
+    backgroundColor: COLORS.surfaceAlt,
+    overflow: 'hidden',
+  },
+  segmentedItem: {
+    flex: 1,
+    minHeight: 44,
+    alignItems: 'center',
+    justifyContent: 'center',
+    paddingHorizontal: 4,
+    paddingVertical: 6,
+  },
+  segmentedText: {
+    fontSize: 11,
+    fontWeight: '600',
+    color: COLORS.textSecondary,
+    textAlign: 'center',
+    lineHeight: 14,
+  },
+  relWordingNote: {
+    fontSize: 11,
+    color: COLORS.textMuted,
+    fontStyle: 'italic',
+  },
+  contextVerdictBox: {
+    borderWidth: 1,
+    borderRadius: 12,
+    padding: 12,
+    gap: 5,
+  },
+  contextVerdictTop: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    flexWrap: 'wrap',
+    gap: 6,
+  },
+  contextTierTitle: {
+    fontSize: 13.5,
+    fontWeight: '800',
+  },
+  contextBadge: {
+    fontSize: 11,
+    fontWeight: '600',
+    color: COLORS.textSecondary,
+  },
+  contextTierDesc: {
+    fontSize: 12,
+    color: COLORS.textMuted,
+    lineHeight: 17,
+  },
+  contextVerdictText: {
+    fontSize: 13,
+    color: COLORS.textPrimary,
+    lineHeight: 19,
+    marginTop: 2,
+  },
+  dimBox: {
+    backgroundColor: COLORS.surfaceAlt,
+    borderWidth: 1,
+    borderColor: COLORS.border,
+    borderRadius: 12,
+    padding: 12,
+    gap: 8,
+  },
+  dimBoxTitle: {
+    fontSize: 12.5,
+    fontWeight: '700',
+    color: COLORS.textPrimary,
+  },
+  dimGrid: {
+    gap: 9,
+  },
+  dimRow: {
+    gap: 4,
+  },
+  dimRowTop: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    gap: 8,
+  },
+  dimLabel: {
+    fontSize: 12.5,
+    fontWeight: '600',
+    color: COLORS.textPrimary,
+  },
+  dimHint: {
+    fontSize: 11,
+    fontWeight: '400',
+    color: COLORS.textMuted,
+  },
+  dimScore: {
+    fontSize: 12,
+    fontWeight: '800',
   },
   kundliNoteText: {
     fontSize: 11.5,

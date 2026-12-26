@@ -31,7 +31,7 @@ import {
 } from '../services/retentionService';
 import { updateWidgetTeaser } from '../services/widgetService';
 import { UserProfile } from '../storage/profileStorage';
-import { COLORS } from '../theme/colors';
+import { COLORS, getThemeInk } from '../theme/colors';
 import { FONTS } from '../theme/fonts';
 import { useCosmicTheme } from '../theme/ThemeContext';
 import { useAstrologySystem } from '../context/AstrologyContext';
@@ -41,7 +41,6 @@ import {
   calculateMoonSign,
   calculateRisingSign,
   calculateSunSign,
-  getMoonPhase,
 } from '../utils/astronomy';
 import { formatDisplayDate, formatHumanPeriodLabel, getTimeGreeting, toLocalIsoDate } from '../utils/date';
 import { personalizeReadingText } from '../utils/personalizeReading';
@@ -85,6 +84,7 @@ export function TodayScreen({
   onOpenExplore,
 }: TodayScreenProps) {
   const { theme } = useCosmicTheme();
+  const ink = getThemeInk(theme);
   const { system, toggleSystem } = useAstrologySystem();
   const { language, t } = useLanguage();
   const labels = getAstrologyLabels(language);
@@ -130,7 +130,6 @@ export function TodayScreen({
       system,
     })
     : null;
-  const moonPhase = getMoonPhase();
   const fallbackMoon = profile
     ? calculateMoonSign({ dobIso: profile.dob, birthTime: profile.birthTime, system })
     : null;
@@ -374,15 +373,8 @@ export function TodayScreen({
     return (
       <ScrollView style={styles.scroll} contentContainerStyle={styles.container}>
         <View style={styles.header}>
-          <Text style={styles.greeting}>{greetingText}</Text>
-          <Text style={styles.todayDate}>{formatDisplayDate(new Date())}</Text>
-          <View style={styles.triadRow}>
-            <View style={styles.triadChip}>
-              <Text style={styles.triadText}>
-                {moonPhase.emoji} {moonPhase.name} ({moonPhase.illuminationPct}%)
-              </Text>
-            </View>
-          </View>
+          <Text style={[styles.greeting, { color: ink.primary }]}>{greetingText}</Text>
+          <Text style={[styles.todayDate, { color: ink.muted }]}>{formatDisplayDate(new Date())}</Text>
         </View>
 
         <View style={styles.guestCard}>
@@ -449,48 +441,43 @@ export function TodayScreen({
       <View style={styles.header}>
         <View style={styles.headerTop}>
           <View style={styles.greetingBlock}>
-            <Text style={styles.greeting}>
+            <Text style={[styles.greeting, { color: ink.primary }]}>
               {greetingText}, {profile.name.split(' ')[0]}
             </Text>
-            <Text style={styles.todayDate}>{formatDisplayDate(new Date())}</Text>
+            <Text style={[styles.todayDate, { color: ink.muted }]}>{formatDisplayDate(new Date())}</Text>
           </View>
           <SignBadge sign={sign} />
         </View>
 
         <View style={styles.triadRow}>
           {system === 'vedic' && rising && hasBirthTime ? (
-            <View style={styles.triadChip}>
-              <Text style={styles.triadText}>
+            <View style={[styles.triadChip, { backgroundColor: ink.chipBg, borderColor: ink.chipBorder }]}>
+              <Text style={[styles.triadText, { color: ink.secondary }]}>
                 ↑ {labels.risingLabel} · {rising.sign}
                 {risingIsExact ? '' : ` ${labels.approxLabel}`}
               </Text>
             </View>
           ) : null}
-          <View style={styles.triadChip}>
+          <View style={[styles.triadChip, { backgroundColor: ink.chipBg, borderColor: ink.chipBorder }]}>
             <PlanetIcon planet="sun" size={14} />
-            <Text style={styles.triadText}>
+            <Text style={[styles.triadText, { color: ink.secondary }]}>
               {labels.sunLabel} · {system === 'vedic' ? vedicSunName ?? sign.name : sign.name}
             </Text>
           </View>
           {natalMoonSign ? (
-            <View style={styles.triadChip}>
+            <View style={[styles.triadChip, { backgroundColor: ink.chipBg, borderColor: ink.chipBorder }]}>
               <PlanetIcon planet="moon" size={14} />
-              <Text style={styles.triadText}>{labels.moonLabel} · {natalMoonSign}</Text>
+              <Text style={[styles.triadText, { color: ink.secondary }]}>{labels.moonLabel} · {natalMoonSign}</Text>
             </View>
           ) : null}
           {system === 'western' && rising && hasBirthTime ? (
-            <View style={styles.triadChip}>
-              <Text style={styles.triadText}>
+            <View style={[styles.triadChip, { backgroundColor: ink.chipBg, borderColor: ink.chipBorder }]}>
+              <Text style={[styles.triadText, { color: ink.secondary }]}>
                 ↑ {labels.risingLabel} · {rising.sign}
                 {risingIsExact ? '' : ` ${labels.approxLabel}`}
               </Text>
             </View>
           ) : null}
-          <View style={styles.triadChip}>
-            <Text style={styles.triadText}>
-              {moonPhase.emoji} {moonPhase.name} ({moonPhase.illuminationPct}%)
-            </Text>
-          </View>
           <Pressable
             accessibilityRole="button"
             accessibilityLabel={`Zodiac system: ${system === 'vedic' ? 'Vedic' : 'Western'}. Tap to switch`}
@@ -515,7 +502,7 @@ export function TodayScreen({
           accessibilityLabel={`Not matching? Try changing to ${system === 'vedic' ? 'Western' : 'Vedic'}`}
           onPress={toggleSystem}
         >
-          <Text style={styles.systemHintText}>
+          <Text style={[styles.systemHintText, { color: ink.muted }]}>
             {system === 'vedic' ? t.today.switchHintVedic : t.today.switchHintWestern}
           </Text>
         </Pressable>
@@ -553,16 +540,16 @@ export function TodayScreen({
         ) : null}
       </View>
 
-      <AstrologyMemeCard
-        signId={sign.id}
-        signName={sign.name}
-        rulingPlanet={sign.rulingPlanet}
-      />
-
       <ZodiacConstellation
         signId={sign.id}
         signName={sign.name}
         dateRange={sign.dateRange}
+      />
+
+      <AstrologyMemeCard
+        signId={sign.id}
+        signName={sign.name}
+        rulingPlanet={sign.rulingPlanet}
       />
 
       <View style={styles.timeframeRow}>
@@ -576,6 +563,7 @@ export function TodayScreen({
               accessibilityState={{ selected: isActive }}
               style={[
                 styles.tabPill,
+                !isActive && ink.isLight && { backgroundColor: ink.chipBg, borderColor: ink.chipBorder },
                 isActive && { backgroundColor: theme.accent, borderColor: theme.accent },
               ]}
               onPress={() => setSelectedKey(item.key)}
@@ -583,7 +571,8 @@ export function TodayScreen({
               <Text
                 style={[
                   styles.tabPillText,
-                  isActive && { color: theme.bg, fontFamily: FONTS.bodyBold },
+                  !isActive && { color: ink.secondary },
+                  isActive && { color: ink.btnInk, fontFamily: FONTS.bodyBold },
                 ]}
               >
                 {item.period === 'daily'

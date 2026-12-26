@@ -44,7 +44,7 @@ import {
   ProfileExtraFields,
   UserProfile,
 } from '../storage/profileStorage';
-import { COLORS, CosmicThemeId } from '../theme/colors';
+import { COLORS, CosmicThemeId, getThemeInk } from '../theme/colors';
 import { FONTS } from '../theme/fonts';
 import { useCosmicTheme } from '../theme/ThemeContext';
 import { useAstrologySystem } from '../context/AstrologyContext';
@@ -93,6 +93,7 @@ export function ProfileScreen({
   onConsumePendingReferral,
 }: ProfileScreenProps) {
   const { theme, themeId, setThemeId, unlockedThemes, unlockTheme, themes } = useCosmicTheme();
+  const ink = getThemeInk(theme);
   const { system, setSystem } = useAstrologySystem();
   const { language, setLanguage, t } = useLanguage();
   const labels = getAstrologyLabels(language);
@@ -125,6 +126,7 @@ export function ProfileScreen({
   const [statusMessage, setStatusMessage] = useState<string | null>(null);
   const [previewMoon, setPreviewMoon] = useState<PlanetBody | null>(null);
   const [legalTab, setLegalTab] = useState<LegalTab | null>(null);
+  const [showLanguageDropdown, setShowLanguageDropdown] = useState(false);
 
   useEffect(() => {
     loadNotificationsEnabled().then(setNotifEnabled);
@@ -365,8 +367,8 @@ export function ProfileScreen({
       keyboardShouldPersistTaps="handled"
     >
       <View style={styles.header}>
-        <Text style={styles.title}>{labels.settingsTitle}</Text>
-        <Text style={styles.subtitle}>
+        <Text style={[styles.title, { color: ink.primary }]}>{labels.settingsTitle}</Text>
+        <Text style={[styles.subtitle, { color: ink.secondary }]}>
           Manage your membership, birth details, cloud sync, and preferences.
         </Text>
       </View>
@@ -522,35 +524,97 @@ export function ProfileScreen({
           </Text>
         </Pressable>
 
-        <View style={{ gap: 8, marginTop: 4 }}>
+        <View style={styles.langDropdownWrap}>
           <Text style={styles.label}>{t.profile.languageTitle}</Text>
-          <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8 }}>
-            {SUPPORTED_LANGUAGES.map((item) => {
-              const selected = language === item.code;
-              return (
+          {(() => {
+            const currentLang =
+              SUPPORTED_LANGUAGES.find((item) => item.code === language) ??
+              SUPPORTED_LANGUAGES[0];
+            return (
+              <>
                 <Pressable
-                  key={item.code}
                   accessibilityRole="button"
-                  accessibilityLabel={`Switch language to ${item.englishName}`}
-                  accessibilityState={{ selected }}
-                  onPress={() => setLanguage(item.code)}
+                  accessibilityLabel={`App language: ${currentLang.englishName}. Tap to change`}
+                  accessibilityState={{ expanded: showLanguageDropdown }}
                   style={[
-                    styles.systemPill,
-                    selected && { backgroundColor: theme.accent },
+                    styles.langDropdownBtn,
+                    showLanguageDropdown && { borderColor: theme.accent },
                   ]}
+                  onPress={() => setShowLanguageDropdown((prev) => !prev)}
                 >
-                  <Text
+                  <View style={styles.langDropdownLeft}>
+                    <Ionicons name="globe-outline" size={17} color={theme.accent} />
+                    <Text style={styles.langDropdownValue}>
+                      {currentLang.nativeLabel}
+                      {currentLang.code !== 'en' ? (
+                        <Text style={styles.langDropdownSub}>
+                          {'  '}· {currentLang.englishName}
+                        </Text>
+                      ) : null}
+                    </Text>
+                  </View>
+                  <Ionicons
+                    name={showLanguageDropdown ? 'chevron-up' : 'chevron-down'}
+                    size={16}
+                    color={theme.accent}
+                  />
+                </Pressable>
+
+                {showLanguageDropdown ? (
+                  <View
                     style={[
-                      styles.systemPillText,
-                      selected && { color: theme.bg, fontWeight: '800' },
+                      styles.langDropdownList,
+                      { borderColor: theme.accentBorder },
                     ]}
                   >
-                    {item.nativeLabel}
-                  </Text>
-                </Pressable>
-              );
-            })}
-          </View>
+                    {SUPPORTED_LANGUAGES.map((item, idx) => {
+                      const selected = language === item.code;
+                      return (
+                        <Pressable
+                          key={item.code}
+                          accessibilityRole="button"
+                          accessibilityLabel={`Switch language to ${item.englishName}`}
+                          accessibilityState={{ selected }}
+                          onPress={() => {
+                            setLanguage(item.code);
+                            setShowLanguageDropdown(false);
+                          }}
+                          style={[
+                            styles.langDropdownOption,
+                            idx > 0 && styles.langDropdownOptionBorder,
+                            selected && { backgroundColor: theme.accentSoft },
+                          ]}
+                        >
+                          <View style={styles.langOptionTextWrap}>
+                            <Text
+                              style={[
+                                styles.langOptionNative,
+                                selected && { color: theme.accent, fontWeight: '800' },
+                              ]}
+                            >
+                              {item.nativeLabel}
+                            </Text>
+                            {item.code !== 'en' ? (
+                              <Text style={styles.langOptionEnglish}>
+                                {item.englishName}
+                              </Text>
+                            ) : null}
+                          </View>
+                          {selected ? (
+                            <Ionicons
+                              name="checkmark-circle"
+                              size={17}
+                              color={theme.accent}
+                            />
+                          ) : null}
+                        </Pressable>
+                      );
+                    })}
+                  </View>
+                ) : null}
+              </>
+            );
+          })()}
           <Text style={styles.systemHintText}>{t.profile.languageHint}</Text>
         </View>
 
@@ -1119,6 +1183,70 @@ const styles = StyleSheet.create({
     fontSize: 12,
     color: COLORS.textMuted,
     marginTop: -6,
+  },
+  langDropdownWrap: {
+    gap: 8,
+    marginTop: 4,
+  },
+  langDropdownBtn: {
+    minHeight: 48,
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    backgroundColor: COLORS.surfaceAlt,
+    borderWidth: 1,
+    borderColor: COLORS.border,
+    borderRadius: 12,
+    paddingHorizontal: 14,
+    paddingVertical: 10,
+  },
+  langDropdownLeft: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 10,
+    flex: 1,
+  },
+  langDropdownValue: {
+    fontSize: 14.5,
+    fontWeight: '700',
+    color: COLORS.textPrimary,
+  },
+  langDropdownSub: {
+    fontSize: 12.5,
+    fontWeight: '500',
+    color: COLORS.textMuted,
+  },
+  langDropdownList: {
+    backgroundColor: COLORS.surfaceAlt,
+    borderWidth: 1,
+    borderRadius: 12,
+    overflow: 'hidden',
+  },
+  langDropdownOption: {
+    minHeight: 46,
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    paddingHorizontal: 14,
+    paddingVertical: 10,
+  },
+  langDropdownOptionBorder: {
+    borderTopWidth: 1,
+    borderTopColor: COLORS.border,
+  },
+  langOptionTextWrap: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 8,
+  },
+  langOptionNative: {
+    fontSize: 14.5,
+    fontWeight: '600',
+    color: COLORS.textPrimary,
+  },
+  langOptionEnglish: {
+    fontSize: 12.5,
+    color: COLORS.textMuted,
   },
   signLabel: {
     fontSize: 14,

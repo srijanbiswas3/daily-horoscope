@@ -23,7 +23,7 @@ import {
   getProductMinorAmount,
   PRODUCT_PRICING,
 } from '../utils/currency';
-import { COLORS } from '../theme/colors';
+import { COLORS, getThemeInk } from '../theme/colors';
 import { FONTS } from '../theme/fonts';
 import { useLanguage } from '../context/LanguageContext';
 import { useCosmicTheme } from '../theme/ThemeContext';
@@ -100,6 +100,7 @@ export function PaywallModal({
   onRedeemSuccess,
 }: PaywallModalProps) {
   const { theme } = useCosmicTheme();
+  const ink = getThemeInk(theme);
   const { language, t } = useLanguage();
   const insets = useSafeAreaInsets();
   const topInset = Math.max(
@@ -282,16 +283,19 @@ export function PaywallModal({
         <View style={[styles.root, { paddingTop: topInset, paddingBottom: bottomInset }]}>
           <View style={styles.shell}>
             <View style={styles.topBar}>
-              <Text style={styles.topTitle}>
+              <Text style={[styles.topTitle, { color: ink.primary }]}>
                 {checkout ? t.paywall.checkoutTitle : t.paywall.title}
               </Text>
               <Pressable
                 accessibilityRole="button"
                 accessibilityLabel="Close store modal"
-                style={styles.closeBtn}
+                style={[
+                  styles.closeBtn,
+                  ink.isLight && { backgroundColor: ink.chipBg, borderWidth: 1, borderColor: ink.chipBorder },
+                ]}
                 onPress={handleClose}
               >
-                <Ionicons name="close" size={22} color={COLORS.textPrimary} />
+                <Ionicons name="close" size={22} color={ink.primary} />
               </Pressable>
             </View>
 
@@ -644,20 +648,20 @@ export function PaywallModal({
               )}
 
               <View style={styles.legalFooter}>
-                <Text style={styles.legalRenewalNote}>
+                <Text style={[styles.legalRenewalNote, { color: ink.muted }]}>
                   {t.paywall.renewalNote}
                 </Text>
                 <View style={styles.legalLinksRow}>
                   <Pressable onPress={() => setLegalTab('privacy')}>
-                    <Text style={styles.legalLink}>Privacy Policy</Text>
+                    <Text style={[styles.legalLink, { color: ink.secondary }]}>Privacy Policy</Text>
                   </Pressable>
-                  <Text style={styles.legalDot}>·</Text>
+                  <Text style={[styles.legalDot, { color: ink.muted }]}>·</Text>
                   <Pressable onPress={() => setLegalTab('terms')}>
-                    <Text style={styles.legalLink}>Terms</Text>
+                    <Text style={[styles.legalLink, { color: ink.secondary }]}>Terms</Text>
                   </Pressable>
-                  <Text style={styles.legalDot}>·</Text>
+                  <Text style={[styles.legalDot, { color: ink.muted }]}>·</Text>
                   <Pressable onPress={() => setLegalTab('disclaimer')}>
-                    <Text style={styles.legalLink}>Disclaimer</Text>
+                    <Text style={[styles.legalLink, { color: ink.secondary }]}>Disclaimer</Text>
                   </Pressable>
                 </View>
               </View>
@@ -676,6 +680,7 @@ export function PaywallModal({
 
 function FeatureLine({ text }: { text: string }) {
   const { theme } = useCosmicTheme();
+  const ink = getThemeInk(theme);
   return (
     <View style={styles.featureRow}>
       <Ionicons name="checkmark-circle" size={16} color={theme.accent} />

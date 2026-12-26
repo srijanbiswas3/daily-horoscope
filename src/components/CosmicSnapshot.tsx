@@ -3,7 +3,7 @@ import { StyleSheet, Text, View } from 'react-native';
 import { PersonalizedChartData } from '../api/natalChartService';
 import { useAstrologySystem } from '../context/AstrologyContext';
 import { useLanguage } from '../context/LanguageContext';
-import { COLORS } from '../theme/colors';
+import { COLORS, getThemeInk } from '../theme/colors';
 import { useCosmicTheme } from '../theme/ThemeContext';
 import { getAstrologyLabels } from '../utils/astrologyI18n';
 import { getBirthdayStats } from '../utils/date';
@@ -32,6 +32,7 @@ export function CosmicSnapshot({
   const { system } = useAstrologySystem();
   const { language } = useLanguage();
   const { theme } = useCosmicTheme();
+  const ink = getThemeInk(theme);
   const labels = getAstrologyLabels(language);
   const s = labels.snapshot;
   const mulank = getMulankNumber(dob);
@@ -41,7 +42,7 @@ export function CosmicSnapshot({
 
   return (
     <View style={styles.container}>
-      <Text style={styles.sectionTitle}>{s.sectionTitle}</Text>
+      <Text style={[styles.sectionTitle, { color: ink.secondary }]}>{s.sectionTitle}</Text>
 
       {chartData ? (
         isPremium ? (
