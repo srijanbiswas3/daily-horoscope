@@ -161,6 +161,12 @@ function GrahaGlyph({
         </>
       )}
 
+      {code === 'Lg' && (
+        <SvgText x={0} y={2.5} fill="#F5C451" fontSize={7.5} fontWeight="800" textAnchor="middle">
+          Asc
+        </SvgText>
+      )}
+
       {isRetro ? (
         <SvgText x={5.4} y={-2.8} fill="#FCA5A5" fontSize={6.5} fontWeight="800">
           R
@@ -206,17 +212,29 @@ function NorthIndianKundliSvg({
         {houses.map((house) => {
           const pos = HOUSE_COORDS[house.houseNumber];
           const planetLine = house.planets.length > 0 ? house.planets.join(' ') : '—';
+          const rashiPrefix =
+            typeof house.rashiNumber === 'number' ? `${house.rashiNumber} ` : '';
           return (
             <React.Fragment key={house.houseNumber}>
               <SvgText
                 x={pos.x}
-                y={pos.y - 10}
-                fill="#A0A9D1"
-                fontSize={10}
+                y={pos.y - 16}
+                fill="#8F98C4"
+                fontSize={7.5}
                 fontWeight="600"
                 textAnchor="middle"
               >
-                {`H${house.houseNumber} ${house.sign.slice(0, 3)}`}
+                {`H${house.houseNumber}`}
+              </SvgText>
+              <SvgText
+                x={pos.x}
+                y={pos.y - 6}
+                fill="#E2E8F8"
+                fontSize={9.5}
+                fontWeight="700"
+                textAnchor="middle"
+              >
+                {`${rashiPrefix}${house.sign.slice(0, 3)}`}
               </SvgText>
               {showSymbols && house.planets.length > 0 ? (
                 house.planets.map((rawCode, idx) => {
@@ -228,7 +246,7 @@ function NorthIndianKundliSvg({
                       ? house.planets.length - row * 3
                       : perRow;
                   const gx = pos.x + (col - (rowCount - 1) / 2) * 16;
-                  const gy = pos.y + 6 + row * 15;
+                  const gy = pos.y + 8 + row * 14;
                   return (
                     <GrahaGlyph
                       key={`${house.houseNumber}-${rawCode}-${idx}`}
@@ -241,9 +259,9 @@ function NorthIndianKundliSvg({
               ) : (
                 <SvgText
                   x={pos.x}
-                  y={pos.y + 8}
+                  y={pos.y + 10}
                   fill={house.planets.length > 0 ? accentColor : '#5E6892'}
-                  fontSize={11}
+                  fontSize={10.5}
                   fontWeight="700"
                   textAnchor="middle"
                 >
@@ -442,7 +460,7 @@ export function VedicKundliCard({
             <Text style={styles.subtitle}>
               {system === 'vedic'
                 ? activeVargaMeta.id === 'D1'
-                  ? `${labels.rashiLabel}: ${insights.rashi} · ${insights.nakshatra} (${labels.padaLabel} ${insights.pada})`
+                  ? `${insights.chartBasis === 'lagna' && insights.lagnaSign ? `Lagna: ${insights.lagnaSign} · ` : 'Chandra Kundli · '}${labels.rashiLabel}: ${insights.rashi} · ${insights.nakshatra} (${labels.padaLabel} ${insights.pada})`
                   : activeVargaLocalized.purpose
                 : `${labels.sunLabel}: ${insights.westernSunSign} · ${labels.moonLabel}: ${insights.westernMoonSign}`}
             </Text>
@@ -628,7 +646,12 @@ export function VedicKundliCard({
       </View>
 
       <View style={styles.card}>
-        <Text style={styles.sectionTitle}>{t.chart.doshaTitle}</Text>
+        <View style={styles.headerRow}>
+          <Text style={styles.sectionTitle}>{t.chart.doshaTitle}</Text>
+          <Text style={[styles.badge, { color: theme.accent, backgroundColor: theme.accentSoft }]}>
+            {`${insights.activeDoshaCount} / ${insights.totalDoshaCount} active`}
+          </Text>
+        </View>
         <View style={styles.doshaList}>
           {insights.doshas.map((d) => (
             <View key={d.name} style={styles.doshaRow}>
@@ -671,7 +694,9 @@ export function VedicKundliCard({
                 </View>
               ) : null}
               <View style={styles.lockedInsightRow}>
-                <Text style={styles.doshaName}>{t.chart.hiddenDosha3}</Text>
+                <Text style={[styles.doshaName, { flex: 1 }]}>
+                  {`+${Math.max(1, insights.totalDoshaCount - 2)} more Doshas (Sade Sati, Dhaiya, Pitra, Guru Chandal, Grahan, Vish, Angarak & Kemadruma)`}
+                </Text>
                 <View style={[styles.lockPill, { backgroundColor: theme.accentSoft }]}>
                   <Ionicons name="lock-closed" size={11} color={theme.accent} />
                   <Text style={[styles.lockPillText, { color: theme.accent }]}>Plus</Text>

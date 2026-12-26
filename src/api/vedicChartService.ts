@@ -1,4 +1,5 @@
 import AsyncStorage from '@react-native-async-storage/async-storage';
+import { calculateRisingSign } from '../utils/astronomy';
 import { toBirthUtcIso } from '../utils/birthTime';
 import { toLocalIsoDate } from '../utils/date';
 import {
@@ -6,6 +7,10 @@ import {
   VargaChartId,
 } from '../utils/divisionalCharts';
 import { fetchWithTimeout } from '../utils/fetchWithTimeout';
+import {
+  DoshaCheck as EvaluatedDoshaCheck,
+  evaluateAllVedicDoshas,
+} from '../utils/vedicDoshas';
 import { getCachedOrFetchNatal } from './natalChartService';
 
 const PLANETARY_URL = 'https://freehoroscopeapi.com/api/v1/planetary-positions';
@@ -44,20 +49,20 @@ interface SiderealResponse {
 }
 
 export interface VedicHouse {
-  houseNumber: number; // 1..12 (Chandra Kundli from Natal Moon)
+  houseNumber: number; // 1..12 (Lagna Kundli when birth time + city known; else Chandra Kundli)
   sign: string;
-  planets: string[]; // Short codes: Su, Mo, Ma, Me, Ju, Ve, Sa, Ra, Ke
+  rashiNumber?: number; // 1 = Aries .. 12 = Pisces
+  planets: string[]; // Short codes: Lg, Su, Mo, Ma, Me, Ju, Ve, Sa, Ra, Ke
 }
 
-export interface DoshaCheck {
-  name: string;
-  present: boolean;
-  summary: string;
-}
+export type DoshaCheck = EvaluatedDoshaCheck;
 
 export interface VedicInsights {
   timeKnown: boolean;
   displayTime: string;
+  chartBasis: 'lagna' | 'chandra';
+  lagnaSign?: string;
+  lagnaDegree?: number;
   rashi: string; // Natal Moon Sign (Sidereal)
   nakshatra: string;
   pada: number;
@@ -68,6 +73,7 @@ export interface VedicInsights {
   westernSunSign: string;
   westernMoonSign: string;
   doshas: DoshaCheck[];
+  totalDoshaCount: number;
   activeDoshaCount: number;
   love: string;
   career: string;
@@ -130,23 +136,6 @@ function estimateSignShiftTimeline(
   return `~${days} day${days > 1 ? 's' : ''}`;
 }
 
-function isKaalSarpPresent(bodies: Record<string, SiderealBody>): boolean {
-  const rahu = bodies.rahu?.longitude;
-  const ketu = bodies.ketu?.longitude;
-  if (typeof rahu !== 'number' || typeof ketu !== 'number') return false;
-
-  const classical = ['sun', 'moon', 'mars', 'mercury', 'jupiter', 'venus', 'saturn']
-    .map((k) => bodies[k]?.longitude)
-    .filter((v): v is number => typeof v === 'number');
-
-  if (classical.length < 7) return false;
-
-  const spanRahuToKetu = (ketu - rahu + 360) % 360;
-  const allOnArc1 = classical.every((lon) => ((lon - rahu + 360) % 360) <= spanRahuToKetu);
-  const allOnArc2 = classical.every((lon) => ((lon - ketu + 360) % 360) <= (360 - spanRahuToKetu));
-  return allOnArc1 || allOnArc2;
-}
-
 async function fetchSidereal(datetimeIso?: string): Promise<SiderealResponse> {
   const params = new URLSearchParams({ zodiac: 'sidereal' });
   if (datetimeIso) params.set('datetime', datetimeIso);
@@ -195,6 +184,24 @@ async function getCachedSkySidereal(): Promise<SiderealResponse> {
   return fresh;
 }
 
+function resolveUtcOffsetMinutes(timezone?: string): number | undefined {
+  if (!timezone) return undefined;
+  try {
+    const parts = new Intl.DateTimeFormat('en-US', {
+      timeZone: timezone,
+      timeZoneName: 'shortOffset',
+    }).formatToParts(new Date());
+    const offsetStr = parts.find((p) => p.type === 'timeZoneName')?.value ?? '';
+    const match = offsetStr.match(/^GMT([+-]\d{1,2})(?::(\d{2}))?$/i);
+    if (!match) return offsetStr.toUpperCase() === 'GMT' ? 0 : undefined;
+    const hours = Number(match[1]);
+    const mins = match[2] ? Number(match[2]) : 0;
+    return hours * 60 + (hours < 0 ? -mins : mins);
+  } catch {
+    return undefined;
+  }
+}
+
 export async function getVedicChartInsights(
   dobIso: string,
   rawBirthTime?: string,
@@ -202,12 +209,16 @@ export async function getVedicChartInsights(
     includePremiumInsights?: boolean;
     includeSecondDosha?: boolean;
     language?: 'en' | 'hi' | 'bn' | 'mr' | 'ta' | 'gu';
+    lat?: number;
+    lng?: number;
+    timezone?: string;
   } = {}
 ): Promise<VedicInsights> {
   const { isoUtc, timeKnown, displayTime } = toBirthUtcIso(dobIso, rawBirthTime);
   const includePremium = options.includePremiumInsights ?? false;
   const includeSecondDosha = options.includeSecondDosha ?? false;
   const language = options.language ?? 'en';
+  const utcOffsetMinutes = resolveUtcOffsetMinutes(options.timezone);
 
   const [natal, tropicalNatal, liveSky] = await Promise.all([
     getCachedNatalSidereal(isoUtc),
@@ -226,22 +237,26 @@ export async function getVedicChartInsights(
   const rahu = natal.bodies.rahu;
 
   const moonSign = moon.sign;
-  const moonIdx = signIndex(moonSign);
 
-  const houses: VedicHouse[] = Array.from({ length: 12 }, (_, i) => ({
-    houseNumber: i + 1,
-    sign: VEDIC_SIGNS[(moonIdx + i) % 12],
-    planets: [],
-  }));
+  const lagna =
+    timeKnown && typeof options.lat === 'number' && typeof options.lng === 'number'
+      ? calculateRisingSign({
+          dobIso,
+          birthTime: rawBirthTime,
+          lat: options.lat,
+          lng: options.lng,
+          system: 'vedic',
+          utcOffsetMinutes,
+        })
+      : null;
 
-  for (const [key, code] of Object.entries(SHORT_CODES)) {
-    const body = natal.bodies[key];
-    if (!body) continue;
-    const houseNum = getHouseFromMoon(body.sign, moonSign);
-    houses[houseNum - 1].planets.push(body.retrograde ? `${code}(R)` : code);
-  }
+  const lagnaLongitude = lagna
+    ? signIndex(lagna.sign) * 30 + lagna.degree
+    : undefined;
+  const chartBasis: 'lagna' | 'chandra' = lagna ? 'lagna' : 'chandra';
 
-  const divisionalCharts = buildAllDivisionalCharts(natal.bodies);
+  const divisionalCharts = buildAllDivisionalCharts(natal.bodies, lagnaLongitude);
+  const houses: VedicHouse[] = divisionalCharts.D1;
 
   const westernSourceBodies = tropicalNatal?.bodies ?? natal.bodies;
   const westernSunSign = westernSourceBodies.sun?.sign ?? sun.sign;
@@ -259,109 +274,17 @@ export async function getVedicChartInsights(
     westernHouses[idx].planets.push(body.retrograde ? `${code}(R)` : code);
   }
 
-  // 1. Mangal Dosha (Mars in 1, 2, 4, 7, 8, 12 from Chandra Lagna)
-  const marsHouse = getHouseFromMoon(mars.sign, moonSign);
-  const mangalPresent = [1, 2, 4, 7, 8, 12].includes(marsHouse);
-
-  // 2. Kaal Sarp Dosha
-  const kaalSarpPresent = isKaalSarpPresent(natal.bodies);
-
-  // 3. Sade Sati (Today's Saturn in 12th, 1st, or 2nd from Natal Moon)
   const skySaturn = sky.bodies.saturn;
   const saturnTransitHouse = getHouseFromMoon(skySaturn.sign, moonSign);
   const sadeSatiActive = [12, 1, 2].includes(saturnTransitHouse);
 
-  const activeDoshaCount =
-    Number(mangalPresent) + Number(kaalSarpPresent) + Number(sadeSatiActive);
-
-  const mangalDosha: DoshaCheck = {
-    name: 'Mangal Dosha',
-    present: mangalPresent,
-    summary:
-      language === 'hi'
-        ? mangalPresent
-          ? `सक्रिय — जन्म कुंडली में Mars (${mars.sign}) आपके Moon से भाव ${marsHouse} में स्थित है।`
-          : `सक्रिय नहीं — जन्म कुंडली में Mars (${mars.sign}) आपके Moon से भाव ${marsHouse} में स्थित है।`
-        : language === 'bn'
-        ? mangalPresent
-          ? `সক্রিয় — জন্ম কুষ্ঠিতে Mars (${mars.sign}) আপনার Moon থেকে ভাব ${marsHouse}-এ আছে।`
-          : `সক্রিয় নয় — জন্ম কুষ্ঠিতে Mars (${mars.sign}) আপনার Moon থেকে ভাব ${marsHouse}-এ আছে।`
-        : language === 'mr'
-        ? mangalPresent
-          ? `सक्रिय — जन्म कुंडलीत Mars (${mars.sign}) तुमच्या Moon पासून भाव ${marsHouse} मध्ये आहे.`
-          : `सक्रिय नाही — जन्म कुंडलीत Mars (${mars.sign}) तुमच्या Moon पासून भाव ${marsHouse} मध्ये आहे.`
-        : language === 'ta'
-        ? mangalPresent
-          ? `உள்ளது — பிறப்பு ஜாதகத்தில் Mars (${mars.sign}) உங்கள் Moon-இலிருந்து பாவம் ${marsHouse}-இல் உள்ளது.`
-          : `இல்லை — பிறப்பு ஜாதகத்தில் Mars (${mars.sign}) உங்கள் Moon-இலிருந்து பாவம் ${marsHouse}-இல் உள்ளது.`
-        : language === 'gu'
-        ? mangalPresent
-          ? `સક્રિય — જન્મ કુંડળીમાં Mars (${mars.sign}) તમારા Moon થી ભાવ ${marsHouse} માં છે.`
-          : `સક્રિય નથી — જન્મ કુંડળીમાં Mars (${mars.sign}) તમારા Moon થી ભાવ ${marsHouse} માં છે.`
-        : mangalPresent
-        ? `Present — Natal Mars (${mars.sign}) sits in House ${marsHouse} from your Moon.`
-        : `Not present — Natal Mars (${mars.sign}) sits in House ${marsHouse} from your Moon.`,
-  };
-
-  const doshas: DoshaCheck[] = [
-    mangalDosha,
-    {
-      name: 'Kaal Sarp Dosha',
-      present: kaalSarpPresent,
-      summary:
-        language === 'hi'
-          ? kaalSarpPresent
-            ? `सक्रिय — सभी मुख्य ग्रह Rahu (${rahu.sign}) और Ketu के अक्ष के बीच स्थित हैं।`
-            : `सक्रिय नहीं — ग्रह Rahu–Ketu अक्ष के बाहर संतुलित स्थिति में हैं।`
-          : language === 'bn'
-          ? kaalSarpPresent
-            ? `সক্রিয় — সব প্রধান গ্রহ Rahu (${rahu.sign}) ও Ketu অক্ষের মধ্যে আছে।`
-            : `সক্রিয় নয় — গ্রহগুলো Rahu–Ketu অক্ষের বাইরে ভারসাম্যপূর্ণ।`
-          : language === 'mr'
-          ? kaalSarpPresent
-            ? `सक्रिय — सर्व मुख्य ग्रह Rahu (${rahu.sign}) आणि Ketu अक्षाच्या मध्ये आहेत.`
-            : `सक्रिय नाही — ग्रह Rahu–Ketu अक्षाबाहेर संतुलित आहेत.`
-          : language === 'ta'
-          ? kaalSarpPresent
-            ? `உள்ளது — அனைத்து முக்கிய கிரகங்களும் Rahu (${rahu.sign}) மற்றும் Ketu அச்சுக்குள் உள்ளன.`
-            : `இல்லை — கிரகங்கள் Rahu–Ketu அச்சுக்கு வெளியே சமநிலையில் உள்ளன.`
-          : language === 'gu'
-          ? kaalSarpPresent
-            ? `સક્રિય — બધા મુખ્ય ગ્રહો Rahu (${rahu.sign}) અને Ketu અક્ષની વચ્ચે છે.`
-            : `સક્રિય નથી — ગ્રહો Rahu–Ketu અક્ષની બહાર સંતુલિત છે.`
-          : kaalSarpPresent
-          ? `Present — All classical grahas sit between Rahu (${rahu.sign}) and Ketu.`
-          : `Not present — Grahas are balanced outside the Rahu–Ketu axis.`,
-    },
-    {
-      name: 'Shani Sade Sati',
-      present: sadeSatiActive,
-      summary:
-        language === 'hi'
-          ? sadeSatiActive
-            ? `सक्रिय — आज के Saturn (${skySaturn.sign}) आपके Moon से भाव ${saturnTransitHouse} में गोचर कर रहे हैं।`
-            : `सक्रिय नहीं — आज के Saturn (${skySaturn.sign}) आपके Moon से भाव ${saturnTransitHouse} में हैं।`
-          : language === 'bn'
-          ? sadeSatiActive
-            ? `সক্রিয় — আজ Saturn (${skySaturn.sign}) আপনার Moon থেকে ভাব ${saturnTransitHouse}-এ গোচর করছে।`
-            : `সক্রিয় নয় — আজ Saturn (${skySaturn.sign}) আপনার Moon থেকে ভাব ${saturnTransitHouse}-এ আছে।`
-          : language === 'mr'
-          ? sadeSatiActive
-            ? `सक्रिय — आज Saturn (${skySaturn.sign}) तुमच्या Moon पासून भाव ${saturnTransitHouse} मध्ये भ्रमण करत आहे.`
-            : `सक्रिय नाही — आज Saturn (${skySaturn.sign}) तुमच्या Moon पासून भाव ${saturnTransitHouse} मध्ये आहे.`
-          : language === 'ta'
-          ? sadeSatiActive
-            ? `செயலில் — இன்று Saturn (${skySaturn.sign}) உங்கள் Moon-இலிருந்து பாவம் ${saturnTransitHouse}-இல் சஞ்சரிக்கிறது.`
-            : `இல்லை — இன்று Saturn (${skySaturn.sign}) உங்கள் Moon-இலிருந்து பாவம் ${saturnTransitHouse}-இல் உள்ளது.`
-          : language === 'gu'
-          ? sadeSatiActive
-            ? `સક્રિય — આજે Saturn (${skySaturn.sign}) તમારા Moon થી ભાવ ${saturnTransitHouse} માં ગોચર કરે છે.`
-            : `સક્રિય નથી — આજે Saturn (${skySaturn.sign}) તમારા Moon થી ભાવ ${saturnTransitHouse} માં છે.`
-          : sadeSatiActive
-          ? `Active — Today’s Saturn (${skySaturn.sign}) is transiting House ${saturnTransitHouse} from your Moon.`
-          : `Inactive — Today’s Saturn (${skySaturn.sign}) is in House ${saturnTransitHouse} from your Moon.`,
-    },
-  ];
+  const { doshas, activeDoshaCount } = evaluateAllVedicDoshas({
+    natal: natal.bodies,
+    skySaturnSign: skySaturn.sign,
+    language,
+  });
+  const totalDoshaCount = doshas.length;
+  const mangalDosha = doshas[0];
 
   const jupiterHouse = getHouseFromMoon(jupiter.sign, moonSign);
   const venusHouse = getHouseFromMoon(venus.sign, moonSign);
@@ -481,6 +404,9 @@ export async function getVedicChartInsights(
     return {
       timeKnown,
       displayTime,
+      chartBasis,
+      lagnaSign: lagna?.sign,
+      lagnaDegree: lagna?.degree,
       rashi: moonSign,
       nakshatra: moon.nakshatra ?? 'Sidereal',
       pada: moon.pada ?? 1,
@@ -491,6 +417,7 @@ export async function getVedicChartInsights(
       westernSunSign,
       westernMoonSign,
       doshas: includeSecondDosha ? doshas.slice(0, 2) : [mangalDosha],
+      totalDoshaCount,
       activeDoshaCount,
       love,
       career,
@@ -552,6 +479,9 @@ export async function getVedicChartInsights(
   return {
     timeKnown,
     displayTime,
+    chartBasis,
+    lagnaSign: lagna?.sign,
+    lagnaDegree: lagna?.degree,
     rashi: moonSign,
     nakshatra: moon.nakshatra ?? 'Sidereal',
     pada: moon.pada ?? 1,
@@ -562,6 +492,7 @@ export async function getVedicChartInsights(
     westernSunSign,
     westernMoonSign,
     doshas,
+    totalDoshaCount,
     activeDoshaCount,
     love,
     career,

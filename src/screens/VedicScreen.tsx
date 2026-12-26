@@ -85,6 +85,9 @@ export function VedicScreen({
           includePremiumInsights: isPremium,
           includeSecondDosha: doshaPeekUnlocked,
           language,
+          lat: profile.birthLat,
+          lng: profile.birthLng,
+          timezone: profile.birthTimezone,
         });
         setInsights(data);
       } catch {
@@ -94,7 +97,16 @@ export function VedicScreen({
         setRefreshing(false);
       }
     },
-    [profile?.dob, profile?.birthTime, isPremium, doshaPeekUnlocked, language]
+    [
+      profile?.dob,
+      profile?.birthTime,
+      profile?.birthLat,
+      profile?.birthLng,
+      profile?.birthTimezone,
+      isPremium,
+      doshaPeekUnlocked,
+      language,
+    ]
   );
 
   const handlePeekDoshaWithTokens = async () => {

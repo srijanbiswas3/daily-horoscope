@@ -66,6 +66,7 @@ export const VARGA_SIGNS = [
 export interface VargaHouse {
   houseNumber: number;
   sign: string;
+  rashiNumber?: number; // 1 = Aries .. 12 = Pisces
   planets: string[];
 }
 
@@ -131,23 +132,37 @@ export function computeVargaSignIndex(
 }
 
 /**
- * Builds a 12-house Chandra divisional chart (House 1 = Moon's varga sign)
- * so charts remain meaningful even when exact birth time isn't provided.
+ * Builds a 12-house North-Indian divisional chart.
+ * Anchors House 1 to the Lagna (Ascendant) varga sign when `anchorLongitude` is provided;
+ * otherwise falls back to Chandra Kundli (Moon's varga sign).
  */
 export function buildDivisionalChart(
   bodies: Record<string, VargaBodyInput | undefined>,
-  chartId: VargaChartId
+  chartId: VargaChartId,
+  anchorLongitude?: number
 ): VargaHouse[] {
-  const moonBody = bodies.moon;
-  const moonVargaIdx = moonBody
-    ? computeVargaSignIndex(moonBody.longitude, chartId)
-    : 0;
+  const anchorLon =
+    typeof anchorLongitude === 'number' && Number.isFinite(anchorLongitude)
+      ? anchorLongitude
+      : bodies.moon?.longitude;
+  const anchorVargaIdx =
+    typeof anchorLon === 'number' && Number.isFinite(anchorLon)
+      ? computeVargaSignIndex(anchorLon, chartId)
+      : 0;
 
-  const houses: VargaHouse[] = Array.from({ length: 12 }, (_, i) => ({
-    houseNumber: i + 1,
-    sign: VARGA_SIGNS[(moonVargaIdx + i) % 12],
-    planets: [],
-  }));
+  const houses: VargaHouse[] = Array.from({ length: 12 }, (_, i) => {
+    const signIdx = (anchorVargaIdx + i) % 12;
+    return {
+      houseNumber: i + 1,
+      sign: VARGA_SIGNS[signIdx],
+      rashiNumber: signIdx + 1,
+      planets: [],
+    };
+  });
+
+  if (typeof anchorLongitude === 'number' && Number.isFinite(anchorLongitude)) {
+    houses[0].planets.push('Lg');
+  }
 
   for (const [key, code] of Object.entries(SHORT_CODES)) {
     const body = bodies[key];
@@ -155,7 +170,7 @@ export function buildDivisionalChart(
       continue;
     }
     const pSignIdx = computeVargaSignIndex(body.longitude, chartId);
-    const houseNum = ((pSignIdx - moonVargaIdx + 12) % 12) + 1;
+    const houseNum = ((pSignIdx - anchorVargaIdx + 12) % 12) + 1;
     houses[houseNum - 1].planets.push(body.retrograde ? `${code}(R)` : code);
   }
 
@@ -163,14 +178,15 @@ export function buildDivisionalChart(
 }
 
 export function buildAllDivisionalCharts(
-  bodies: Record<string, VargaBodyInput | undefined>
+  bodies: Record<string, VargaBodyInput | undefined>,
+  anchorLongitude?: number
 ): Record<VargaChartId, VargaHouse[]> {
   return {
-    D1: buildDivisionalChart(bodies, 'D1'),
-    D4: buildDivisionalChart(bodies, 'D4'),
-    D7: buildDivisionalChart(bodies, 'D7'),
-    D9: buildDivisionalChart(bodies, 'D9'),
-    D10: buildDivisionalChart(bodies, 'D10'),
-    D12: buildDivisionalChart(bodies, 'D12'),
+    D1: buildDivisionalChart(bodies, 'D1', anchorLongitude),
+    D4: buildDivisionalChart(bodies, 'D4', anchorLongitude),
+    D7: buildDivisionalChart(bodies, 'D7', anchorLongitude),
+    D9: buildDivisionalChart(bodies, 'D9', anchorLongitude),
+    D10: buildDivisionalChart(bodies, 'D10', anchorLongitude),
+    D12: buildDivisionalChart(bodies, 'D12', anchorLongitude),
   };
 }

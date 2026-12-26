@@ -75,6 +75,24 @@ function getSupabaseServiceHeaders(
   return headers;
 }
 
+const DAILY_VIBES = [
+  "playful roast + self-aware humor (tease them gently like a best friend who knows their exact habits, then end with warmth)",
+  "soft, poetic & slightly bittersweet (honest about quiet feelings, missing someone, or feeling out of sync — comforting, never depressing)",
+  "main-character hype (confident, witty, cheering them on to stop shrinking themselves today)",
+  "brutally relatable (call out the exact minor chaos like overthinking a text or pretending to be chill, funny and weirdly accurate)",
+  "chaotic-good energy (light, cheeky, noticing a small plot twist or unexpected green flag right under their nose)",
+  "quiet healing & gentle relief (unclench your jaw energy — exhale, let go of one imaginary argument, and stay soft)",
+] as const;
+
+function pickMoodVibe(sign: string, readingDate: string, period: string): string {
+  const key = `${sign}:${readingDate}:${period}`;
+  let h = 0;
+  for (let i = 0; i < key.length; i += 1) {
+    h = (h * 31 + key.charCodeAt(i)) >>> 0;
+  }
+  return DAILY_VIBES[h % DAILY_VIBES.length];
+}
+
 async function generateWithAi(params: {
   sign: string;
   system: "vedic" | "western";
@@ -121,9 +139,11 @@ async function generateWithAi(params: {
       : "";
 
   const bannedPhrases =
-    'AVOID CLICHÉS: Do NOT use generic filler phrases like "mindful timing", "streamline communication", "align your actions", "lunar hour", "karmic rhythm", or "double-check messages".';
+    'AVOID CLICHÉS: Do NOT use generic filler phrases like "mindful timing", "streamline communication", "align your actions", "lunar hour", "karmic rhythm", "double-check messages", "positive energy", or "embrace the journey".';
 
-  const prompt = `Write a concise, engaging ${params.period} horoscope for ${params.sign.toUpperCase()} covering ${params.promptWindow} using a ${systemTone}. ${periodStructure}${antiRepeatBlock} ${bannedPhrases} PERSONAL VOICE: Speak directly to one reader in warm second-person ("you" / "your"), like a thoughtful friend. Do NOT address the reader by their zodiac sign name or Sanskrit Rashi name (never write "Aries, today...", "Aquarius,...", "Kumbha Rashi", "the Pisces rashi feels...", or "dear Leo") — use the sign's energy behind the scenes instead so naming stays consistent across Daily, Weekly, and Monthly. If a sign must be referenced astrologically, use the English sign name only. Start naturally (e.g., "Today," for daily, "This week," for weekly, "This month," for monthly). ${langRule} STRICT GUARDRAILS: No medical, legal, financial, death, or fear-based predictions. Keep it 3-4 sentences (55-85 words), grounded, relatable, modern, and practical. No markdown, no bullet points, no hashtags.`;
+  const moodVibe = pickMoodVibe(params.sign, params.readingDate, params.period);
+
+  const prompt = `Write a sharp, memorable ${params.period} horoscope for ${params.sign.toUpperCase()} covering ${params.promptWindow} using a ${systemTone}. TODAY'S MOOD LANE: ${moodVibe}. ${periodStructure}${antiRepeatBlock} ${bannedPhrases} PERSONAL VOICE: Write like the funniest, sharpest, most emotionally perceptive friend in their group chat — zero stiff textbook tone, zero exhausting wall of hype, zero cringe slang overload. Speak directly in second-person ("you" / "your"). Do NOT address the reader by their zodiac sign name or Sanskrit Rashi name (never write "Aries, today...", "Aquarius,...", "Kumbha Rashi", or "dear Leo") — weave the sign's psychology underneath instead. If a sign must be referenced astrologically, use the English sign name only. Anchor it in real modern life moments (e.g. texts left on read, overthinking past midnight, canceling plans guilt-free, awkward small talk, sudden realization, playlist mood, quiet nostalgia) — vary the hook so it never sounds templated. End with one crisp, screenshot-worthy closing line. ${langRule} STRICT GUARDRAILS: No medical, legal, financial, death, self-harm, or fear-based predictions. Keep it 3-4 punchy sentences (65-100 words). No markdown, no bullet points, no hashtags, no emojis overload (at most 1 subtle emoji or none).`;
 
   if (params.groqKey) {
     const models = [
@@ -141,7 +161,7 @@ async function generateWithAi(params: {
         body: JSON.stringify({
           model,
           messages: [{ role: "user", content: prompt }],
-          temperature: 0.75,
+          temperature: 0.88,
           max_tokens: 1200,
           reasoning_effort: "low",
         }),
@@ -179,7 +199,7 @@ async function generateWithAi(params: {
           },
           body: JSON.stringify({
             contents: [{ role: "user", parts: [{ text: prompt }] }],
-            generationConfig: { temperature: 0.75, maxOutputTokens: 1600 },
+            generationConfig: { temperature: 0.88, maxOutputTokens: 1600 },
           }),
         }
       );
@@ -249,7 +269,7 @@ function corsHeadersFor(req: Request): Record<string, string> {
     "Access-Control-Allow-Methods": "GET, OPTIONS",
     "Access-Control-Allow-Headers": "Content-Type, Authorization, apikey, x-client-info",
     "X-Content-Type-Options": "nosniff",
-    "Cache-Control": "public, max-age=300",
+    "Cache-Control": "public, max-age=300, s-maxage=3600, stale-while-revalidate=86400",
     Vary: "Origin",
   };
 }

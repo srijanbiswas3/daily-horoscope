@@ -51,3 +51,34 @@ test('buildAllDivisionalCharts returns 12 houses for all 6 varga charts with Moo
   const marsFound = charts.D1.some((h) => h.planets.includes('Ma(R)'));
   assert.equal(marsFound, true);
 });
+
+test('buildAllDivisionalCharts anchors D1 to Lagna with Rashi numbers 1-12 (Sneha chart)', () => {
+  // Sneha: 3 Jan 1994, 9:54 AM IST, Kolkata -> Lagna Aquarius (11) ~18°59' = 318.98°
+  const charts = buildAllDivisionalCharts(
+    {
+      moon: { longitude: 145.0 }, // Leo (5) 25°
+      saturn: { longitude: 303.43 }, // Aquarius (11) 3°26'
+      ketu: { longitude: 37.2 }, // Taurus (2) 7°12'
+      rahu: { longitude: 217.2 }, // Scorpio (8) 7°12'
+      jupiter: { longitude: 196.32 }, // Libra (7) 16°19'
+      sun: { longitude: 258.78 }, // Sagittarius (9) 18°47'
+    },
+    318.98 // Aquarius Lagna
+  );
+  assert.equal(charts.D1[0].sign, 'Aquarius');
+  assert.equal(charts.D1[0].rashiNumber, 11);
+  assert.ok(charts.D1[0].planets.includes('Lg'));
+  assert.ok(charts.D1[0].planets.includes('Sa'));
+  assert.equal(charts.D1[3].sign, 'Taurus'); // H4
+  assert.equal(charts.D1[3].rashiNumber, 2);
+  assert.ok(charts.D1[3].planets.includes('Ke'));
+  assert.equal(charts.D1[6].sign, 'Leo'); // H7
+  assert.equal(charts.D1[6].rashiNumber, 5);
+  assert.ok(charts.D1[6].planets.includes('Mo'));
+  assert.equal(charts.D1[8].sign, 'Libra'); // H9
+  assert.ok(charts.D1[8].planets.includes('Ju'));
+  assert.equal(charts.D1[9].sign, 'Scorpio'); // H10
+  assert.ok(charts.D1[9].planets.includes('Ra'));
+  assert.equal(charts.D1[10].sign, 'Sagittarius'); // H11
+  assert.ok(charts.D1[10].planets.includes('Su'));
+});
