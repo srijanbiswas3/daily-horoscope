@@ -246,7 +246,27 @@ begin
       );
     end if;
     p_cost := 25;
-  elsif p_feature in ('ai_question', 'compatibility_match', 'dosha_reveal') then
+  elsif p_feature = 'dosha_reveal' then
+    -- 1st dosha is free, 2nd dosha ('dosha_2') is a 1-time 5-token unlock, 3rd dosha requires Plus purchase.
+    if v_key <> 'dosha_2' then
+      return jsonb_build_object(
+        'ok', false,
+        'error', 'Only the 2nd dosha can be unlocked with tokens. Upgrade to Plus for the 3rd.'
+      );
+    end if;
+    if exists (
+      select 1 from public.token_unlocks
+      where user_id = v_me and feature = 'dosha_reveal'
+    ) then
+      select tokens_balance into v_remaining from public.profiles where id = v_me;
+      return jsonb_build_object(
+        'ok', true,
+        'alreadyUnlocked', true,
+        'remaining', coalesce(v_remaining, 0)
+      );
+    end if;
+    p_cost := 5;
+  elsif p_feature in ('ai_question', 'compatibility_match') then
     p_cost := 5;
   else
     return jsonb_build_object('ok', false, 'error', 'Invalid feature.');

@@ -1,0 +1,289 @@
+import AsyncStorage from '@react-native-async-storage/async-storage';
+import { toLocalIsoDate } from '../utils/date';
+import { fetchWithTimeout } from '../utils/fetchWithTimeout';
+
+export interface AstrologyMeme {
+  postLink: string;
+  subreddit: string;
+  title: string;
+  url: string;
+  author: string;
+  ups: number;
+  matchesSign: boolean;
+}
+
+interface RawMeme {
+  postLink?: string;
+  subreddit?: string;
+  title?: string;
+  url?: string;
+  nsfw?: boolean;
+  spoiler?: boolean;
+  author?: string;
+  ups?: number;
+}
+
+interface MemeApiResponse {
+  memes?: RawMeme[];
+}
+
+const IMAGE_URL_RE = /^https:\/\/.+\.(jpg|jpeg|png|webp)(\?.*)?$/i;
+const MEME_API_BASE = 'https://meme-api.com/gimme';
+const DAILY_MEME_KEY_PREFIX = 'astrodrop_daily_meme_v1:';
+const SEEN_MEMES_KEY_PREFIX = 'astrodrop_seen_memes_v1:';
+const MAX_SEEN_URLS = 40;
+
+export async function hideAstrologyMeme(signId: string, memeUrl: string): Promise<void> {
+  const userSignId = signId.toLowerCase();
+  const todayIso = toLocalIsoDate(new Date());
+  const dailyKey = `${DAILY_MEME_KEY_PREFIX}${userSignId}:${todayIso}`;
+  const seenKey = `${SEEN_MEMES_KEY_PREFIX}${userSignId}`;
+
+  let seenUrls: string[] = [];
+  try {
+    const rawSeen = await AsyncStorage.getItem(seenKey);
+    const parsed = rawSeen ? (JSON.parse(rawSeen) as unknown) : [];
+    if (Array.isArray(parsed)) {
+      seenUrls = parsed.filter((u): u is string => typeof u === 'string');
+    }
+  } catch {
+    seenUrls = [];
+  }
+  const nextSeen = [...seenUrls.filter((u) => u !== memeUrl), memeUrl].slice(-MAX_SEEN_URLS);
+  await Promise.all([
+    AsyncStorage.removeItem(dailyKey).catch(() => {}),
+    AsyncStorage.setItem(seenKey, JSON.stringify(nextSeen)).catch(() => {}),
+  ]);
+}
+
+const ALL_SIGN_NAMES = [
+  'aries',
+  'taurus',
+  'gemini',
+  'cancer',
+  'leo',
+  'virgo',
+  'libra',
+  'scorpio',
+  'sagittarius',
+  'capricorn',
+  'aquarius',
+  'pisces',
+] as const;
+
+const SIGN_SUBREDDITS: Partial<Record<string, string>> = {
+  taurus: 'taurusmemes',
+  leo: 'leomemes',
+  capricorn: 'capricornmemes',
+  aquarius: 'aquariusmemes',
+};
+
+const SIGN_EMOJIS: Record<string, string> = {
+  aries: '♈',
+  taurus: '♉',
+  gemini: '♊',
+  cancer: '♋',
+  leo: '♌',
+  virgo: '♍',
+  libra: '♎',
+  scorpio: '♏',
+  sagittarius: '♐',
+  capricorn: '♑',
+  aquarius: '♒',
+  pisces: '♓',
+};
+
+// Avoid false positives on everyday English words like "cancer" (medical) or "leo"/"virgo" substrings.
+function textMentionsSign(text: string, signId: string): boolean {
+  const lower = text.toLowerCase();
+  const re = new RegExp(`\\b${signId}\\b`, 'i');
+  if (re.test(lower)) return true;
+  const emoji = SIGN_EMOJIS[signId];
+  return Boolean(emoji && text.includes(emoji));
+}
+
+function isConflictingOtherSignMeme(meme: RawMeme, userSignId: string): boolean {
+  const sub = (meme.subreddit ?? '').toLowerCase();
+  // Reject posts coming directly from a different sign's dedicated subreddit.
+  for (const [signId, signSub] of Object.entries(SIGN_SUBREDDITS)) {
+    if (signSub && sub === signSub && signId !== userSignId) {
+      return true;
+    }
+  }
+
+  const title = meme.title ?? '';
+  if (textMentionsSign(title, userSignId)) {
+    // If the user's own sign is included (e.g., "Gemini and Aries"), keep it!
+    return false;
+  }
+
+  for (const other of ALL_SIGN_NAMES) {
+    if (other !== userSignId && textMentionsSign(title, other)) {
+      return true;
+    }
+  }
+
+  return false;
+}
+
+const GENERAL_ASTROLOGY_RE =
+  /\b(astrolog\w*|horoscope\w*|zodiac|birth\s*chart|natal|chart|retrograde|mercury|venus|mars|jupiter|saturn|pluto|uranus|neptune|moon|full\s*moon|new\s*moon|sun|rising|ascendant|placement\w*|transit\w*|house|planet\w*|universe|cosmic|stars|eclipse|rashi|karma|signs?)\b/i;
+
+function isGeneralAstrologyMeme(meme: RawMeme): boolean {
+  return GENERAL_ASTROLOGY_RE.test(meme.title ?? '');
+}
+
+function scoreMemeForUser(
+  meme: RawMeme,
+  userSignId: string,
+  rulingPlanet?: string
+): { directSign: boolean; matchesSign: boolean; score: number } {
+  const signSub = SIGN_SUBREDDITS[userSignId];
+  const fromOwnSub = Boolean(signSub && meme.subreddit?.toLowerCase() === signSub);
+  const titleMentionsOwnSign = textMentionsSign(meme.title ?? '', userSignId);
+  const titleMentionsPlanet = Boolean(
+    rulingPlanet && (meme.title ?? '').toLowerCase().includes(rulingPlanet.toLowerCase())
+  );
+
+  const directSign = fromOwnSub || titleMentionsOwnSign;
+  const matchesSign = directSign || titleMentionsPlanet;
+  const score = fromOwnSub ? 3 : titleMentionsOwnSign ? 2 : titleMentionsPlanet ? 1 : 0;
+  return { directSign, matchesSign, score };
+}
+
+async function fetchSubredditMemes(subreddit: string, count: number): Promise<RawMeme[]> {
+  try {
+    const res = await fetchWithTimeout(
+      `${MEME_API_BASE}/${encodeURIComponent(subreddit)}/${count}`,
+      { headers: { Accept: 'application/json' } },
+      8000,
+      `Meme feed (${subreddit}) timed out`
+    );
+    if (!res.ok) return [];
+    const json = (await res.json()) as MemeApiResponse;
+    return Array.isArray(json.memes) ? json.memes : [];
+  } catch {
+    return [];
+  }
+}
+
+export async function getDailyAstrologyMeme(params: {
+  signId: string;
+  signName: string;
+  rulingPlanet?: string;
+  forceRefresh?: boolean;
+}): Promise<AstrologyMeme | null> {
+  const userSignId = params.signId.toLowerCase();
+  const todayIso = toLocalIsoDate(new Date());
+  const dailyKey = `${DAILY_MEME_KEY_PREFIX}${userSignId}:${todayIso}`;
+  const seenKey = `${SEEN_MEMES_KEY_PREFIX}${userSignId}`;
+
+  // 1. Always show the exact same 1 meme for the whole day (unless retrying after failure).
+  if (!params.forceRefresh) {
+    try {
+      const saved = await AsyncStorage.getItem(dailyKey);
+      if (saved) {
+        const parsed = JSON.parse(saved) as AstrologyMeme;
+        if (parsed && parsed.url && parsed.title) {
+          return parsed;
+        }
+      }
+    } catch {
+      // Ignore corrupt cache and fetch fresh
+    }
+  }
+
+  let seenUrls: string[] = [];
+  try {
+    const rawSeen = await AsyncStorage.getItem(seenKey);
+    const parsedSeen = rawSeen ? (JSON.parse(rawSeen) as unknown) : [];
+    if (Array.isArray(parsedSeen)) {
+      seenUrls = parsedSeen.filter((u): u is string => typeof u === 'string');
+    }
+  } catch {
+    seenUrls = [];
+  }
+  const seenSet = new Set(seenUrls);
+
+  const signSub = SIGN_SUBREDDITS[userSignId];
+  const jobs: Promise<RawMeme[]>[] = [
+    fetchSubredditMemes('zodiacmemes', 30),
+    fetchSubredditMemes('astrologymemes', 20),
+  ];
+  if (signSub) {
+    jobs.unshift(fetchSubredditMemes(signSub, 15));
+  }
+
+  const settled = await Promise.all(jobs);
+  const raw = settled.flat();
+  if (raw.length === 0) {
+    throw new Error('No memes returned from feed');
+  }
+
+  const uniqueUrls = new Set<string>();
+  const signAndGeneralCandidates: Array<{ meme: AstrologyMeme; priority: number }> = [];
+  const fallbackCandidates: Array<{ meme: AstrologyMeme; priority: number }> = [];
+
+  for (const item of raw) {
+    if (!item || item.nsfw || item.spoiler) continue;
+    const url = item.url?.trim() ?? '';
+    const title = item.title?.trim() ?? '';
+    if (!url || !title || !IMAGE_URL_RE.test(url) || uniqueUrls.has(url)) continue;
+    if (isConflictingOtherSignMeme(item, userSignId)) continue;
+    uniqueUrls.add(url);
+
+    const { matchesSign, score } = scoreMemeForUser(
+      item,
+      userSignId,
+      params.rulingPlanet
+    );
+    const entry = {
+      priority: score,
+      meme: {
+        postLink: item.postLink?.trim() || url,
+        subreddit: item.subreddit?.trim() || 'astrologymemes',
+        title,
+        url,
+        author: item.author?.trim() || 'reddit',
+        ups: typeof item.ups === 'number' ? item.ups : 0,
+        matchesSign,
+      },
+    };
+    if (matchesSign || isGeneralAstrologyMeme(item)) {
+      signAndGeneralCandidates.push(entry);
+    } else {
+      fallbackCandidates.push(entry);
+    }
+  }
+
+  const candidates =
+    signAndGeneralCandidates.length > 0
+      ? signAndGeneralCandidates
+      : fallbackCandidates;
+
+  if (candidates.length === 0) {
+    return null;
+  }
+
+  // Prefer unseen memes first, then sign/planet match, then upvotes.
+  candidates.sort((a, b) => {
+    const aUnseen = seenSet.has(a.meme.url) ? 0 : 1;
+    const bUnseen = seenSet.has(b.meme.url) ? 0 : 1;
+    if (aUnseen !== bUnseen) return bUnseen - aUnseen;
+    if (a.priority !== b.priority) return b.priority - a.priority;
+    return b.meme.ups - a.meme.ups;
+  });
+
+  const picked = candidates[0].meme;
+
+  // Save today's single meme & remember its URL so tomorrow picks a different one.
+  const nextSeen = [...seenUrls.filter((u) => u !== picked.url), picked.url].slice(
+    -MAX_SEEN_URLS
+  );
+  await Promise.all([
+    AsyncStorage.setItem(dailyKey, JSON.stringify(picked)).catch(() => {}),
+    AsyncStorage.setItem(seenKey, JSON.stringify(nextSeen)).catch(() => {}),
+  ]);
+
+  return picked;
+}

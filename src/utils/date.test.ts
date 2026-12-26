@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import {
+  formatHumanPeriodLabel,
   getBirthdayStats,
   isAtLeastAge,
   parseLocalIsoDate,
@@ -35,4 +36,11 @@ test('isAtLeastAge enforces 13+ age gate accurately across exact birthday bounda
   assert.equal(isAtLeastAge('2013-12-10', 13, ref), true);
   assert.equal(isAtLeastAge('2013-12-11', 13, ref), false);
   assert.equal(isAtLeastAge('2000-01-01', 13, ref), true);
+});
+
+test('formatHumanPeriodLabel renders distinct labels for daily, weekly, and monthly dates', () => {
+  assert.equal(formatHumanPeriodLabel('2026-12-23', 'daily'), 'Wed, Dec 23');
+  assert.equal(formatHumanPeriodLabel('2026-12-21', 'weekly'), 'Week of Dec 21 – Dec 27');
+  assert.equal(formatHumanPeriodLabel('2026-12-01', 'monthly'), 'December 2026');
+  assert.equal(formatHumanPeriodLabel('2026-12', 'monthly'), 'December 2026');
 });

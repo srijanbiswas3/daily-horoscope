@@ -135,6 +135,30 @@
                 "resizeMode": "both",
                 "initialLayout": "./src/widgets/BigThreeWidget.android.tsx"
               }
+            },
+            {
+              "name": "DailyMemeWidget",
+              "displayName": "Daily Meme",
+              "description": "Shows today's sign-safe astrology meme right on your home screen.",
+              "supportedFamilies": [
+                "systemMedium",
+                "systemLarge"
+              ],
+              "ios": {
+                "supportedFamilies": [
+                  "systemMedium",
+                  "systemLarge"
+                ],
+                "initialLayout": "./src/widgets/DailyMemeWidget.ios.tsx"
+              },
+              "android": {
+                "minWidth": 180,
+                "minHeight": 180,
+                "targetCellWidth": 3,
+                "targetCellHeight": 3,
+                "resizeMode": "both",
+                "initialLayout": "./src/widgets/DailyMemeWidget.android.tsx"
+              }
             }
           ]
         }
@@ -157,7 +181,8 @@
         {
           "iosUrlScheme": "com.googleusercontent.apps.astrodrop-ios-client-id"
         }
-      ]
+      ],
+      "expo-sharing"
     ]
   }
 }

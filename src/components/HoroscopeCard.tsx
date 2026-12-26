@@ -4,6 +4,10 @@ import { Animated, Easing, Pressable, StyleSheet, Text, View } from 'react-nativ
 import { AiHoroscopeInsight } from '../api/aiHoroscopeClient';
 import { HoroscopeReading } from '../api/types';
 import { useLanguage } from '../context/LanguageContext';
+import {
+  getPersonalReadingLeadIn,
+  personalizeReadingText,
+} from '../utils/personalizeReading';
 import { ConstellationLoader } from './ConstellationLoader';
 import { getCosmicLoadingPun } from '../utils/loadingPuns';
 import { COLORS } from '../theme/colors';
@@ -17,6 +21,8 @@ interface HoroscopeCardProps {
   loading: boolean;
   error: string | null;
   onRetry: () => void;
+  userName?: string | null;
+  signName?: string | null;
 }
 
 function SkeletonBar({ widthPct }: { widthPct: `${number}%` }) {
@@ -30,8 +36,10 @@ export function HoroscopeCard({
   loading,
   error,
   onRetry,
+  userName,
+  signName,
 }: HoroscopeCardProps) {
-  const { t } = useLanguage();
+  const { language, t } = useLanguage();
   const fadeAnim = useRef(new Animated.Value(0)).current;
   const slideAnim = useRef(new Animated.Value(8)).current;
 
@@ -97,6 +105,19 @@ export function HoroscopeCard({
   }
 
   const displayDate = formatHumanPeriodLabel(reading.dateLabel, reading.period);
+  const personalLeadIn = getPersonalReadingLeadIn(userName, reading.period, language);
+  const displayReadingText = personalizeReadingText(reading.text, {
+    userName,
+    signName,
+    period: reading.period,
+  });
+  const displayVibeCheck = aiInsight?.vibeCheck
+    ? personalizeReadingText(aiInsight.vibeCheck, {
+        userName,
+        signName,
+        period: reading.period,
+      })
+    : undefined;
 
   return (
     <Animated.View
@@ -107,11 +128,16 @@ export function HoroscopeCard({
     >
       <View style={styles.metaRow}>
         <Text style={styles.dateLabel}>{displayDate}</Text>
+        {personalLeadIn ? (
+          <View style={styles.personalPill}>
+            <Text style={styles.personalPillText}>{personalLeadIn}</Text>
+          </View>
+        ) : null}
       </View>
 
-      {aiInsight?.aiConfigured && aiInsight.vibeCheck ? (
+      {aiInsight?.aiConfigured && displayVibeCheck ? (
         <View style={styles.aiSection}>
-          <Text style={styles.readingText}>{aiInsight.vibeCheck}</Text>
+          <Text style={styles.readingText}>{displayVibeCheck}</Text>
 
           {aiInsight.pun ? (
             <View style={styles.punBox}>
@@ -143,7 +169,7 @@ export function HoroscopeCard({
         </View>
       ) : (
         <View style={styles.aiSection}>
-          <Text style={styles.readingText}>{reading.text}</Text>
+          <Text style={styles.readingText}>{displayReadingText}</Text>
           {aiLoading ? (
             <View style={styles.aiPendingRow}>
               <SkeletonBar widthPct="70%" />
@@ -206,6 +232,19 @@ const styles = StyleSheet.create({
     fontWeight: '700',
     color: COLORS.accent,
     letterSpacing: 0.4,
+  },
+  personalPill: {
+    backgroundColor: COLORS.accentSoft,
+    borderWidth: 1,
+    borderColor: 'rgba(245, 196, 81, 0.3)',
+    borderRadius: 999,
+    paddingHorizontal: 10,
+    paddingVertical: 3,
+  },
+  personalPillText: {
+    fontSize: 11.5,
+    fontWeight: '600',
+    color: COLORS.accent,
   },
   sourcePill: {
     flexDirection: 'row',

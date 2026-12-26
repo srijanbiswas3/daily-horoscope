@@ -1,5 +1,8 @@
 import AsyncStorage from '@react-native-async-storage/async-storage';
+import { Directory, File } from 'expo-file-system';
+import { widgetsDirectory } from 'expo-widgets';
 import { Platform } from 'react-native';
+import { getDailyAstrologyMeme } from '../api/memeService';
 import { loadUserProfile } from '../storage/profileStorage';
 import {
   calculateMoonSign,
@@ -7,17 +10,24 @@ import {
   calculateSunSign,
   getMoonPhase,
 } from '../utils/astronomy';
-import { getZodiacSignFromDob } from '../utils/zodiac';
+import { toLocalIsoDate } from '../utils/date';
+import { personalizeReadingText } from '../utils/personalizeReading';
+import { getZodiacSignById, getZodiacSignFromDob, ZodiacSignId } from '../utils/zodiac';
 import BigThreeWidget from '../widgets/BigThreeWidget';
 import DailyHoroscopeWidget from '../widgets/DailyHoroscopeWidget';
+import DailyMemeWidget from '../widgets/DailyMemeWidget';
 import MoonPhaseWidget from '../widgets/MoonPhaseWidget';
 import { loadUserStats } from './retentionService';
 
 const WIDGET_PAYLOAD_KEY = 'daily_horoscope_widget_teaser_v1';
 const ASTROLOGY_SYSTEM_KEY = 'daily_horoscope_astrology_system_v1';
+const LANGUAGE_KEY = 'daily_horoscope_language_v1';
+const DAILY_MEME_KEY_PREFIX = 'astrodrop_daily_meme_v1:';
+const HOROSCOPE_CACHE_PREFIX = 'horoscope_cache_v1:';
 
 export interface WidgetTeaserData {
   signName: string;
+  userName?: string;
   moonSign?: string;
   risingSign?: string;
   systemLabel?: string;
@@ -28,16 +38,36 @@ export interface WidgetTeaserData {
   updatedAt: string;
 }
 
-function formatOneLineSnippet(readingText?: string): string {
+function formatWidgetReading(
+  readingText?: string,
+  userName?: string | null,
+  signName?: string | null
+): string {
   const cleaned = (readingText ?? '').replace(/\s+/g, ' ').trim();
   if (!cleaned) {
-    return 'Your daily cosmic forecast is ready — tap to reveal your full reading...';
+    return 'Open AstroDrop once to load today’s personalized forecast.';
   }
-  if (cleaned.length <= 135) {
-    return cleaned.endsWith('...') ? cleaned : `${cleaned}...`;
+  const personalized = personalizeReadingText(cleaned, {
+    userName,
+    signName,
+    period: 'daily',
+  });
+  const maxChars = 320;
+  if (personalized.length <= maxChars) {
+    return personalized;
   }
-  const sliced = cleaned.slice(0, 132).replace(/\s+\S*$/, '');
-  return `${sliced || cleaned.slice(0, 132)}...`;
+  // Prefer ending cleanly on a sentence boundary within maxChars.
+  const sliced = personalized.slice(0, maxChars);
+  const lastSentenceEnd = Math.max(
+    sliced.lastIndexOf('. '),
+    sliced.lastIndexOf('! '),
+    sliced.lastIndexOf('? '),
+    sliced.lastIndexOf('। ')
+  );
+  if (lastSentenceEnd >= 110) {
+    return sliced.slice(0, lastSentenceEnd + 1).trim();
+  }
+  return `${sliced.replace(/\s+\S*$/, '').trim()}…`;
 }
 
 function pushToNativeWidget(payload: WidgetTeaserData): void {
@@ -85,7 +115,7 @@ function pushToNativeWidget(payload: WidgetTeaserData): void {
           date: midnight,
           props: {
             ...props,
-            teaserLine: `New ${payload.signName} reading ready — tap to reveal...`,
+            teaserLine: `New day for ${payload.signName} — open AstroDrop to sync today’s forecast.`,
           },
         },
       ]);
@@ -103,11 +133,12 @@ function pushToNativeWidget(payload: WidgetTeaserData): void {
 }
 
 /**
- * Stores a 1-line truncated teaser for the Android/iOS home-screen widget.
- * Never reveals the full reading so tapping the widget opens the app to view today's horoscope.
+ * Stores today's personalized reading & Big 3 snapshot for Android/iOS home-screen widgets
+ * so the actual forecast is readable directly on the widget (no "tap to reveal" gate).
  */
 export async function updateWidgetTeaser(params: {
   signName: string;
+  userName?: string | null;
   streak: number;
   readingText?: string;
   moonSign?: string | null;
@@ -117,18 +148,94 @@ export async function updateWidgetTeaser(params: {
   const moon = getMoonPhase();
   const payload: WidgetTeaserData = {
     signName: params.signName,
+    userName: params.userName ?? undefined,
     moonSign: params.moonSign ?? undefined,
     risingSign: params.risingSign ?? undefined,
     systemLabel: params.systemLabel ?? undefined,
     streak: params.streak,
     moonSummary: `${moon.emoji} ${moon.name}`,
-    teaserLine: formatOneLineSnippet(params.readingText),
+    teaserLine: formatWidgetReading(
+      params.readingText,
+      params.userName,
+      params.signName
+    ),
     deepLinkUrl: 'astrodrop://today?from=widget',
     updatedAt: new Date().toISOString(),
   };
   await AsyncStorage.setItem(WIDGET_PAYLOAD_KEY, JSON.stringify(payload));
   pushToNativeWidget(payload);
   return payload;
+}
+
+function normalizeFileUri(uri: string): string {
+  // Java's File.toURI().toString() returns "file:/data/..." (single slash).
+  // Normalize to standard RFC "file:///data/..." for expo-file-system & ImageDecoder.
+  return uri.replace(/^file:\/(?!\/\/)/, 'file:///');
+}
+
+export async function updateDailyMemeWidget(params: {
+  title: string;
+  signName: string;
+  subreddit: string;
+  author: string;
+  imageUrl: string;
+}): Promise<void> {
+  const credit = `via r/${params.subreddit} · u/${params.author}`;
+  const deepLinkUrl = 'astrodrop://today?from=meme_widget';
+
+  if (Platform.OS === 'web') {
+    return;
+  }
+
+  let localImageUri = '';
+  try {
+    if (widgetsDirectory && params.imageUrl.startsWith('https://')) {
+      const safeDirUri = normalizeFileUri(widgetsDirectory);
+      const dir = new Directory(safeDirUri);
+      if (!dir.exists) {
+        dir.create({ intermediates: true, idempotent: true });
+      }
+      // Clean up older meme downloads so storage stays tiny and Glance never reuses a stale URI.
+      try {
+        for (const entry of dir.list()) {
+          if (entry instanceof File && entry.name.startsWith('daily_meme_')) {
+            entry.delete();
+          }
+        }
+      } catch {
+        // Ignore cleanup errors
+      }
+
+      const cleanPath = params.imageUrl.split('?')[0].toLowerCase();
+      const ext =
+        cleanPath.endsWith('.jpg') || cleanPath.endsWith('.jpeg')
+          ? 'jpg'
+          : cleanPath.endsWith('.webp')
+          ? 'webp'
+          : 'png';
+      const target = new File(dir, `daily_meme_${Date.now()}.${ext}`);
+      const downloaded = await File.downloadFileAsync(params.imageUrl, target, {
+        idempotent: true,
+      });
+      if (downloaded.exists && (downloaded.size ?? 0) > 0) {
+        localImageUri = normalizeFileUri(downloaded.uri);
+      }
+    }
+  } catch {
+    // Keep text fallback if widget directory or network image download is unavailable.
+  }
+
+  try {
+    DailyMemeWidget.updateSnapshot({
+      title: params.title,
+      signName: params.signName,
+      credit,
+      imageUri: localImageUri,
+      deepLinkUrl,
+    });
+  } catch {
+    // Ignore when native widget module isn't registered yet.
+  }
 }
 
 export async function loadWidgetTeaser(): Promise<WidgetTeaserData | null> {
@@ -140,12 +247,77 @@ export async function loadWidgetTeaser(): Promise<WidgetTeaserData | null> {
   }
 }
 
+async function readCachedDailyReading(
+  signName: string,
+  system: 'vedic' | 'western'
+): Promise<string | undefined> {
+  try {
+    const rawLang = (await AsyncStorage.getItem(LANGUAGE_KEY)) || 'en';
+    const todayIso = toLocalIsoDate(new Date());
+    const signId = signName.toLowerCase();
+    const todayKey = `${HOROSCOPE_CACHE_PREFIX}${rawLang}:${system}:${signId}:daily:today:${todayIso}`;
+    const lastKey = `${HOROSCOPE_CACHE_PREFIX}last:${rawLang}:${system}:${signId}:daily:today`;
+
+    const raw =
+      (await AsyncStorage.getItem(todayKey)) ??
+      (await AsyncStorage.getItem(lastKey));
+    if (!raw) return undefined;
+    const parsed = JSON.parse(raw) as { text?: string };
+    return parsed?.text?.trim() || undefined;
+  } catch {
+    return undefined;
+  }
+}
+
+async function syncCachedMemeWidget(signName: string): Promise<void> {
+  try {
+    const signId = signName.toLowerCase();
+    const todayIso = toLocalIsoDate(new Date());
+    const raw = await AsyncStorage.getItem(
+      `${DAILY_MEME_KEY_PREFIX}${signId}:${todayIso}`
+    );
+    if (raw) {
+      const parsed = JSON.parse(raw) as {
+        title?: string;
+        subreddit?: string;
+        author?: string;
+        url?: string;
+      };
+      if (parsed?.title && parsed?.url) {
+        await updateDailyMemeWidget({
+          title: parsed.title,
+          signName,
+          subreddit: parsed.subreddit || 'astrologymemes',
+          author: parsed.author || 'reddit',
+          imageUrl: parsed.url,
+        });
+        return;
+      }
+    }
+
+    // Fetch today's sign-safe meme immediately so the widget never stays stuck on placeholder text.
+    const signInfo = getZodiacSignById(signId as ZodiacSignId);
+    const picked = await getDailyAstrologyMeme({
+      signId,
+      signName,
+      rulingPlanet: signInfo?.rulingPlanet,
+    });
+    if (picked) {
+      await updateDailyMemeWidget({
+        title: picked.title,
+        signName,
+        subreddit: picked.subreddit,
+        author: picked.author,
+        imageUrl: picked.url,
+      });
+    }
+  } catch {
+    // Non-fatal
+  }
+}
+
 export async function syncNativeWidgetFromStorage(): Promise<void> {
   const cached = await loadWidgetTeaser();
-  if (cached && cached.signName && cached.signName !== 'AstroDrop') {
-    pushToNativeWidget(cached);
-    return;
-  }
 
   try {
     const [profile, stats, rawSystem] = await Promise.all([
@@ -185,16 +357,25 @@ export async function syncNativeWidgetFromStorage(): Promise<void> {
           ? risingCalc?.sign ?? moonCalc?.sign ?? sunCalc?.sign ?? fallbackSign?.name ?? 'Aries'
           : sunCalc?.sign ?? fallbackSign?.name ?? 'Aries';
 
+      const cachedDailyText = await readCachedDailyReading(signName, system);
+      const readingText = cachedDailyText || cached?.teaserLine;
+
       await updateWidgetTeaser({
         signName,
+        userName: profile.name,
         streak: stats.currentStreak,
-        readingText:
-          cached?.teaserLine ||
-          `Today's ${system === 'vedic' ? 'Vedic' : 'Western'} ${signName} reading & ${moon.name} insights are ready — tap to open`,
+        readingText,
         moonSign: moonCalc?.sign ?? null,
         risingSign: risingCalc?.sign ?? null,
         systemLabel: system === 'vedic' ? 'Vedic' : 'Western',
       });
+      await syncCachedMemeWidget(signName);
+      return;
+    }
+
+    if (cached && cached.signName && cached.signName !== 'AstroDrop') {
+      pushToNativeWidget(cached);
+      await syncCachedMemeWidget(cached.signName);
       return;
     }
 
@@ -205,7 +386,7 @@ export async function syncNativeWidgetFromStorage(): Promise<void> {
       systemLabel: system === 'vedic' ? 'Vedic' : 'Western',
       streak: stats.currentStreak,
       moonSummary: `${moon.emoji} ${moon.name}`,
-      teaserLine: `Tonight's ${moon.name} (${moon.illuminationPct}%) is live — tap to set your sign & read today's forecast...`,
+      teaserLine: `Tonight is ${moon.name} (${moon.illuminationPct}% illuminated). Add your birth date in AstroDrop for your daily forecast.`,
       deepLinkUrl: 'astrodrop://today?from=widget',
       updatedAt: new Date().toISOString(),
     });

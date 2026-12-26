@@ -20,6 +20,7 @@ import { getDestinyNumber, getLifePathNumber } from '../utils/numerology';
 import { ZodiacSignId, ZodiacSignInfo } from '../utils/zodiac';
 import { ConstellationLoader } from './ConstellationLoader';
 import { CosmicTokenIcon } from './CosmicIcons';
+import { ShareQuoteData, ShareQuoteModal } from './ShareQuoteModal';
 
 interface SavedQuestionItem {
   id: string;
@@ -27,7 +28,6 @@ interface SavedQuestionItem {
   question: string;
   answer: string;
   pun?: string | null;
-  receipts?: string | null;
   created_at: string;
 }
 
@@ -165,9 +165,11 @@ export function AskStarsCard({
   const [question, setQuestion] = useState('');
   const [loading, setLoading] = useState(false);
   const [reply, setReply] = useState<AiHoroscopeInsight | null>(null);
+  const [activeQuestion, setActiveQuestion] = useState('');
   const [error, setError] = useState<string | null>(null);
   const [history, setHistory] = useState<SavedQuestionItem[]>([]);
   const [showHistory, setShowHistory] = useState(false);
+  const [shareQuote, setShareQuote] = useState<ShareQuoteData | null>(null);
   const quickPrompts = useMemo(() => pickLaunchPrompts(sign.id), [sign.id]);
 
   const loadHistory = useCallback(async () => {
@@ -179,10 +181,10 @@ export function AskStarsCard({
     if (!client) return;
     const { data, error: fetchErr } = await client
       .from('ai_questions')
-      .select('id, sign, question, answer, pun, receipts, created_at')
+      .select('id, sign, question, answer, pun, created_at')
       .eq('user_id', userId)
       .order('created_at', { ascending: false })
-      .limit(5);
+      .limit(6);
     if (!fetchErr && Array.isArray(data)) {
       setHistory(data as SavedQuestionItem[]);
     }
@@ -201,6 +203,31 @@ export function AskStarsCard({
 
   const lifePath = getLifePathNumber(dob);
   const destiny = getDestinyNumber(name);
+  const questionsRemaining = Math.floor(
+    Math.max(0, tokensBalance) / TOKEN_COST_PER_QUESTION
+  );
+
+  const activeAnswerText = reply?.aiConfigured
+    ? (reply.answer || reply.vibeCheck || '').trim()
+    : '';
+  const displayedHistory = useMemo(() => {
+    if (!activeAnswerText) return history.slice(0, 5);
+    const activeQ = activeQuestion.trim().toLowerCase();
+    let skipped = false;
+    return history
+      .filter((item) => {
+        if (
+          !skipped &&
+          item.answer.trim() === activeAnswerText &&
+          (!activeQ || item.question.trim().toLowerCase() === activeQ)
+        ) {
+          skipped = true;
+          return false;
+        }
+        return true;
+      })
+      .slice(0, 5);
+  }, [history, activeAnswerText, activeQuestion]);
 
   const submitQuestion = async (promptText: string) => {
     const trimmed = promptText.trim();
@@ -247,10 +274,12 @@ export function AskStarsCard({
             return;
           }
         }
+        setActiveQuestion(trimmed);
         setReply(res);
         onQuestionAsked();
         void loadHistory();
       } else {
+        setActiveQuestion('');
         setReply(res);
       }
     } catch (err) {
@@ -293,8 +322,8 @@ export function AskStarsCard({
           accessibilityRole="button"
           accessibilityLabel={
             !isLoggedIn && onRequestAuth
-              ? 'Sign in to claim 15 free Cosmic Tokens'
-              : `Cosmic tokens balance: ${tokensBalance}. Tap to buy more tokens`
+              ? 'Sign in to claim 3 free questions (15 Cosmic Tokens)'
+              : `${questionsRemaining} ${questionsRemaining === 1 ? 'question' : 'questions'} remaining (${tokensBalance} Cosmic Tokens). Tap to buy more tokens`
           }
           style={[
             styles.tokenPill,
@@ -317,16 +346,20 @@ export function AskStarsCard({
           <CosmicTokenIcon size={13} color={theme.accent} />
           <Text style={[styles.tokenText, { color: theme.accent }]}>
             {!isLoggedIn && onRequestAuth
-              ? 'Sign in · +15'
-              : tokensBalance < TOKEN_COST_PER_QUESTION
-                ? `${tokensBalance} · Get more`
-                : `${tokensBalance} tokens`}
+              ? 'Sign in · 3 free'
+              : questionsRemaining === 0
+                ? '0 left · Get more'
+                : `${questionsRemaining} Q&A${questionsRemaining === 1 ? '' : 's'} left`}
           </Text>
         </Pressable>
       </View>
 
       <Text style={styles.costNote}>
-        {t.askStars.costNote}
+        {!isLoggedIn && onRequestAuth
+          ? t.askStars.costNote
+          : questionsRemaining === 0
+            ? `0 questions remaining (${tokensBalance} tokens) · 5 tokens per question — tap above to get more.`
+            : `${questionsRemaining} question${questionsRemaining === 1 ? '' : 's'} remaining · ${tokensBalance} tokens (5 per question)`}
       </Text>
 
       <View style={styles.chipsRow}>
@@ -392,13 +425,37 @@ export function AskStarsCard({
         <View style={styles.replyBox}>
           <Text style={styles.replyText}>{reply.answer || reply.vibeCheck}</Text>
           {reply.pun ? <Text style={styles.punText}>✨ {reply.pun}</Text> : null}
-          {reply.receipts ? (
-            <Text style={styles.receiptText}>Receipts: {reply.receipts}</Text>
-          ) : null}
+          <Pressable
+            accessibilityRole="button"
+            accessibilityLabel="Share this quote as a social card"
+            style={[
+              styles.shareQuoteBtn,
+              {
+                borderColor: theme.accentBorder,
+                backgroundColor: theme.accentSoft,
+              },
+            ]}
+            onPress={() =>
+              setShareQuote({
+                question: activeQuestion || question.trim(),
+                answer: (reply.answer || reply.vibeCheck || '').trim(),
+                pun: reply.pun ?? null,
+                signId: sign.id,
+                signName: sign.name,
+                signSymbol: sign.symbol,
+                userName: name,
+              })
+            }
+          >
+            <Ionicons name="share-social-outline" size={14} color={theme.accent} />
+            <Text style={[styles.shareQuoteText, { color: theme.accent }]}>
+              Share card
+            </Text>
+          </Pressable>
         </View>
       ) : null}
 
-      {isLoggedIn && history.length > 0 ? (
+      {isLoggedIn && displayedHistory.length > 0 ? (
         <View style={styles.historyBlock}>
           <Pressable
             accessibilityRole="button"
@@ -407,7 +464,7 @@ export function AskStarsCard({
             onPress={() => setShowHistory((prev) => !prev)}
           >
             <Text style={styles.historyToggleText}>
-              Recent Answers ({history.length})
+              Recent Answers ({displayedHistory.length})
             </Text>
             <Ionicons
               name={showHistory ? 'chevron-up' : 'chevron-down'}
@@ -416,20 +473,45 @@ export function AskStarsCard({
             />
           </Pressable>
           {showHistory
-            ? history.map((item) => (
+            ? displayedHistory.map((item) => (
               <View key={item.id} style={styles.historyItem}>
                 <View style={styles.historyItemHeader}>
                   <Text style={styles.historyQuestion} numberOfLines={2}>
                     {item.question}
                   </Text>
-                  <Pressable
-                    accessibilityRole="button"
-                    accessibilityLabel="Delete saved answer"
-                    onPress={() => void handleDeleteHistoryItem(item.id)}
-                    hitSlop={8}
-                  >
-                    <Ionicons name="trash-outline" size={14} color={COLORS.textMuted} />
-                  </Pressable>
+                  <View style={styles.historyActions}>
+                    <Pressable
+                      accessibilityRole="button"
+                      accessibilityLabel="Share saved answer as a card"
+                      onPress={() =>
+                        setShareQuote({
+                          question: item.question,
+                          answer: item.answer,
+                          pun: item.pun ?? null,
+                          signId: sign.id,
+                          signName: sign.name,
+                          signSymbol: sign.symbol,
+                          userName: name,
+                          dateLabel: new Date(item.created_at).toLocaleDateString('en-US', {
+                            month: 'short',
+                            day: 'numeric',
+                            year: 'numeric',
+                          }),
+                        })
+                      }
+                      hitSlop={8}
+                    >
+                      <Ionicons name="share-social-outline" size={14} color={theme.accent} />
+                    </Pressable>
+                    <Pressable
+                      accessibilityRole="button"
+                      accessibilityLabel="Delete saved answer"
+                      onPress={() => void handleDeleteHistoryItem(item.id)}
+                      hitSlop={8}
+                    >
+                      <Ionicons name="trash-outline" size={14} color={COLORS.textMuted} />
+                    </Pressable>
+                  </View>
                 </View>
                 <Text style={styles.historyAnswer}>{item.answer}</Text>
                 {item.pun ? <Text style={styles.punText}>✨ {item.pun}</Text> : null}
@@ -438,6 +520,12 @@ export function AskStarsCard({
             : null}
         </View>
       ) : null}
+
+      <ShareQuoteModal
+        visible={Boolean(shareQuote)}
+        quote={shareQuote}
+        onClose={() => setShareQuote(null)}
+      />
     </View>
   );
 }
@@ -553,10 +641,25 @@ const styles = StyleSheet.create({
     color: COLORS.accent,
     fontWeight: '600',
   },
-  receiptText: {
+  shareQuoteBtn: {
+    alignSelf: 'flex-start',
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 6,
+    borderWidth: 1,
+    borderRadius: 999,
+    paddingHorizontal: 11,
+    paddingVertical: 6,
+    marginTop: 4,
+  },
+  shareQuoteText: {
     fontSize: 12,
-    lineHeight: 18,
-    color: COLORS.textSecondary,
+    fontWeight: '700',
+  },
+  historyActions: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 12,
   },
   replyMuted: {
     fontSize: 13,

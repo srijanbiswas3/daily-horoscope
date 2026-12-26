@@ -1,6 +1,10 @@
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { toBirthUtcIso } from '../utils/birthTime';
 import { toLocalIsoDate } from '../utils/date';
+import {
+  buildAllDivisionalCharts,
+  VargaChartId,
+} from '../utils/divisionalCharts';
 import { fetchWithTimeout } from '../utils/fetchWithTimeout';
 import { getCachedOrFetchNatal } from './natalChartService';
 
@@ -59,6 +63,7 @@ export interface VedicInsights {
   pada: number;
   suryaSign: string; // Natal Sun Sign (Sidereal)
   houses: VedicHouse[];
+  divisionalCharts: Record<VargaChartId, VedicHouse[]>;
   westernHouses: VedicHouse[];
   westernSunSign: string;
   westernMoonSign: string;
@@ -195,11 +200,13 @@ export async function getVedicChartInsights(
   rawBirthTime?: string,
   options: {
     includePremiumInsights?: boolean;
+    includeSecondDosha?: boolean;
     language?: 'en' | 'hi' | 'bn' | 'mr' | 'ta' | 'gu';
   } = {}
 ): Promise<VedicInsights> {
   const { isoUtc, timeKnown, displayTime } = toBirthUtcIso(dobIso, rawBirthTime);
   const includePremium = options.includePremiumInsights ?? false;
+  const includeSecondDosha = options.includeSecondDosha ?? false;
   const language = options.language ?? 'en';
 
   const [natal, tropicalNatal, liveSky] = await Promise.all([
@@ -233,6 +240,8 @@ export async function getVedicChartInsights(
     const houseNum = getHouseFromMoon(body.sign, moonSign);
     houses[houseNum - 1].planets.push(body.retrograde ? `${code}(R)` : code);
   }
+
+  const divisionalCharts = buildAllDivisionalCharts(natal.bodies);
 
   const westernSourceBodies = tropicalNatal?.bodies ?? natal.bodies;
   const westernSunSign = westernSourceBodies.sun?.sign ?? sun.sign;
@@ -384,22 +393,72 @@ export async function getVedicChartInsights(
   const mercuryNextSign = getNextSignName(skyMercury.sign);
   const mercuryShiftEta = estimateSignShiftTimeline(skyMercury.degrees_in_sign, 1.35, language);
 
+  const venusElementVibe = (() => {
+    const s = skyVenus.sign;
+    if (s === 'Aries' || s === 'Leo' || s === 'Sagittarius') {
+      return {
+        en: 'bold and playful—great for making the first move or planning something fun together',
+        hi: 'उत्साह और खुलेपन से भरा—पहल करने या साथ कुछ मज़ेदार करने का अच्छा समय',
+        bn: 'সাহসী ও প্রাণবন্ত—নিজে থেকে উদ্যোগ নেওয়ার বা একসাথে আনন্দ করার দারুণ সময়',
+        mr: 'धैर्यशील आणि उत्साही—पुढाकार घेण्याचा किंवा एकत्र काही छान करण्याची चांगली वेळ',
+        ta: 'தைரியமும் உற்சாகமும் நிறைந்தது—முதல் அடி எடுத்து வைக்கவும் மகிழ்ச்சியாக நேரம் செலவிடவும் நல்ல நேரம்',
+        gu: 'ઉત્સાહી અને ખુલ્લું—પહેલ કરવા અથવા સાથે કંઈક મજેદાર કરવા માટે સારો સમય',
+      };
+    }
+    if (s === 'Taurus' || s === 'Virgo' || s === 'Capricorn') {
+      return {
+        en: 'steady and genuine—consistent actions matter more than big promises right now',
+        hi: 'स्थिर और भरोसेमंद—अभी बड़े वादों से ज़्यादा छोटे-छोटे साथ निभाने वाले काम मायने रखते हैं',
+        bn: 'স্থির ও আন্তরিক—এখন বড় কথার চেয়ে ছোট যত্ন ও পাশে থাকা বেশি গুরুত্বপূর্ণ',
+        mr: 'स्थिर आणि खराखुरा—मोठ्या वचनांपेक्षा लहान पण खरे प्रयत्न आता जास्त महत्त्वाचे आहेत',
+        ta: 'நிலையானதும் உண்மையானதும்—பெரிய வாக்குறுதிகளைவிட சிறிய அக்கறையும் செயல்களும் இப்போது முக்கியம்',
+        gu: 'સ્થિર અને સાચું—હમણાં મોટા વાયદા કરતાં નાની કાળજી અને સાથ વધુ મહત્ત્વનો છે',
+      };
+    }
+    if (s === 'Gemini' || s === 'Libra' || s === 'Aquarius') {
+      return {
+        en: 'curious and talkative—easy conversations, jokes, and shared ideas spark the strongest bond',
+        hi: 'बातचीत और अपनापन बढ़ाने वाला—हंसी-मज़ाक और खुलकर की गई बातें रिश्ता मज़बूत करती हैं',
+        bn: 'আড্ডা ও বোঝাপড়ায় ভরা—সহজ কথা, হাসি আর মনের ভাব শেয়ার করলেই সম্পর্ক আরও ঘনিষ্ঠ হবে',
+        mr: 'संवाद आणि मोकळेपणाने भरलेला—हलक्या गप्पा, हास्य आणि विचारांची देवाणघेवाण नातं घट्ट करेल',
+        ta: 'உரையாடலும் நட்பும் நிறைந்தது—எளிமையான பேச்சும் சிரிப்பும் பிணைப்பை மேலும் வலுப்படுத்தும்',
+        gu: 'વાતચીત અને મૈત્રીથી ભરપૂર—સરળ વાતો, હાસ્ય અને વિચારો વહેંચવાથી સંબંધ વધુ મજબૂત બનશે',
+      };
+    }
+    return {
+      en: 'warm and deeply emotional—honest check-ins and trusting your gut bring you closer',
+      hi: 'गर्मजोशी और भावनाओं से भरा—दिल की बात सुनना और एक-दूसरे को समझना नज़दीकियां बढ़ाएगा',
+      bn: 'উষ্ণ ও আবেগময়—মনের কথা শোনা এবং একে অপরকে বোঝা আপনাদের আরও কাছে আনবে',
+      mr: 'उबदार आणि भावनिक—मनाचं ऐकणं आणि एकमेकांना समजून घेणं जवळीक वाढवेल',
+      ta: 'வெதுவெதுப்பும் உணர்வும் நிறைந்தது—மனதைத் திறந்து பேசுவதும் புரிந்து கொள்வதும் நெருக்கத்தை அதிகரிக்கும்',
+      gu: 'ઉષ્મા અને લાગણીથી ભરપૂર—દિલની વાત સાંભળવી અને એકબીજાને સમજવું નિકટતા વધારશે',
+    };
+  })();
+
   const love =
     language === 'hi'
-      ? `Venus (शुक्र) आपके प्रेम और आकर्षण का कारक है, जो जन्म कुंडली में ${venus.sign} (भाव ${venusHouse}) में और Mars भाव ${marsHouse} में है। अभी गोचर Venus (${skyVenus.degrees_in_sign.toFixed(1)}° ${skyVenus.sign}) आपके Moon से भाव ${skyVenusHouse} को सक्रिय कर रहा है${
-          skyVenus.retrograde ? ' (वक्री — पुराने रिश्तों या भ्रम से सावधान रहें)' : ' — सच्ची बातचीत और गहरे जुड़ाव के लिए सकारात्मक समय'
-        }। ${venusShiftEta} जब Venus ${venusNextSign} में प्रवेश करेगा, तो रिश्तों में स्पष्टता बढ़ेगी।`
+      ? `Venus (शुक्र — प्यार और आकर्षण का ग्रह) आपके रिश्तों का मूड तय कर रहा है, जबकि Mars (मंगल) उसमें जोश और खिंचाव लाता है। अभी Venus ${skyVenus.sign} में होने से जुड़ाव ${venusElementVibe.hi}${
+          skyVenus.retrograde ? '। चूँकि Venus वक्री है, इसलिए पुरानी यादें या भ्रम लौट सकते हैं—फैसलों में जल्दबाज़ी न करें' : ' है'
+        }। ${venusShiftEta} में इसका असर बदलते ही रिश्तों में और साफगोई आएगी।`
       : language === 'bn'
-      ? `Venus আপনার প্রেম ও আকর্ষণের গ্রহ, যা জন্ম কুষ্ঠিতে ${venus.sign} (ভাব ${venusHouse}) ও Mars ভাব ${marsHouse}-এ আছে। আজ গোচর Venus (${skyVenus.degrees_in_sign.toFixed(1)}° ${skyVenus.sign}) আপনার Moon থেকে ভাব ${skyVenusHouse} সক্রিয় করছে। ${venusShiftEta} ${venusNextSign}-এ গেলে সম্পর্কে আরও স্পষ্টতা আসবে।`
+      ? `Venus (ভালোবাসা ও আকর্ষণের গ্রহ) এখন আপনার সম্পর্কের মেজাজ ঠিক করছে, আর Mars যোগ করছে উষ্ণতা ও টান। এখন Venus ${skyVenus.sign}-এ থাকায় সম্পর্কের ধরন ${venusElementVibe.bn}${
+          skyVenus.retrograde ? '। Venus বক্রী থাকায় পুরোনো অনুভূতি ফিরতে পারে—ধীরে এগোন' : ''
+        }। ${venusShiftEta} পরে নতুন ও হালকা অনুভূতি আসবে।`
       : language === 'mr'
-      ? `Venus तुमच्या प्रेम आणि आकर्षणाचा कारक असून जन्म कुंडलीत ${venus.sign} (भाव ${venusHouse}) आणि Mars भाव ${marsHouse} मध्ये आहे. आज गोचर Venus (${skyVenus.degrees_in_sign.toFixed(1)}° ${skyVenus.sign}) Moon पासून भाव ${skyVenusHouse} सक्रिय करत आहे. ${venusShiftEta} ${venusNextSign} मध्ये जाताच स्पष्टता वाढेल.`
+      ? `Venus (प्रेम आणि आकर्षणाचा ग्रह) तुमच्या नात्यांचा मूड ठरवत आहे, तर Mars त्यात ऊर्जा आणि ओढ आणतो. सध्या Venus ${skyVenus.sign} मध्ये असल्याने वातावरण ${venusElementVibe.mr}${
+          skyVenus.retrograde ? '. Venus वक्री असल्याने जुन्या भावना किंवा गोंधळ पुन्हा येऊ शकतो—घाई करू नका' : ' आहे'
+        }. ${venusShiftEta} नंतर नात्यात नवी स्पष्टता येईल.`
       : language === 'ta'
-      ? `Venus உங்கள் காதல் மற்றும் ஈர்ப்பை நிர்ணயிக்கிறது; பிறப்பில் ${venus.sign} (பாவம் ${venusHouse}) மற்றும் Mars பாவம் ${marsHouse}-இல் உள்ளன. இன்று பெயர்ச்சி Venus (${skyVenus.degrees_in_sign.toFixed(1)}° ${skyVenus.sign}) பாவம் ${skyVenusHouse}-ஐத் தூண்டுகிறது. ${venusShiftEta} ${venusNextSign} செல்லும்போது தெளிவு அதிகரிக்கும்.`
+      ? `Venus (காதல் மற்றும் ஈர்ப்புக்கான கிரகம்) உங்கள் உறவின் உணர்வை வழிநடத்துகிறது; Mars ஆர்வத்தையும் நெருக்கத்தையும் சேர்க்கிறது. தற்போது Venus ${skyVenus.sign}-இல் இருப்பதால் சூழல் ${venusElementVibe.ta}${
+          skyVenus.retrograde ? '. Venus வக்ரமாக இருப்பதால் பழைய நினைவுகள் வரலாம்—அவசரப்பட வேண்டாம்' : ''
+        }. ${venusShiftEta} பின்னர் இன்னும் தெளிவான மாற்றம் வரும்.`
       : language === 'gu'
-      ? `Venus તમારા પ્રેમ અને આકર્ષણનો કારક છે, જે જન્મ કુંડળીમાં ${venus.sign} (ભાવ ${venusHouse}) અને Mars ભાવ ${marsHouse} માં છે. આજે ગોચર Venus (${skyVenus.degrees_in_sign.toFixed(1)}° ${skyVenus.sign}) ભાવ ${skyVenusHouse} સક્રિય કરે છે. ${venusShiftEta} ${venusNextSign} માં જતાં સંબંધમાં સ્પષ્ટતા વધશે.`
-      : `Venus (Shukra) sets your dating & attraction vibe, sitting natally in ${venus.sign} (House ${venusHouse}) alongside Mars in House ${marsHouse}. Right now, transiting Venus at ${skyVenus.degrees_in_sign.toFixed(1)}° ${skyVenus.sign} activates House ${skyVenusHouse} from your Moon${
-          skyVenus.retrograde ? ' (retrograde — watch out for mixed signals or exes resurfacing)' : ' — green-flag energy for honest convos and deeper chemistry'
-        }. When Venus moves into ${venusNextSign} in ${venusShiftEta}, relationship clarity and romantic momentum pick up.`;
+      ? `Venus (પ્રેમ અને આકર્ષણનો ગ્રહ) તમારા સંબંધોનો મૂડ નક્કી કરે છે, જ્યારે Mars તેમાં ઉત્સાહ અને ખેંચાણ ઉમેરે છે. હાલ Venus ${skyVenus.sign} માં હોવાથી વાતાવરણ ${venusElementVibe.gu}${
+          skyVenus.retrograde ? '. Venus વક્રી હોવાથી જૂની લાગણીઓ કે ગૂંચવણ પાછી આવી શકે—ઉતાવળ ન કરો' : ' છે'
+        }. ${venusShiftEta} પછી સંબંધમાં વધુ સ્પષ્ટતા આવશે.`
+      : `Venus (the planet of love & warmth) sets your connection vibe right now, while Mars adds the spark and chemistry. Because Venus is in ${skyVenus.sign}, love feels ${venusElementVibe.en}.${
+          skyVenus.retrograde ? ' Venus is also moving backward right now, so old feelings, exes, or mixed signals can pop back up—take things slow before deciding.' : ''
+        } Expect a fresh shift in how you connect in ${venusShiftEta} when Venus moves into ${venusNextSign}.`;
 
   const career =
     language === 'hi'
@@ -427,10 +486,11 @@ export async function getVedicChartInsights(
       pada: moon.pada ?? 1,
       suryaSign: sun.sign,
       houses,
+      divisionalCharts,
       westernHouses,
       westernSunSign,
       westernMoonSign,
-      doshas: [mangalDosha],
+      doshas: includeSecondDosha ? doshas.slice(0, 2) : [mangalDosha],
       activeDoshaCount,
       love,
       career,
@@ -497,6 +557,7 @@ export async function getVedicChartInsights(
     pada: moon.pada ?? 1,
     suryaSign: sun.sign,
     houses,
+    divisionalCharts,
     westernHouses,
     westernSunSign,
     westernMoonSign,

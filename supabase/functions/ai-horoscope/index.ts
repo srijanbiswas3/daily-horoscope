@@ -222,7 +222,64 @@ function buildUserPrompt(body: RequestBody): string {
   });
 }
 
-async function callGroq(apiKey: string, systemPrompt: string, userPrompt: string): Promise<string> {
+function buildQuestionSystemPrompt(language?: string): string {
+  const langInstruction =
+    language === "hi"
+      ? "Respond in natural Hindi (Devanagari script), while keeping Zodiac sign names, Mulank, Kundli, and Cosmic Tokens in English."
+      : language === "bn"
+      ? "Respond in natural Bengali (বাংলা script), while keeping Zodiac sign names, Mulank, Kundli, and Cosmic Tokens in English."
+      : language === "mr"
+      ? "Respond in natural Marathi (Devanagari script), while keeping Zodiac sign names, Mulank, Kundli, and Cosmic Tokens in English."
+      : language === "ta"
+      ? "Respond in natural Tamil (தமிழ் script), while keeping Zodiac sign names, Mulank, Kundli, and Cosmic Tokens in English."
+      : language === "gu"
+      ? "Respond in natural Gujarati (ગુજરાતી script), while keeping Zodiac sign names, Mulank, Kundli, and Cosmic Tokens in English."
+      : "Respond in English.";
+  return [
+    "You are AstroDrop's sharp, warm, down-to-earth astrology advisor answering ONE specific personal question.",
+    "ANSWER THE QUESTION FIRST: Tailor 100% of your reply to the exact topic the user asked (love, job, business deal, money, travel/logistics, mindset, etc.). Interpret casual phrasing or small typos generously (e.g., 'will it get the job' means 'will I get the job').",
+    "ANTI-REPETITION (CRITICAL): Do NOT echo or paraphrase optionalBackgroundMood. Do NOT keep circling back to the same planet (like Mercury or Saturn) or generic advice (like 'clear communication', 'honest chats', 'align your goals', or 'mindful timing') unless the user explicitly asked about communication. Pull fresh angles from their Element, Ruling Planet, Quality, Life Path, Name Destiny, and the specific real-world domain of their question.",
+    "HONEST GUARDRAILS: Never make guaranteed yes/no predictions about real-world outcomes (e.g. never say 'yes, you will close the deal' or 'no, you won't miss the train'). Instead, give grounded astrological reflection + practical insight on what is in their control right now. No medical, legal, financial, or fatalistic claims. Never use generational labels like 'Gen-Z'.",
+    "TONE: Address the user warmly by first name occasionally (not every single line). Make every answer feel fresh, specific, and genuinely helpful—like a perceptive friend, not a template. In English only, you may sprinkle in at most ONE light modern slang phrase when it fits naturally (e.g., 'clocking it', 'aura farming', 'standing on business', 'low-key', 'vibe check', 'green flag') — never force it, never stack slang, and skip slang on serious/stressful topics.",
+    langInstruction,
+    "Return ONLY valid JSON with keys: answer (string, 3-4 specific, direct sentences ending with 1 practical step for their exact question), pun (string, 1 short fresh topic-matched cosmic pun—avoid repeating 'stellar', 'cosmic upgrade', or 'align').",
+  ].join(" ");
+}
+
+function buildQuestionUserPrompt(
+  body: RequestBody,
+  recentQa: Array<{ question: string; answer: string }>
+): string {
+  return JSON.stringify({
+    question: body.question ?? "",
+    user: {
+      name: body.name ?? "Friend",
+      bday: body.bday ?? body.dob ?? "",
+      time: body.time ?? body.birthTime ?? "",
+      birthPlace: body.birthPlace ?? "",
+      sign: body.sign ?? "",
+      element: body.element ?? "",
+      rulingPlanet: body.rulingPlanet ?? "",
+      quality: body.quality ?? "",
+      lifePathNumber: body.lifePath ?? null,
+      nameDestinyNumber: body.destinyNumber ?? null,
+    },
+    natalPlacements: body.natalSummary ?? "",
+    activeTransitsToday: body.activeTransits ?? [],
+    optionalBackgroundMood: (body.liveHoroscopeText ?? "").slice(0, 220),
+    recentAnswersDoNotRepeat: recentQa.map((item) => ({
+      q: item.question.slice(0, 120),
+      a: item.answer.slice(0, 180),
+    })),
+  });
+}
+
+async function callGroq(
+  apiKey: string,
+  systemPrompt: string,
+  userPrompt: string,
+  temperature = 0.7
+): Promise<string> {
   const models = [
     Deno.env.get("GROQ_MODEL")?.trim(),
     "openai/gpt-oss-120b",
@@ -239,7 +296,7 @@ async function callGroq(apiKey: string, systemPrompt: string, userPrompt: string
       },
       body: JSON.stringify({
         model,
-        temperature: 0.7,
+        temperature,
         max_tokens: 1400,
         reasoning_effort: "low",
         response_format: { type: "json_object" },
@@ -262,7 +319,12 @@ async function callGroq(apiKey: string, systemPrompt: string, userPrompt: string
   throw new Error(`Groq API error (${lastStatus || "empty"})`);
 }
 
-async function callGemini(apiKey: string, systemPrompt: string, userPrompt: string): Promise<string> {
+async function callGemini(
+  apiKey: string,
+  systemPrompt: string,
+  userPrompt: string,
+  temperature = 0.7
+): Promise<string> {
   const models = [
     Deno.env.get("GEMINI_MODEL")?.trim(),
     "gemini-3.5-flash-lite",
@@ -282,7 +344,7 @@ async function callGemini(apiKey: string, systemPrompt: string, userPrompt: stri
         systemInstruction: { parts: [{ text: systemPrompt }] },
         contents: [{ role: "user", parts: [{ text: userPrompt }] }],
         generationConfig: {
-          temperature: 0.7,
+          temperature,
           maxOutputTokens: 1400,
           responseMimeType: "application/json",
         },
@@ -404,12 +466,35 @@ Deno.serve(async (req: Request) => {
     return jsonResponse(payload, 200);
   }
 
-  const systemPrompt = buildSystemPrompt(body.language);
-  const userPrompt = buildUserPrompt(body);
-
   const supabaseUrl = Deno.env.get("SUPABASE_URL")?.trim();
   const serviceRoleKey = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")?.trim();
   const bearer = authHeader?.replace(/^Bearer\s+/i, "").trim() ?? "";
+
+  // Fetch recent Q&As for anti-repetition before building the prompt
+  let recentQa: Array<{ question: string; answer: string }> = [];
+  if (isQuestion && supabaseUrl && serviceRoleKey && entitlement.userId) {
+    try {
+      const histRes = await fetch(
+        `${supabaseUrl}/rest/v1/ai_questions?select=question,answer&user_id=eq.${encodeURIComponent(entitlement.userId)}&order=created_at.desc&limit=4`,
+        { headers: getSupabaseServiceHeaders(serviceRoleKey) }
+      );
+      if (histRes.ok) {
+        const histRows = (await histRes.json()) as Array<{ question?: string; answer?: string }>;
+        recentQa = histRows
+          .filter((r): r is { question: string; answer: string } => Boolean(r.question && r.answer));
+      }
+    } catch {
+      // Non-fatal: proceed without history context
+    }
+  }
+
+  const systemPrompt = isQuestion
+    ? buildQuestionSystemPrompt(body.language)
+    : buildSystemPrompt(body.language);
+  const userPrompt = isQuestion
+    ? buildQuestionUserPrompt(body, recentQa)
+    : buildUserPrompt(body);
+  const temperature = isQuestion ? 0.85 : 0.7;
 
   // Cross-instance DB-backed Q&A throttle (checked BEFORE charging tokens)
   if (isQuestion && supabaseUrl && serviceRoleKey && entitlement.userId) {
@@ -479,15 +564,15 @@ Deno.serve(async (req: Request) => {
 
     if (groqKey) {
       try {
-        rawJson = await callGroq(groqKey, systemPrompt, userPrompt);
+        rawJson = await callGroq(groqKey, systemPrompt, userPrompt, temperature);
         provider = "groq";
       } catch (groqErr) {
         if (!geminiKey) throw groqErr;
-        rawJson = await callGemini(geminiKey, systemPrompt, userPrompt);
+        rawJson = await callGemini(geminiKey, systemPrompt, userPrompt, temperature);
         provider = "gemini";
       }
     } else {
-      rawJson = await callGemini(geminiKey!, systemPrompt, userPrompt);
+      rawJson = await callGemini(geminiKey!, systemPrompt, userPrompt, temperature);
       provider = "gemini";
     }
 

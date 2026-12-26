@@ -20,7 +20,7 @@ const DailyHoroscopeWidget = createWidget<DailyHoroscopeWidgetProps>(
     const moonSummary = props?.moonSummary || '🌙 Lunar Sky';
     const teaserLine =
       props?.teaserLine ||
-      'Your daily cosmic forecast is ready — tap to reveal your full reading...';
+      'Open AstroDrop once to load today’s personalized forecast.';
 
     return (
       <Button
@@ -92,9 +92,9 @@ const DailyHoroscopeWidget = createWidget<DailyHoroscopeWidgetProps>(
               </Row>
               <Text
                 color="#F8F3EC"
-                maxLines={3}
+                maxLines={6}
                 overflow="ellipsis"
-                style={{ fontSize: 13, fontWeight: '500', lineHeight: 18 }}
+                style={{ fontSize: 12, fontWeight: '500', lineHeight: 16 }}
               >
                 {teaserLine}
               </Text>
@@ -104,9 +104,9 @@ const DailyHoroscopeWidget = createWidget<DailyHoroscopeWidgetProps>(
               <Text
                 color="#A699D9"
                 maxLines={1}
-                style={{ fontSize: 10.5, fontWeight: '600' }}
+                style={{ fontSize: 9.5, fontWeight: '600' }}
               >
-                Tap for full reading & lucky insights →
+                ✦ AstroDrop · Daily Forecast
               </Text>
             </Row>
           </Column>
@@ -118,7 +118,7 @@ const DailyHoroscopeWidget = createWidget<DailyHoroscopeWidgetProps>(
     signName: 'AstroDrop',
     streak: 0,
     moonSummary: '🌙 Lunar Sky',
-    teaserLine: 'Your daily cosmic forecast is ready — tap to reveal your full reading...',
+    teaserLine: 'Open AstroDrop once to load today’s personalized forecast.',
     deepLinkUrl: 'astrodrop://today?from=widget',
   }
 );

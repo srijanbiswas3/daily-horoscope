@@ -15,14 +15,50 @@ const ALLOWED_SIGNS = new Set([
   "pisces",
 ]);
 
-function resolveReadingDate(dayParam?: string | null): string {
+function resolveReadingDate(
+  period: "daily" | "weekly" | "monthly",
+  dayParam?: string | null
+): { readingDate: string; dateLabel: string; promptWindow: string } {
   const now = new Date();
+  if (period === "weekly") {
+    const dayOfWeek = now.getUTCDay(); // 0 = Sun, 1 = Mon, ...
+    const diffToMonday = dayOfWeek === 0 ? -6 : 1 - dayOfWeek;
+    const monday = new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), now.getUTCDate() + diffToMonday));
+    const sunday = new Date(Date.UTC(monday.getUTCFullYear(), monday.getUTCMonth(), monday.getUTCDate() + 6));
+    const iso = monday.toISOString().slice(0, 10);
+    const fmt = (d: Date) => d.toLocaleDateString("en-US", { month: "short", day: "numeric", timeZone: "UTC" });
+    return {
+      readingDate: iso,
+      dateLabel: iso,
+      promptWindow: `the week of ${fmt(monday)}–${fmt(sunday)}, ${sunday.getUTCFullYear()}`,
+    };
+  }
+  if (period === "monthly") {
+    const first = new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), 1));
+    const iso = first.toISOString().slice(0, 10);
+    return {
+      readingDate: iso,
+      dateLabel: iso.slice(0, 7),
+      promptWindow: first.toLocaleDateString("en-US", { month: "long", year: "numeric", timeZone: "UTC" }),
+    };
+  }
   if (dayParam === "yesterday") {
     now.setUTCDate(now.getUTCDate() - 1);
   } else if (dayParam === "tomorrow") {
     now.setUTCDate(now.getUTCDate() + 1);
   }
-  return now.toISOString().slice(0, 10);
+  const iso = now.toISOString().slice(0, 10);
+  return {
+    readingDate: iso,
+    dateLabel: iso,
+    promptWindow: now.toLocaleDateString("en-US", {
+      weekday: "long",
+      month: "long",
+      day: "numeric",
+      year: "numeric",
+      timeZone: "UTC",
+    }),
+  };
 }
 
 function getSupabaseServiceHeaders(
@@ -44,7 +80,9 @@ async function generateWithAi(params: {
   system: "vedic" | "western";
   period: "daily" | "weekly" | "monthly";
   readingDate: string;
+  promptWindow: string;
   language: string;
+  siblingReadings?: Array<{ period: string; text: string }>;
   groqKey?: string;
   geminiKey?: string;
   openaiKey?: string;
@@ -52,8 +90,8 @@ async function generateWithAi(params: {
   const errors: string[] = [];
   const systemTone =
     params.system === "vedic"
-      ? "Vedic (Sidereal Lahiri / Jyotish) perspective referencing Rashi energy, karma, and mindful timing"
-      : "Western (Tropical) astrology perspective referencing Sun/planetary transits, mindset, and relationships";
+      ? "Vedic (Sidereal Lahiri / Jyotish) perspective grounded in practical mood, timing, and self-awareness"
+      : "Western (Tropical) astrology perspective grounded in practical mood, relationships, and mindset";
 
   const langRule =
     params.language === "hi"
@@ -66,16 +104,26 @@ async function generateWithAi(params: {
       ? "Write the response in natural Tamil (தமிழ்), keeping the Zodiac sign name in English."
       : params.language === "gu"
       ? "Write the response in natural Gujarati (ગુજરાતી), keeping the Zodiac sign name in English."
-      : "Write the response in English.";
+      : "Write the response in English. Optionally weave in at most ONE light modern slang phrase ONLY if it feels effortless (like 'aura farming', 'clocking it', 'standing on business', 'low-key', or 'green flag') — never stack slang, never force it, and never mention generational labels.";
 
   const periodStructure =
     params.period === "weekly"
-      ? "Structure as a weekly arc: state the core theme of the week, mention a mid-week turning point, and close with a practical weekend tip."
+      ? "FOCUS: 7-day social, teamwork, and pacing arc ONLY. Contrast early week momentum, a mid-week shift (Wed-Thu), and a concrete weekend recharge/relationship moment. Do NOT give today-only tips or broad month-long career prophecies."
       : params.period === "monthly"
-      ? "Structure as a monthly outlook: cover the big-picture month shift, one growth opportunity (career/relationships), and one pacing/caution reminder. Never sound like a daily note."
-      : "Structure as today-only guidance: state today’s vibe, then give one concrete 30-second action or timing tip for today.";
+      ? "FOCUS: Big-picture 30-day chapter ONLY. Contrast the first half vs. second half of the month, highlight one growth area (ambition, boundaries, or creative direction), and warn of one monthly pacing trap (like overcommitting). Do NOT mention 'today', 'this week', or daily habits/errands."
+      : "FOCUS: Today's immediate micro-moments ONLY. Describe today's emotional vibe/energy right now, one quick interaction or moment to watch for today, and one concrete 2-minute action you can do before tonight. Do NOT discuss the whole week, month, or long-term karma cycles.";
 
-  const prompt = `Write a concise, engaging ${params.period} horoscope for ${params.sign.toUpperCase()} for ${params.readingDate} using a ${systemTone}. ${periodStructure} ${langRule} STRICT GUARDRAILS: No medical, legal, financial, death, or fear-based predictions. Keep it 3-4 sentences (55-85 words), grounded, relatable, modern, and practical. No markdown, no bullet points, no hashtags.`;
+  const antiRepeatBlock =
+    params.siblingReadings && params.siblingReadings.length > 0
+      ? ` ANTI-REPETITION (CRITICAL): Other tabs already cover the items below—do NOT repeat their main topic, planet, metaphor, advice, or wording: ${params.siblingReadings
+          .map((s) => `[${s.period}]: "${s.text.slice(0, 260)}"`)
+          .join(" | ")}`
+      : "";
+
+  const bannedPhrases =
+    'AVOID CLICHÉS: Do NOT use generic filler phrases like "mindful timing", "streamline communication", "align your actions", "lunar hour", "karmic rhythm", or "double-check messages".';
+
+  const prompt = `Write a concise, engaging ${params.period} horoscope for ${params.sign.toUpperCase()} covering ${params.promptWindow} using a ${systemTone}. ${periodStructure}${antiRepeatBlock} ${bannedPhrases} PERSONAL VOICE: Speak directly to one reader in warm second-person ("you" / "your"), like a thoughtful friend. Do NOT address the reader by their zodiac sign name or Sanskrit Rashi name (never write "Aries, today...", "Aquarius,...", "Kumbha Rashi", "the Pisces rashi feels...", or "dear Leo") — use the sign's energy behind the scenes instead so naming stays consistent across Daily, Weekly, and Monthly. If a sign must be referenced astrologically, use the English sign name only. Start naturally (e.g., "Today," for daily, "This week," for weekly, "This month," for monthly). ${langRule} STRICT GUARDRAILS: No medical, legal, financial, death, or fear-based predictions. Keep it 3-4 sentences (55-85 words), grounded, relatable, modern, and practical. No markdown, no bullet points, no hashtags.`;
 
   if (params.groqKey) {
     const models = [
@@ -271,7 +319,10 @@ Deno.serve(async (req: Request) => {
     rawPeriod === "weekly" || rawPeriod === "monthly" ? rawPeriod : "daily";
   const rawLang = url.searchParams.get("lang") ?? "";
   const language = ["en", "hi", "bn", "mr", "ta", "gu"].includes(rawLang) ? rawLang : "en";
-  const readingDate = resolveReadingDate(url.searchParams.get("day"));
+  const { readingDate, dateLabel, promptWindow } = resolveReadingDate(
+    period,
+    url.searchParams.get("day")
+  );
 
   const supabaseUrl = Deno.env.get("SUPABASE_URL")?.trim();
   const serviceKey = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")?.trim();
@@ -300,7 +351,7 @@ Deno.serve(async (req: Request) => {
             commercialConfigured: true,
             cached: true,
             provider: hit.provider || "Cosmic Daily Engine",
-            dateLabel: readingDate,
+            dateLabel,
             readingText: hit.reading_text,
           });
         }
@@ -378,12 +429,39 @@ Deno.serve(async (req: Request) => {
 
     let diagnostic: string[] = [];
     if (!readingText && (groqKey || geminiKey || openaiKey)) {
+      let siblingReadings: Array<{ period: string; text: string }> = [];
+      if (supabaseUrl && serviceKey) {
+        try {
+          const sibRes = await fetch(
+            `${supabaseUrl.replace(/\/$/, "")}/rest/v1/daily_readings?select=period,reading_text&system=eq.${system}&sign=eq.${sign}&language=eq.${language}&period=neq.${period}&order=reading_date.desc&limit=6`,
+            { headers: getSupabaseServiceHeaders(serviceKey) }
+          );
+          if (sibRes.ok) {
+            const sibRows = (await sibRes.json()) as Array<{
+              period?: string;
+              reading_text?: string;
+            }>;
+            const seen = new Set<string>();
+            for (const row of sibRows) {
+              if (row.period && row.reading_text && !seen.has(row.period)) {
+                seen.add(row.period);
+                siblingReadings.push({ period: row.period, text: row.reading_text });
+              }
+            }
+          }
+        } catch {
+          // Non-fatal: proceed without sibling context
+        }
+      }
+
       const ai = await generateWithAi({
         sign,
         system,
         period,
         readingDate,
+        promptWindow,
         language,
+        siblingReadings,
         groqKey,
         geminiKey,
         openaiKey,
@@ -426,7 +504,7 @@ Deno.serve(async (req: Request) => {
       commercialConfigured: true,
       cached: false,
       provider,
-      dateLabel: readingDate,
+      dateLabel,
       readingText,
     });
   } catch (err) {

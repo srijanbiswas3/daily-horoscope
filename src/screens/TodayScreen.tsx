@@ -2,11 +2,9 @@ import { Ionicons } from '@expo/vector-icons';
 import React, { useCallback, useEffect, useRef, useState } from 'react';
 import {
   AppState,
-  Platform,
   Pressable,
   RefreshControl,
   ScrollView,
-  Share,
   StyleSheet,
   Text,
   View,
@@ -16,9 +14,11 @@ import { getHoroscopeReading } from '../api/horoscopeService';
 import { getPersonalizedChartData, PersonalizedChartData } from '../api/natalChartService';
 import { HoroscopePeriod, HoroscopeReading } from '../api/types';
 import { AskStarsCard } from '../components/AskStarsCard';
+import { AstrologyMemeCard } from '../components/AstrologyMemeCard';
 import { PlanetIcon } from '../components/CosmicIcons';
 import { HoroscopeCard } from '../components/HoroscopeCard';
 import { RetentionBar } from '../components/RetentionBar';
+import { ShareReadingData, ShareReadingModal } from '../components/ShareReadingModal';
 import { SignBadge } from '../components/SignBadge';
 import { ZodiacConstellation } from '../components/ZodiacConstellation';
 import { trackEvent } from '../services/analyticsService';
@@ -44,7 +44,8 @@ import {
   calculateSunSign,
   getMoonPhase,
 } from '../utils/astronomy';
-import { formatDisplayDate, getTimeGreeting, toLocalIsoDate } from '../utils/date';
+import { formatDisplayDate, formatHumanPeriodLabel, getTimeGreeting, toLocalIsoDate } from '../utils/date';
+import { personalizeReadingText } from '../utils/personalizeReading';
 import { getDestinyNumber, getLifePathNumber } from '../utils/numerology';
 import { getZodiacSignById, getZodiacSignFromDob, ZodiacSignId } from '../utils/zodiac';
 
@@ -103,7 +104,7 @@ export function TodayScreen({
   const [refreshing, setRefreshing] = useState<boolean>(false);
   const [error, setError] = useState<string | null>(null);
   const [rewardBanner, setRewardBanner] = useState<string | null>(null);
-  const [copiedNotice, setCopiedNotice] = useState(false);
+  const [shareReading, setShareReading] = useState<ShareReadingData | null>(null);
   const [stats, setStats] = useState<UserStats>({
     totalReadingsCount: 0,
     aiQuestionsCount: 0,
@@ -186,26 +187,32 @@ export function TodayScreen({
         setReading(result);
         setLoading(false);
         setRefreshing(false);
-        updateWidgetTeaser({
-          signName: sign.name,
-          streak: stats.currentStreak,
-          readingText: result.text,
-          moonSign: natalMoonSign,
-          risingSign: rising?.sign ?? null,
-          systemLabel: system === 'vedic' ? 'Vedic' : 'Western',
-        }).catch(() => { });
+        if (activeTimeframe.period === 'daily') {
+          updateWidgetTeaser({
+            signName: sign.name,
+            userName: profile.name,
+            streak: stats.currentStreak,
+            readingText: result.text,
+            moonSign: natalMoonSign,
+            risingSign: rising?.sign ?? null,
+            systemLabel: system === 'vedic' ? 'Vedic' : 'Western',
+          }).catch(() => { });
+        }
         trackEvent('reading_viewed', { period: activeTimeframe.period, sign: sign.id });
 
         const checkIn = await recordDailyReadingCheckIn(userId);
         setStats(checkIn.stats);
-        updateWidgetTeaser({
-          signName: sign.name,
-          streak: checkIn.stats.currentStreak,
-          readingText: result.text,
-          moonSign: natalMoonSign,
-          risingSign: rising?.sign ?? null,
-          systemLabel: system === 'vedic' ? 'Vedic' : 'Western',
-        }).catch(() => { });
+        if (activeTimeframe.period === 'daily') {
+          updateWidgetTeaser({
+            signName: sign.name,
+            userName: profile.name,
+            streak: checkIn.stats.currentStreak,
+            readingText: result.text,
+            moonSign: natalMoonSign,
+            risingSign: rising?.sign ?? null,
+            systemLabel: system === 'vedic' ? 'Vedic' : 'Western',
+          }).catch(() => { });
+        }
         if (checkIn.tokensEarned > 0) {
           trackEvent('streak_checkin', {
             streak: checkIn.stats.currentStreak,
@@ -341,29 +348,31 @@ export function TodayScreen({
     setStats(next);
   };
 
-  const handleShare = async () => {
+  const handleShare = () => {
     if (!reading || !sign) return;
     trackEvent('share_tapped', { sign: sign.id, period: activeTimeframe.period });
 
-    const bodyText =
+    const rawBody =
       aiInsight?.aiConfigured && aiInsight.vibeCheck
-        ? `${aiInsight.vibeCheck}${aiInsight.pun ? `\n\n✨ ${aiInsight.pun}` : ''}`
+        ? aiInsight.vibeCheck
         : reading.text;
 
-    const shareMessage = `${sign.symbol} ${sign.name} (${activeTimeframe.label})\n\n${bodyText}\n\n— AstroDrop`;
+    const personalizedBody = personalizeReadingText(rawBody, {
+      userName: profile?.name,
+      signName: sign.name,
+      period: activeTimeframe.period,
+    });
 
-    if (Platform.OS === 'web' && typeof navigator !== 'undefined' && navigator.clipboard) {
-      try {
-        await navigator.clipboard.writeText(shareMessage);
-        setCopiedNotice(true);
-        setTimeout(() => setCopiedNotice(false), 2500);
-        return;
-      } catch {
-        // fallback to Share API
-      }
-    }
-
-    await Share.share({ message: shareMessage }).catch(() => { });
+    setShareReading({
+      signId: sign.id,
+      signName: sign.name,
+      signSymbol: sign.symbol,
+      periodLabel: activeTimeframe.label,
+      dateLabel: formatHumanPeriodLabel(reading.dateLabel, reading.period),
+      readingText: personalizedBody,
+      pun: aiInsight?.aiConfigured ? aiInsight.pun ?? null : null,
+      userName: profile?.name,
+    });
   };
 
   if (!profile || !sign) {
@@ -598,7 +607,7 @@ export function TodayScreen({
           >
             <Ionicons name="share-outline" size={16} color={theme.accent} />
             <Text style={[styles.shareText, { color: theme.accent }]}>
-              {copiedNotice ? 'Copied!' : 'Share'}
+              Share
             </Text>
           </Pressable>
         ) : null}
@@ -611,6 +620,8 @@ export function TodayScreen({
         loading={loading}
         error={error}
         onRetry={() => loadReading(true)}
+        userName={profile.name}
+        signName={sign.name}
       />
 
       {rewardBanner ? (
@@ -641,6 +652,18 @@ export function TodayScreen({
           onQuestionAsked={handleQuestionAsked}
         />
       ) : null}
+
+      <AstrologyMemeCard
+        signId={sign.id}
+        signName={sign.name}
+        rulingPlanet={sign.rulingPlanet}
+      />
+
+      <ShareReadingModal
+        visible={Boolean(shareReading)}
+        data={shareReading}
+        onClose={() => setShareReading(null)}
+      />
     </ScrollView>
   );
 }

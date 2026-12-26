@@ -14,6 +14,10 @@ import { CosmicTokenIcon } from '../components/CosmicIcons';
 import { DobField } from '../components/DobField';
 import { HoroscopeCard } from '../components/HoroscopeCard';
 import { InfoTooltipButton } from '../components/InfoTooltipButton';
+import {
+  ShareCompatibilityData,
+  ShareCompatibilityModal,
+} from '../components/ShareCompatibilityModal';
 import { SignBadge } from '../components/SignBadge';
 import { ZodiacConstellation } from '../components/ZodiacConstellation';
 import { ZodiacGlyph } from '../components/ZodiacGlyph';
@@ -27,12 +31,12 @@ import { useLanguage } from '../context/LanguageContext';
 import { COLORS } from '../theme/colors';
 import { FONTS } from '../theme/fonts';
 import { useCosmicTheme } from '../theme/ThemeContext';
-import { getMoonPhase } from '../utils/astronomy';
 import {
   getMulankCompatibility,
   getSignCompatibility,
   SignGender,
 } from '../utils/compatibility';
+import { calculateKundliMatch } from '../utils/kundliMatch';
 import { getMulankNumber } from '../utils/numerology';
 import { ORDERED_ZODIAC_SIGNS, ZodiacSignId, ZodiacSignInfo } from '../utils/zodiac';
 
@@ -67,7 +71,7 @@ export function ExploreScreen({
   const [reading, setReading] = useState<HoroscopeReading | null>(null);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
-  const [compatMode, setCompatMode] = useState<'zodiac' | 'mulank'>('zodiac');
+  const [compatMode, setCompatMode] = useState<'zodiac' | 'mulank' | 'kundli'>('zodiac');
   const [signA, setSignA] = useState<ZodiacSignId>('aries');
   const [signB, setSignB] = useState<ZodiacSignId>('leo');
   const [dobA, setDobA] = useState<string>(userDob || '1998-05-15');
@@ -75,6 +79,7 @@ export function ExploreScreen({
   const [genderA, setGenderA] = useState<SignGender>('male');
   const [genderB, setGenderB] = useState<SignGender>('female');
   const [pickingSlot, setPickingSlot] = useState<'A' | 'B' | null>(null);
+  const [shareCompat, setShareCompat] = useState<ShareCompatibilityData | null>(null);
   const modalScrollRef = useRef<React.ComponentRef<typeof ScrollView>>(null);
 
   useEffect(() => {
@@ -83,8 +88,9 @@ export function ExploreScreen({
 
   const mulankAInfo = getMulankNumber(dobA);
   const mulankBInfo = getMulankNumber(dobB);
+  const kundliMatch =
+    compatMode === 'kundli' ? calculateKundliMatch({ dobA, dobB }) : null;
 
-  const moonPhase = getMoonPhase();
   const compatibility =
     compatMode === 'zodiac'
       ? getSignCompatibility(
@@ -105,6 +111,8 @@ export function ExploreScreen({
   const currentPairKey =
     compatMode === 'zodiac'
       ? `${signA}|${signB}`
+      : compatMode === 'kundli'
+      ? `kundli:${dobA}|${dobB}`
       : `mulank:${mulankAInfo.number}|${mulankBInfo.number}`;
   const isCurrentPairUnlocked = isPremium || unlockedPairs.includes(currentPairKey);
 
@@ -177,22 +185,14 @@ export function ExploreScreen({
           </Text>
         </View>
 
-        <View style={styles.moonBanner}>
-          <Text style={styles.moonEmoji}>{moonPhase.emoji}</Text>
-          <View style={styles.moonTextBlock}>
-            <Text style={styles.moonTitle}>{t.explore.lunarPhase}: {moonPhase.name}</Text>
-            <Text style={styles.moonSubtitle}>
-              {moonPhase.illuminationPct}% {t.explore.illuminatedTonight}
-            </Text>
-          </View>
-        </View>
-
         <View style={styles.compatCard}>
           <View style={styles.compatHeader}>
             <View style={styles.compatTitleRow}>
               <Text style={styles.compatTitle}>
                 {compatMode === 'zodiac'
                   ? t.explore.signCompat
+                  : compatMode === 'kundli'
+                  ? 'Kundli Guna Milan'
                   : system === 'western'
                   ? t.explore.birthNoCompat
                   : t.explore.mulankCompat}
@@ -201,8 +201,8 @@ export function ExploreScreen({
                 title="Compatibility Modes"
                 message={
                   system === 'western'
-                    ? 'Compare any two Zodiac signs by element & modality, or enter birth dates to match Birth Numbers (1–9) with optional gender polarity.'
-                    : 'Compare any two Zodiac signs by element & modality, or enter birth dates to match Mulank (1–9) Graha Maitri compatibility.'
+                    ? 'Compare any two Zodiac signs, Birth Numbers (1–9), or run a Vedic 36-Guna Ashta-Koota Kundli match from birthdates.'
+                    : 'Compare any two Zodiac signs, Mulank (1–9) Graha Maitri, or run a classical 36-Guna Ashta-Koota Kundli match from birthdates.'
                 }
               />
             </View>
@@ -213,7 +213,9 @@ export function ExploreScreen({
                   { color: theme.accent, backgroundColor: theme.accentSoft },
                 ]}
               >
-                {compatibility.score}{t.explore.matchSuffix}
+                {compatMode === 'kundli' && kundliMatch
+                  ? `${kundliMatch.totalScore}/36 Gunas`
+                  : `${compatibility.score}${t.explore.matchSuffix}`}
               </Text>
             ) : (
               <View
@@ -273,6 +275,27 @@ export function ExploreScreen({
                 {system === 'western' ? t.explore.birthNumberTab : t.explore.mulankTab}
               </Text>
             </Pressable>
+            <Pressable
+              accessibilityRole="button"
+              accessibilityLabel="Kundli 36-Guna Matching"
+              style={[
+                styles.compatModePill,
+                compatMode === 'kundli' && { backgroundColor: theme.accent },
+              ]}
+              onPress={() => {
+                setCompatMode('kundli');
+                setPickingSlot(null);
+              }}
+            >
+              <Text
+                style={[
+                  styles.compatModeText,
+                  compatMode === 'kundli' && { color: theme.bg, fontWeight: '800' },
+                ]}
+              >
+                Kundli (36)
+              </Text>
+            </Pressable>
           </View>
 
           {compatMode === 'zodiac' ? (
@@ -324,6 +347,30 @@ export function ExploreScreen({
                   color={theme.accent}
                 />
               </Pressable>
+            </View>
+          ) : compatMode === 'kundli' ? (
+            <View style={styles.mulankDobWrap}>
+              <DobField
+                label={
+                  kundliMatch
+                    ? `Person 1 Birthdate → ${kundliMatch.personA.rashi} · ${kundliMatch.personA.nakshatra} (P${kundliMatch.personA.pada})`
+                    : 'Person 1 Birthdate'
+                }
+                valueIso={dobA}
+                onChangeIso={setDobA}
+              />
+              <DobField
+                label={
+                  kundliMatch
+                    ? `Person 2 Birthdate → ${kundliMatch.personB.rashi} · ${kundliMatch.personB.nakshatra} (P${kundliMatch.personB.pada})`
+                    : 'Person 2 Birthdate'
+                }
+                valueIso={dobB}
+                onChangeIso={setDobB}
+              />
+              <Text style={styles.kundliNoteText}>
+                Uses sidereal Lahiri Moon (approx. noon). For exact Nakshatra boundaries, verify with birth time.
+              </Text>
             </View>
           ) : (
             <View style={styles.mulankDobWrap}>
@@ -493,12 +540,216 @@ export function ExploreScreen({
           ) : null}
 
           {isCurrentPairUnlocked ? (
+            compatMode === 'kundli' && kundliMatch ? (
+              <>
+                <Text style={styles.compatHeadline}>
+                  {kundliMatch.verdict} · {kundliMatch.totalScore}/36 Gunas
+                </Text>
+                <Text style={styles.compatBody}>{kundliMatch.summary}</Text>
+
+                <View style={styles.kootaTable}>
+                  {kundliMatch.kootas.map((k) => {
+                    const pct = k.max > 0 ? Math.round((k.score / k.max) * 100) : 0;
+                    const toneColor =
+                      pct >= 70 ? '#34D399' : pct <= 25 ? '#F87171' : theme.accent;
+                    return (
+                      <View key={k.key} style={styles.kootaRow}>
+                        <View style={styles.kootaRowTop}>
+                          <Text style={styles.kootaName}>{k.name}</Text>
+                          <Text style={styles.kootaMeaning} numberOfLines={1}>
+                            {k.meaning}
+                          </Text>
+                          <Text style={[styles.kootaScore, { color: toneColor }]}>
+                            {k.score}/{k.max}
+                          </Text>
+                        </View>
+                        <View style={styles.bondTrack}>
+                          <View
+                            style={[
+                              styles.bondFill,
+                              { width: `${pct}%`, backgroundColor: toneColor },
+                            ]}
+                          />
+                        </View>
+                      </View>
+                    );
+                  })}
+                </View>
+
+                {kundliMatch.doshas.length > 0 ? (
+                  <View style={styles.redFlagBox}>
+                    <View style={styles.flagHeader}>
+                      <Ionicons name="information-circle" size={14} color="#F87171" />
+                      <Text style={styles.redFlagTitle}>Koota Notes</Text>
+                    </View>
+                    {kundliMatch.doshas.map((d) => (
+                      <Text key={d} style={styles.flagItemText}>
+                        • {d}
+                      </Text>
+                    ))}
+                  </View>
+                ) : null}
+
+                <Pressable
+                  accessibilityRole="button"
+                  accessibilityLabel="Share Kundli match as a social card"
+                  style={[
+                    styles.shareCompatBtn,
+                    {
+                      borderColor: theme.accentBorder,
+                      backgroundColor: theme.accentSoft,
+                    },
+                  ]}
+                  onPress={() =>
+                    setShareCompat({
+                      pairKey: currentPairKey,
+                      labelA: `${kundliMatch.personA.rashi} (${kundliMatch.personA.nakshatra})`,
+                      labelB: `${kundliMatch.personB.rashi} (${kundliMatch.personB.nakshatra})`,
+                      score: kundliMatch.percentage,
+                      headline: `${kundliMatch.totalScore}/36 Gunas · ${kundliMatch.verdict}`,
+                      strengths: kundliMatch.summary,
+                      greenFlags: kundliMatch.greenFlags,
+                      redFlags: kundliMatch.redFlags,
+                      bestDateIdea: kundliMatch.bestDateIdea,
+                    })
+                  }
+                >
+                  <Ionicons name="share-social-outline" size={15} color={theme.accent} />
+                  <Text style={[styles.shareCompatText, { color: theme.accent }]}>
+                    Share Kundli card
+                  </Text>
+                </Pressable>
+              </>
+            ) : (
             <>
               <Text style={styles.compatHeadline}>{compatibility.headline}</Text>
               <Text style={styles.compatBody}>{compatibility.strengths}</Text>
               {compatibility.genderDynamic ? (
                 <Text style={styles.compatBody}>{compatibility.genderDynamic}</Text>
               ) : null}
+
+              <View style={styles.bondGrid}>
+                {compatibility.bondScores.map((bond) => (
+                  <View key={bond.key} style={styles.bondTile}>
+                    <View style={styles.bondTileTop}>
+                      <Text style={styles.bondLabel}>
+                        {bond.emoji} {bond.label}
+                      </Text>
+                      <Text style={[styles.bondScore, { color: theme.accent }]}>
+                        {bond.score}%
+                      </Text>
+                    </View>
+                    <View style={styles.bondTrack}>
+                      <View
+                        style={[
+                          styles.bondFill,
+                          {
+                            width: `${bond.score}%`,
+                            backgroundColor: theme.accent,
+                          },
+                        ]}
+                      />
+                    </View>
+                    {bond.note ? (
+                      <Text style={styles.bondNote} numberOfLines={2}>
+                        {bond.note}
+                      </Text>
+                    ) : null}
+                  </View>
+                ))}
+              </View>
+
+              <View style={styles.flagsGrid}>
+                <View style={styles.greenFlagBox}>
+                  <View style={styles.flagHeader}>
+                    <Ionicons name="checkmark-circle" size={14} color="#34D399" />
+                    <Text style={styles.greenFlagTitle}>
+                      {language === 'hi'
+                        ? 'ग्रीन फ्लैग'
+                        : language === 'bn'
+                        ? 'গ্রিন ফ্ল্যাগ'
+                        : language === 'mr'
+                        ? 'ग्रीन फ्लॅग'
+                        : language === 'ta'
+                        ? 'கிரீன் ஃபிளாக்'
+                        : language === 'gu'
+                        ? 'ગ્રીન ફ્લેગ'
+                        : 'Green Flags'}
+                    </Text>
+                  </View>
+                  {compatibility.greenFlags.map((flag) => (
+                    <Text key={flag} style={styles.flagItemText}>
+                      • {flag}
+                    </Text>
+                  ))}
+                </View>
+
+                <View style={styles.redFlagBox}>
+                  <View style={styles.flagHeader}>
+                    <Ionicons name="warning" size={14} color="#F87171" />
+                    <Text style={styles.redFlagTitle}>
+                      {language === 'hi'
+                        ? 'रेड फ्लैग'
+                        : language === 'bn'
+                        ? 'রেড ফ্ল্যাগ'
+                        : language === 'mr'
+                        ? 'रेड फ्लॅग'
+                        : language === 'ta'
+                        ? 'ரெட் ஃபிளாக்'
+                        : language === 'gu'
+                        ? 'રેડ ફ્લેગ'
+                        : 'Red Flags'}
+                    </Text>
+                  </View>
+                  {compatibility.redFlags.map((flag) => (
+                    <Text key={flag} style={styles.flagItemText}>
+                      • {flag}
+                    </Text>
+                  ))}
+                </View>
+              </View>
+
+              <View style={styles.compatExtraBox}>
+                <View style={styles.compatExtraRow}>
+                  <Ionicons name="sparkles-outline" size={14} color={theme.accent} />
+                  <Text style={styles.compatExtraText}>
+                    <Text style={styles.compatExtraLabel}>
+                      {language === 'hi'
+                        ? 'बेस्ट डेट: '
+                        : language === 'bn'
+                        ? 'সেরা ডেট: '
+                        : language === 'mr'
+                        ? 'बेस्ट डेट: '
+                        : language === 'ta'
+                        ? 'சிறந்த டேட்: '
+                        : language === 'gu'
+                        ? 'બેસ્ટ ડેટ: '
+                        : 'Best date: '}
+                    </Text>
+                    {compatibility.bestDateIdea}
+                  </Text>
+                </View>
+                <View style={styles.compatExtraRow}>
+                  <Ionicons name="chatbubble-ellipses-outline" size={14} color={theme.accent} />
+                  <Text style={styles.compatExtraText}>
+                    <Text style={styles.compatExtraLabel}>
+                      {language === 'hi'
+                        ? 'अनबन का अंदाज़: '
+                        : language === 'bn'
+                        ? 'মতভেদের ধরন: '
+                        : language === 'mr'
+                        ? 'वादाची पद्धत: '
+                        : language === 'ta'
+                        ? 'கருத்து வேறுபாடு: '
+                        : language === 'gu'
+                        ? 'મતભેદની રીત: '
+                        : 'How you clash: '}
+                    </Text>
+                    {compatibility.conflictStyle}
+                  </Text>
+                </View>
+              </View>
+
               <Text style={styles.compatWatch}>
                 {language === 'hi'
                   ? 'सावधानी: '
@@ -513,7 +764,48 @@ export function ExploreScreen({
                   : 'Watch out: '}
                 {compatibility.watchOut}
               </Text>
+
+              <Pressable
+                accessibilityRole="button"
+                accessibilityLabel="Share compatibility match as a social card"
+                style={[
+                  styles.shareCompatBtn,
+                  {
+                    borderColor: theme.accentBorder,
+                    backgroundColor: theme.accentSoft,
+                  },
+                ]}
+                onPress={() => {
+                  const signObjA = ORDERED_ZODIAC_SIGNS.find((s) => s.id === signA);
+                  const signObjB = ORDERED_ZODIAC_SIGNS.find((s) => s.id === signB);
+                  const labelPrefix = system === 'western' ? 'Birth No.' : 'Mulank';
+                  setShareCompat({
+                    pairKey: currentPairKey,
+                    labelA:
+                      compatMode === 'zodiac'
+                        ? `${signObjA?.symbol ?? ''} ${signObjA?.name ?? signA}`.trim()
+                        : `${labelPrefix} ${mulankAInfo.number}`,
+                    labelB:
+                      compatMode === 'zodiac'
+                        ? `${signObjB?.symbol ?? ''} ${signObjB?.name ?? signB}`.trim()
+                        : `${labelPrefix} ${mulankBInfo.number}`,
+                    score: compatibility.score,
+                    headline: compatibility.headline,
+                    strengths: compatibility.strengths,
+                    greenFlags: compatibility.greenFlags,
+                    redFlags: compatibility.redFlags,
+                    bestDateIdea: compatibility.bestDateIdea,
+                    bondScores: compatibility.bondScores,
+                  });
+                }}
+              >
+                <Ionicons name="share-social-outline" size={15} color={theme.accent} />
+                <Text style={[styles.shareCompatText, { color: theme.accent }]}>
+                  Share match card
+                </Text>
+              </Pressable>
             </>
+            )
           ) : (
             <View style={styles.compatGateActions}>
               <Text style={styles.compatGateHint}>
@@ -730,6 +1022,12 @@ export function ExploreScreen({
           </View>
         </View>
       </Modal>
+
+      <ShareCompatibilityModal
+        visible={Boolean(shareCompat)}
+        data={shareCompat}
+        onClose={() => setShareCompat(null)}
+      />
     </View>
   );
 }
@@ -756,32 +1054,6 @@ const styles = StyleSheet.create({
   },
   subtitle: {
     fontSize: 14,
-    color: COLORS.textSecondary,
-  },
-  moonBanner: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 12,
-    backgroundColor: COLORS.surface,
-    borderWidth: 1,
-    borderColor: COLORS.border,
-    borderRadius: 16,
-    padding: 14,
-  },
-  moonEmoji: {
-    fontSize: 28,
-  },
-  moonTextBlock: {
-    flex: 1,
-    gap: 2,
-  },
-  moonTitle: {
-    fontSize: 15,
-    fontWeight: '700',
-    color: COLORS.textPrimary,
-  },
-  moonSubtitle: {
-    fontSize: 13,
     color: COLORS.textSecondary,
   },
   compatCard: {
@@ -1019,6 +1291,172 @@ const styles = StyleSheet.create({
     fontSize: 12,
     lineHeight: 18,
     color: COLORS.textMuted,
+  },
+  flagsGrid: {
+    gap: 8,
+    marginTop: 2,
+  },
+  bondGrid: {
+    flexDirection: 'row',
+    flexWrap: 'wrap',
+    gap: 8,
+    marginTop: 2,
+  },
+  bondTile: {
+    width: '48.5%',
+    flexGrow: 1,
+    backgroundColor: COLORS.surfaceAlt,
+    borderWidth: 1,
+    borderColor: COLORS.border,
+    borderRadius: 12,
+    padding: 10,
+    gap: 5,
+  },
+  bondTileTop: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    gap: 4,
+  },
+  bondLabel: {
+    fontSize: 12,
+    fontWeight: '700',
+    color: COLORS.textPrimary,
+  },
+  bondScore: {
+    fontSize: 12.5,
+    fontWeight: '800',
+  },
+  bondTrack: {
+    height: 5,
+    borderRadius: 999,
+    backgroundColor: 'rgba(255,255,255,0.1)',
+    overflow: 'hidden',
+  },
+  bondFill: {
+    height: '100%',
+    borderRadius: 999,
+  },
+  bondNote: {
+    fontSize: 11,
+    lineHeight: 15,
+    color: COLORS.textMuted,
+  },
+  kundliNoteText: {
+    fontSize: 11.5,
+    lineHeight: 16,
+    color: COLORS.textMuted,
+    fontStyle: 'italic',
+  },
+  kootaTable: {
+    backgroundColor: COLORS.surfaceAlt,
+    borderWidth: 1,
+    borderColor: COLORS.border,
+    borderRadius: 12,
+    padding: 12,
+    gap: 10,
+  },
+  kootaRow: {
+    gap: 4,
+  },
+  kootaRowTop: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 8,
+  },
+  kootaName: {
+    fontSize: 12.5,
+    fontWeight: '700',
+    color: COLORS.textPrimary,
+    minWidth: 82,
+  },
+  kootaMeaning: {
+    flex: 1,
+    fontSize: 11,
+    color: COLORS.textMuted,
+  },
+  kootaScore: {
+    fontSize: 12,
+    fontWeight: '800',
+    minWidth: 32,
+    textAlign: 'right',
+  },
+  greenFlagBox: {
+    backgroundColor: 'rgba(52, 211, 153, 0.1)',
+    borderWidth: 1,
+    borderColor: 'rgba(52, 211, 153, 0.28)',
+    borderRadius: 12,
+    padding: 11,
+    gap: 4,
+  },
+  redFlagBox: {
+    backgroundColor: 'rgba(248, 113, 113, 0.1)',
+    borderWidth: 1,
+    borderColor: 'rgba(248, 113, 113, 0.28)',
+    borderRadius: 12,
+    padding: 11,
+    gap: 4,
+  },
+  flagHeader: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 6,
+    marginBottom: 2,
+  },
+  greenFlagTitle: {
+    fontSize: 12,
+    fontWeight: '700',
+    color: '#34D399',
+    textTransform: 'uppercase',
+    letterSpacing: 0.5,
+  },
+  redFlagTitle: {
+    fontSize: 12,
+    fontWeight: '700',
+    color: '#F87171',
+    textTransform: 'uppercase',
+    letterSpacing: 0.5,
+  },
+  flagItemText: {
+    fontSize: 13,
+    lineHeight: 18,
+    color: COLORS.textPrimary,
+  },
+  compatExtraBox: {
+    backgroundColor: COLORS.surfaceAlt,
+    borderRadius: 12,
+    padding: 11,
+    gap: 7,
+  },
+  compatExtraRow: {
+    flexDirection: 'row',
+    alignItems: 'flex-start',
+    gap: 7,
+  },
+  compatExtraText: {
+    flex: 1,
+    fontSize: 13,
+    lineHeight: 18,
+    color: COLORS.textSecondary,
+  },
+  compatExtraLabel: {
+    fontWeight: '700',
+    color: COLORS.textPrimary,
+  },
+  shareCompatBtn: {
+    alignSelf: 'flex-start',
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 6,
+    borderWidth: 1,
+    borderRadius: 999,
+    paddingHorizontal: 13,
+    paddingVertical: 7,
+    marginTop: 2,
+  },
+  shareCompatText: {
+    fontSize: 12.5,
+    fontWeight: '700',
   },
   sectionHeading: {
     fontSize: 15,

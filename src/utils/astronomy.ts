@@ -195,14 +195,14 @@ export function calculateSunSign(params: {
 }
 
 /**
- * Computes approximate Moon Sign from DOB and optional birth time
- * using Meeus lunar ecliptic longitude main terms (supports Tropical & Sidereal Lahiri).
+ * Computes normalized Moon ecliptic longitude (0..360°) using Meeus main terms.
+ * Supports Tropical ('western') and Sidereal Lahiri ('vedic').
  */
-export function calculateMoonSign(params: {
+export function calculateMoonLongitude(params: {
   dobIso: string;
   birthTime?: string;
   system?: 'vedic' | 'western';
-}): { sign: string; degree: number } | null {
+}): number | null {
   if (!/^\d{4}-\d{2}-\d{2}$/.test(params.dobIso)) {
     return null;
   }
@@ -240,7 +240,22 @@ export function calculateMoonSign(params: {
 
   const lonDeg =
     params.system === 'vedic' ? rawLonDeg - getLahiriAyanamsa(jd) : rawLonDeg;
-  const normLon = ((lonDeg % 360) + 360) % 360;
+  return ((lonDeg % 360) + 360) % 360;
+}
+
+/**
+ * Computes approximate Moon Sign from DOB and optional birth time
+ * using Meeus lunar ecliptic longitude main terms (supports Tropical & Sidereal Lahiri).
+ */
+export function calculateMoonSign(params: {
+  dobIso: string;
+  birthTime?: string;
+  system?: 'vedic' | 'western';
+}): { sign: string; degree: number } | null {
+  const normLon = calculateMoonLongitude(params);
+  if (normLon === null) {
+    return null;
+  }
   const signIdx = Math.floor(normLon / 30) % 12;
   const degree = Number((normLon % 30).toFixed(1));
   return {

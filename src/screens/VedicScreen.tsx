@@ -54,18 +54,18 @@ export function VedicScreen({
   const { language, t } = useLanguage();
   const [insights, setInsights] = useState<VedicInsights | null>(null);
   const [doshaPeekUnlocked, setDoshaPeekUnlocked] = useState(false);
-  const todayIso = toLocalIsoDate(new Date());
 
   useEffect(() => {
     if (isPremium) return;
     loadUnlockedTargets('dosha_reveal', userId)
       .then((list) => {
-        if (list.includes(todayIso)) {
+        // Any prior dosha_reveal row honors the one-time 2nd-dosha unlock.
+        if (list.length > 0) {
           setDoshaPeekUnlocked(true);
         }
       })
       .catch(() => { });
-  }, [userId, isPremium, todayIso]);
+  }, [userId, isPremium]);
   const [loading, setLoading] = useState(Boolean(profile));
   const [refreshing, setRefreshing] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -83,7 +83,8 @@ export function VedicScreen({
 
       try {
         const data = await getVedicChartInsights(profile.dob, profile.birthTime, {
-          includePremiumInsights: isPremium || doshaPeekUnlocked,
+          includePremiumInsights: isPremium,
+          includeSecondDosha: doshaPeekUnlocked,
           language,
         });
         setInsights(data);
@@ -98,11 +99,15 @@ export function VedicScreen({
   );
 
   const handlePeekDoshaWithTokens = async () => {
+    if (doshaPeekUnlocked) {
+      onOpenUpgrade();
+      return;
+    }
     if (!onSpendToken || tokensBalance < 5) {
       onOpenUpgrade();
       return;
     }
-    const ok = await onSpendToken(5, 'dosha_reveal', todayIso);
+    const ok = await onSpendToken(5, 'dosha_reveal', 'dosha_2');
     if (ok) {
       setDoshaPeekUnlocked(true);
     } else {

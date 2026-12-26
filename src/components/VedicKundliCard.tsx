@@ -16,6 +16,7 @@ import { useAstrologySystem } from '../context/AstrologyContext';
 import { useLanguage } from '../context/LanguageContext';
 import { COLORS } from '../theme/colors';
 import { useCosmicTheme } from '../theme/ThemeContext';
+import { VARGA_CHARTS, VargaChartId } from '../utils/divisionalCharts';
 import { EnragingSunFlare, PlanetIcon, PlanetIconId } from './CosmicIcons';
 
 interface VedicKundliCardProps {
@@ -307,8 +308,10 @@ function WesternNatalWheelSvg({
         />
 
         {houses.map((house, idx) => {
-          const startDeg = idx * 30 - 90;
-          const midDeg = startDeg + 15;
+          // Standard Western wheel starts Aries at 9 o'clock (180°) and runs counter-clockwise.
+          // In SVG (+Y down), decreasing angle rotates counter-clockwise: 180° -> 90° -> 0° -> -90°.
+          const startDeg = 180 - idx * 30;
+          const midDeg = startDeg - 15;
           const startRad = (startDeg * Math.PI) / 180;
           const midRad = (midDeg * Math.PI) / 180;
 
@@ -413,6 +416,11 @@ export function VedicKundliCard({
   const { system, setSystem } = useAstrologySystem();
   const { t } = useLanguage();
   const [showSymbols, setShowSymbols] = useState(true);
+  const [selectedVarga, setSelectedVarga] = useState<VargaChartId>('D1');
+  const activeVargaMeta =
+    VARGA_CHARTS.find((c) => c.id === selectedVarga) ?? VARGA_CHARTS[0];
+  const activeVedicHouses =
+    insights.divisionalCharts?.[selectedVarga] ?? insights.houses;
 
   return (
     <View style={styles.container}>
@@ -421,12 +429,14 @@ export function VedicKundliCard({
           <View style={styles.headerTextWrap}>
             <Text style={styles.title}>
               {system === 'vedic'
-                ? 'Chandra Kundli (Sidereal / Lahiri)'
+                ? `${activeVargaMeta.sanskritName} Chart (${activeVargaMeta.id})`
                 : 'Western Natal Wheel (Tropical)'}
             </Text>
             <Text style={styles.subtitle}>
               {system === 'vedic'
-                ? `Rashi: ${insights.rashi} · ${insights.nakshatra} (Pada ${insights.pada})`
+                ? activeVargaMeta.id === 'D1'
+                  ? `Rashi: ${insights.rashi} · ${insights.nakshatra} (Pada ${insights.pada})`
+                  : activeVargaMeta.purpose
                 : `Sun: ${insights.westernSunSign} · Moon: ${insights.westernMoonSign}`}
             </Text>
           </View>
@@ -537,11 +547,49 @@ export function VedicKundliCard({
         </View>
 
         {system === 'vedic' ? (
-          <NorthIndianKundliSvg
-            houses={insights.houses}
-            showSymbols={showSymbols}
-            accentColor={theme.accent}
-          />
+          <>
+            <View style={styles.vargaRow}>
+              {VARGA_CHARTS.map((chart) => {
+                const active = chart.id === selectedVarga;
+                return (
+                  <Pressable
+                    key={chart.id}
+                    accessibilityRole="button"
+                    accessibilityLabel={`${chart.id} ${chart.sanskritName} chart`}
+                    accessibilityState={{ selected: active }}
+                    style={[
+                      styles.vargaPill,
+                      active && {
+                        backgroundColor: theme.accent,
+                        borderColor: theme.accent,
+                      },
+                    ]}
+                    onPress={() => setSelectedVarga(chart.id)}
+                  >
+                    <Text
+                      style={[
+                        styles.vargaPillText,
+                        active && { color: theme.bg, fontWeight: '800' },
+                      ]}
+                    >
+                      {chart.shortName}
+                    </Text>
+                  </Pressable>
+                );
+              })}
+            </View>
+            <Text style={styles.vargaDescText}>
+              <Text style={{ color: theme.accent, fontWeight: '700' }}>
+                {activeVargaMeta.id} · {activeVargaMeta.sanskritName}:{' '}
+              </Text>
+              {activeVargaMeta.purpose}
+            </Text>
+            <NorthIndianKundliSvg
+              houses={activeVedicHouses}
+              showSymbols={showSymbols}
+              accentColor={theme.accent}
+            />
+          </>
         ) : (
           <WesternNatalWheelSvg
             houses={insights.westernHouses}
@@ -600,15 +648,17 @@ export function VedicKundliCard({
             </View>
           ))}
 
-          {!isPremium && !doshaPeekUnlocked ? (
+          {!isPremium ? (
             <>
-              <View style={styles.lockedInsightRow}>
-                <Text style={styles.doshaName}>{t.chart.hiddenDosha2}</Text>
-                <View style={[styles.lockPill, { backgroundColor: theme.accentSoft }]}>
-                  <Ionicons name="lock-closed" size={11} color={theme.accent} />
-                  <Text style={[styles.lockPillText, { color: theme.accent }]}>Plus</Text>
+              {!doshaPeekUnlocked ? (
+                <View style={styles.lockedInsightRow}>
+                  <Text style={styles.doshaName}>{t.chart.hiddenDosha2}</Text>
+                  <View style={[styles.lockPill, { backgroundColor: theme.accentSoft }]}>
+                    <Ionicons name="sparkles-outline" size={11} color={theme.accent} />
+                    <Text style={[styles.lockPillText, { color: theme.accent }]}>5 tokens</Text>
+                  </View>
                 </View>
-              </View>
+              ) : null}
               <View style={styles.lockedInsightRow}>
                 <Text style={styles.doshaName}>{t.chart.hiddenDosha3}</Text>
                 <View style={[styles.lockPill, { backgroundColor: theme.accentSoft }]}>
@@ -617,10 +667,10 @@ export function VedicKundliCard({
                 </View>
               </View>
               <View style={{ gap: 8, marginTop: 4 }}>
-                {onPeekDoshaWithTokens ? (
+                {!doshaPeekUnlocked && onPeekDoshaWithTokens ? (
                   <Pressable
                     accessibilityRole="button"
-                    accessibilityLabel="Reveal remaining Doshas with 5 Cosmic Tokens"
+                    accessibilityLabel="Reveal 2nd Dosha once with 5 Cosmic Tokens"
                     style={[
                       styles.inlineUnlockBtn,
                       {
@@ -812,6 +862,29 @@ const styles = StyleSheet.create({
   modePillText: {
     fontSize: 12,
     fontWeight: '600',
+    color: COLORS.textSecondary,
+  },
+  vargaRow: {
+    flexDirection: 'row',
+    flexWrap: 'wrap',
+    gap: 6,
+  },
+  vargaPill: {
+    paddingHorizontal: 11,
+    paddingVertical: 6,
+    borderRadius: 999,
+    backgroundColor: COLORS.surfaceAlt,
+    borderWidth: 1,
+    borderColor: COLORS.border,
+  },
+  vargaPillText: {
+    fontSize: 12,
+    fontWeight: '700',
+    color: COLORS.textSecondary,
+  },
+  vargaDescText: {
+    fontSize: 12,
+    lineHeight: 17,
     color: COLORS.textSecondary,
   },
   symbolLegend: {
