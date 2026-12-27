@@ -543,8 +543,7 @@ const styles = StyleSheet.create({
     fontFamily: FONTS.display,
     fontSize: 12.5,
     letterSpacing: 1.7,
-    fontWeight: '700',
-  },
+    },
   matchTag: {
     fontFamily: FONTS.bodyBold,
     fontSize: 10,
@@ -571,7 +570,6 @@ const styles = StyleSheet.create({
   pairTitle: {
     fontFamily: FONTS.display,
     fontSize: 18,
-    fontWeight: '700',
     color: COLORS.textPrimary,
     textAlign: 'center',
   },
@@ -587,8 +585,7 @@ const styles = StyleSheet.create({
   scoreNumber: {
     fontFamily: FONTS.display,
     fontSize: 28,
-    fontWeight: '700',
-  },
+    },
   scoreSub: {
     fontFamily: FONTS.bodySemiBold,
     fontSize: 12,

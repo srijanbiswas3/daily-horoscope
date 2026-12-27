@@ -1,5 +1,5 @@
 import { Ionicons } from '@expo/vector-icons';
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useMemo, useState } from 'react';
 import {
   Alert,
   Linking,
@@ -46,7 +46,7 @@ import {
   ProfileExtraFields,
   UserProfile,
 } from '../storage/profileStorage';
-import { COLORS, CosmicThemeId, getThemeInk } from '../theme/colors';
+import { COLORS, CosmicTheme, CosmicThemeId, getThemeInk } from '../theme/colors';
 import { FONTS } from '../theme/fonts';
 import { useCosmicTheme } from '../theme/ThemeContext';
 import { useAstrologySystem } from '../context/AstrologyContext';
@@ -98,6 +98,7 @@ export function ProfileScreen({
 }: ProfileScreenProps) {
   const { theme, themeId, setThemeId, unlockedThemes, unlockTheme, themes } = useCosmicTheme();
   const ink = getThemeInk(theme);
+  const styles = useMemo(() => makeStyles(theme, ink), [theme, ink]);
   const { system, setSystem } = useAstrologySystem();
   const { language, setLanguage, t } = useLanguage();
   const labels = getAstrologyLabels(language);
@@ -381,7 +382,7 @@ export function ProfileScreen({
             style={[styles.saveBtn, { backgroundColor: theme.accent }]}
             onPress={onOpenAuthModal}
           >
-            <Text style={[styles.saveBtnText, { color: theme.bg }]}>
+            <Text style={[styles.saveBtnText, { color: ink.btnInk }]}>
               {t.profile.signInPlusTokens}
             </Text>
           </Pressable>
@@ -402,7 +403,7 @@ export function ProfileScreen({
             style={
               planTier === 'premium'
                 ? styles.secondaryBtnText
-                : [styles.saveBtnText, { color: theme.bg }]
+                : [styles.saveBtnText, { color: ink.btnInk }]
             }
           >
             {planTier === 'premium' ? t.profile.buyTokens : t.profile.buyPlusTokens}
@@ -420,7 +421,7 @@ export function ProfileScreen({
             value={name}
             onChangeText={setName}
             placeholder={t.profile.namePlaceholder}
-            placeholderTextColor={COLORS.textMuted}
+            placeholderTextColor={ink.muted}
             autoCapitalize="words"
           />
         </View>
@@ -646,7 +647,7 @@ export function ProfileScreen({
           disabled={!canSubmit}
           onPress={handleSave}
         >
-          <Text style={[styles.saveBtnText, { color: theme.bg }]}>
+          <Text style={[styles.saveBtnText, { color: ink.btnInk }]}>
             {saving
               ? t.profile.saving
               : hasChanges || !profile
@@ -758,7 +759,7 @@ export function ProfileScreen({
                     }
                   }}
                 >
-                  <Text style={[styles.themeUnlockTokenText, { color: theme.bg }]}>
+                  <Text style={[styles.themeUnlockTokenText, { color: ink.btnInk }]}>
                     {tokensBalance >= 25
                       ? `Unlock (25 / ${tokensBalance} tokens)`
                       : `Need 25 Tokens (${tokensBalance} left)`}
@@ -900,7 +901,7 @@ export function ProfileScreen({
                   await Share.share({ message: inviteMsg }).catch(() => { });
                 }}
               >
-                <Text style={[styles.shareInviteText, { color: theme.bg }]}>Share Invite</Text>
+                <Text style={[styles.shareInviteText, { color: ink.btnInk }]}>Share Invite</Text>
               </Pressable>
             </View>
 
@@ -910,7 +911,7 @@ export function ProfileScreen({
                   style={styles.redeemInput}
                   accessibilityLabel="Friend's referral code"
                   placeholder="Friend's code (COSMIC-XXXXXX)"
-                  placeholderTextColor={COLORS.textMuted}
+                  placeholderTextColor={ink.muted}
                   autoCapitalize="characters"
                   value={friendCodeInput}
                   onChangeText={setFriendCodeInput}
@@ -983,7 +984,7 @@ export function ProfileScreen({
                 <Text style={styles.menuTitle}>Replay Beginner Tutorial</Text>
                 <Text style={styles.menuSub}>Walk through every tab & feature</Text>
               </View>
-              <Ionicons name="chevron-forward" size={16} color={COLORS.textMuted} />
+              <Ionicons name="chevron-forward" size={16} color={ink.muted} />
             </Pressable>
           ) : null}
 
@@ -998,7 +999,7 @@ export function ProfileScreen({
               <Text style={styles.menuTitle}>Feedback</Text>
               <Text style={styles.menuSub}>Rate today’s reading or suggest a feature</Text>
             </View>
-            <Ionicons name="chevron-forward" size={16} color={COLORS.textMuted} />
+            <Ionicons name="chevron-forward" size={16} color={ink.muted} />
           </Pressable>
 
           <Pressable
@@ -1012,7 +1013,7 @@ export function ProfileScreen({
               <Text style={styles.menuTitle}>Rate Us</Text>
               <Text style={styles.menuSub}>Love AstroDrop? Leave a quick rating</Text>
             </View>
-            <Ionicons name="chevron-forward" size={16} color={COLORS.textMuted} />
+            <Ionicons name="chevron-forward" size={16} color={ink.muted} />
           </Pressable>
 
           <Pressable
@@ -1026,7 +1027,7 @@ export function ProfileScreen({
               <Text style={styles.menuTitle}>User Agreement</Text>
               <Text style={styles.menuSub}>Terms of service & account rules</Text>
             </View>
-            <Ionicons name="chevron-forward" size={16} color={COLORS.textMuted} />
+            <Ionicons name="chevron-forward" size={16} color={ink.muted} />
           </Pressable>
 
           <Pressable
@@ -1040,7 +1041,7 @@ export function ProfileScreen({
               <Text style={styles.menuTitle}>Privacy Policy</Text>
               <Text style={styles.menuSub}>How your birth data & privacy are protected</Text>
             </View>
-            <Ionicons name="chevron-forward" size={16} color={COLORS.textMuted} />
+            <Ionicons name="chevron-forward" size={16} color={ink.muted} />
           </Pressable>
 
           <Pressable
@@ -1049,12 +1050,12 @@ export function ProfileScreen({
             style={[styles.menuRow, styles.menuRowBorder]}
             onPress={() => void handleClearCache()}
           >
-            <Ionicons name="trash-outline" size={18} color={COLORS.textSecondary} />
+            <Ionicons name="trash-outline" size={18} color={ink.secondary} />
             <View style={styles.menuTextWrap}>
               <Text style={styles.menuTitle}>Clear Cache</Text>
               <Text style={styles.menuSub}>Remove saved readings & cached chart data</Text>
             </View>
-            <Ionicons name="chevron-forward" size={16} color={COLORS.textMuted} />
+            <Ionicons name="chevron-forward" size={16} color={ink.muted} />
           </Pressable>
         </View>
       </View>
@@ -1078,7 +1079,8 @@ export function ProfileScreen({
   );
 }
 
-const styles = StyleSheet.create({
+function makeStyles(theme: CosmicTheme, ink: ReturnType<typeof getThemeInk>) {
+  return StyleSheet.create({
   scroll: {
     flex: 1,
     backgroundColor: 'transparent',
@@ -1093,23 +1095,23 @@ const styles = StyleSheet.create({
   },
   title: {
     fontFamily: FONTS.display,
-    fontSize: 22,
-    fontWeight: '700',
-    color: COLORS.textPrimary,
-    letterSpacing: 0.3,
+    fontSize: 25,
+    lineHeight: 32,
+    color: ink.primary,
+    letterSpacing: -0.2,
   },
   subtitle: {
     fontFamily: FONTS.body,
     fontSize: 14,
-    color: COLORS.textSecondary,
+    color: ink.secondary,
     lineHeight: 20,
   },
   card: {
-    backgroundColor: COLORS.surface,
+    backgroundColor: ink.surface,
     borderWidth: 1,
-    borderColor: COLORS.border,
-    borderRadius: 16,
-    padding: 16,
+    borderColor: ink.border,
+    borderRadius: 18,
+    padding: 18,
     gap: 14,
   },
   fieldGroup: {
@@ -1118,18 +1120,18 @@ const styles = StyleSheet.create({
   label: {
     fontSize: 13,
     fontWeight: '600',
-    color: COLORS.textSecondary,
+    color: ink.secondary,
   },
   input: {
     minHeight: 46,
-    backgroundColor: COLORS.surfaceAlt,
+    backgroundColor: ink.surfaceAlt,
     borderWidth: 1,
-    borderColor: COLORS.border,
+    borderColor: ink.border,
     borderRadius: 12,
     paddingHorizontal: 14,
     paddingVertical: 11,
     fontSize: 15,
-    color: COLORS.textPrimary,
+    color: ink.primary,
   },
   honeypot: {
     position: 'absolute',
@@ -1145,10 +1147,10 @@ const styles = StyleSheet.create({
   },
   systemPillGroup: {
     flexDirection: 'row',
-    backgroundColor: COLORS.surfaceAlt,
+    backgroundColor: ink.surfaceAlt,
     borderRadius: 999,
     borderWidth: 1,
-    borderColor: COLORS.border,
+    borderColor: ink.border,
     padding: 2,
     gap: 2,
   },
@@ -1160,11 +1162,11 @@ const styles = StyleSheet.create({
   systemPillText: {
     fontSize: 12,
     fontWeight: '600',
-    color: COLORS.textSecondary,
+    color: ink.secondary,
   },
   systemHintText: {
     fontSize: 12,
-    color: COLORS.textMuted,
+    color: ink.muted,
     marginTop: -6,
   },
   langDropdownWrap: {
@@ -1176,9 +1178,9 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
-    backgroundColor: COLORS.surfaceAlt,
+    backgroundColor: ink.surfaceAlt,
     borderWidth: 1,
-    borderColor: COLORS.border,
+    borderColor: ink.border,
     borderRadius: 12,
     paddingHorizontal: 14,
     paddingVertical: 10,
@@ -1192,15 +1194,15 @@ const styles = StyleSheet.create({
   langDropdownValue: {
     fontSize: 14.5,
     fontWeight: '700',
-    color: COLORS.textPrimary,
+    color: ink.primary,
   },
   langDropdownSub: {
     fontSize: 12.5,
     fontWeight: '500',
-    color: COLORS.textMuted,
+    color: ink.muted,
   },
   langDropdownList: {
-    backgroundColor: COLORS.surfaceAlt,
+    backgroundColor: ink.surfaceAlt,
     borderWidth: 1,
     borderRadius: 12,
     overflow: 'hidden',
@@ -1215,7 +1217,7 @@ const styles = StyleSheet.create({
   },
   langDropdownOptionBorder: {
     borderTopWidth: 1,
-    borderTopColor: COLORS.border,
+    borderTopColor: ink.border,
   },
   langOptionTextWrap: {
     flexDirection: 'row',
@@ -1225,20 +1227,20 @@ const styles = StyleSheet.create({
   langOptionNative: {
     fontSize: 14.5,
     fontWeight: '600',
-    color: COLORS.textPrimary,
+    color: ink.primary,
   },
   langOptionEnglish: {
     fontSize: 12.5,
-    color: COLORS.textMuted,
+    color: ink.muted,
   },
   signLabel: {
     fontSize: 14,
-    color: COLORS.textSecondary,
+    color: ink.secondary,
   },
   risingValue: {
     fontSize: 14,
     fontWeight: '700',
-    color: COLORS.accent,
+    color: theme.accent,
   },
   planRow: {
     flexDirection: 'row',
@@ -1253,7 +1255,7 @@ const styles = StyleSheet.create({
     flexShrink: 1,
   },
   planBadge: {
-    backgroundColor: COLORS.accentSoft,
+    backgroundColor: theme.accentSoft,
     paddingHorizontal: 10,
     paddingVertical: 4,
     borderRadius: 999,
@@ -1261,16 +1263,16 @@ const styles = StyleSheet.create({
   planBadgeText: {
     fontSize: 11,
     fontWeight: '700',
-    color: COLORS.accent,
+    color: theme.accent,
   },
   notifTextBlock: {
     flex: 1,
     gap: 4,
   },
   widgetPreview: {
-    backgroundColor: COLORS.surfaceAlt,
+    backgroundColor: ink.surfaceAlt,
     borderWidth: 1,
-    borderColor: 'rgba(245, 196, 81, 0.35)',
+    borderColor: theme.accentBorder,
     borderRadius: 14,
     padding: 14,
     gap: 4,
@@ -1278,20 +1280,20 @@ const styles = StyleSheet.create({
   widgetPreviewTitle: {
     fontSize: 12,
     fontWeight: '700',
-    color: COLORS.accent,
+    color: theme.accent,
   },
   widgetPreviewLine: {
     fontSize: 13,
     lineHeight: 19,
-    color: COLORS.textPrimary,
+    color: ink.primary,
   },
   referralCodeBox: {
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
-    backgroundColor: COLORS.surfaceAlt,
+    backgroundColor: ink.surfaceAlt,
     borderWidth: 1,
-    borderColor: COLORS.border,
+    borderColor: ink.border,
     borderRadius: 12,
     paddingHorizontal: 14,
     paddingVertical: 10,
@@ -1299,11 +1301,11 @@ const styles = StyleSheet.create({
   referralCodeText: {
     fontSize: 15,
     fontWeight: '800',
-    color: COLORS.accent,
+    color: theme.accent,
     letterSpacing: 1,
   },
   shareInviteBtn: {
-    backgroundColor: COLORS.accent,
+    backgroundColor: theme.accent,
     borderRadius: 8,
     paddingHorizontal: 12,
     paddingVertical: 8,
@@ -1311,7 +1313,7 @@ const styles = StyleSheet.create({
   shareInviteText: {
     fontSize: 12,
     fontWeight: '700',
-    color: COLORS.bg,
+    color: ink.btnInk,
   },
   redeemRow: {
     flexDirection: 'row',
@@ -1320,19 +1322,19 @@ const styles = StyleSheet.create({
   redeemInput: {
     flex: 1,
     minHeight: 44,
-    backgroundColor: COLORS.surfaceAlt,
+    backgroundColor: ink.surfaceAlt,
     borderWidth: 1,
-    borderColor: COLORS.border,
+    borderColor: ink.border,
     borderRadius: 10,
     paddingHorizontal: 12,
     fontSize: 13,
-    color: COLORS.textPrimary,
+    color: ink.primary,
   },
   redeemBtn: {
     minHeight: 44,
-    backgroundColor: COLORS.accentSoft,
+    backgroundColor: theme.accentSoft,
     borderWidth: 1,
-    borderColor: COLORS.accent,
+    borderColor: theme.accent,
     borderRadius: 10,
     paddingHorizontal: 14,
     justifyContent: 'center',
@@ -1340,11 +1342,11 @@ const styles = StyleSheet.create({
   redeemBtnText: {
     fontSize: 13,
     fontWeight: '700',
-    color: COLORS.accent,
+    color: theme.accent,
   },
   saveBtn: {
     minHeight: 48,
-    backgroundColor: COLORS.accent,
+    backgroundColor: theme.accent,
     borderRadius: 12,
     paddingVertical: 12,
     alignItems: 'center',
@@ -1355,19 +1357,19 @@ const styles = StyleSheet.create({
   },
   saveBtnText: {
     fontFamily: FONTS.bodyBold,
-    color: COLORS.bg,
+    color: ink.btnInk,
     fontWeight: '700',
     fontSize: 15,
   },
   sectionHeading: {
     fontSize: 15,
     fontWeight: '700',
-    color: COLORS.textPrimary,
+    color: ink.primary,
   },
   infoText: {
     flex: 1,
     fontSize: 13,
-    color: COLORS.textSecondary,
+    color: ink.secondary,
     lineHeight: 20,
   },
   tokenBalanceBlock: {
@@ -1393,16 +1395,16 @@ const styles = StyleSheet.create({
     fontFamily: FONTS.bodyBold,
     fontSize: 16,
     fontWeight: '700',
-    color: COLORS.textPrimary,
+    color: ink.primary,
   },
   tokenBalanceLabel: {
     fontFamily: FONTS.bodySemiBold,
     fontSize: 13,
     fontWeight: '600',
-    color: COLORS.textSecondary,
+    color: ink.secondary,
   },
   inlineLink: {
-    color: COLORS.accent,
+    color: theme.accent,
     textDecorationLine: 'underline',
   },
   settingsMenu: {
@@ -1416,7 +1418,7 @@ const styles = StyleSheet.create({
   },
   menuRowBorder: {
     borderTopWidth: 1,
-    borderTopColor: COLORS.border,
+    borderTopColor: ink.border,
   },
   menuTextWrap: {
     flex: 1,
@@ -1425,11 +1427,11 @@ const styles = StyleSheet.create({
   menuTitle: {
     fontSize: 14,
     fontWeight: '600',
-    color: COLORS.textPrimary,
+    color: ink.primary,
   },
   menuSub: {
     fontSize: 12,
-    color: COLORS.textMuted,
+    color: ink.muted,
   },
   disclaimerFooter: {
     alignItems: 'center',
@@ -1449,7 +1451,7 @@ const styles = StyleSheet.create({
   },
   linkText: {
     fontSize: 13,
-    color: COLORS.accent,
+    color: theme.accent,
     fontWeight: '600',
   },
   secondaryBtn: {
@@ -1458,15 +1460,15 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
     gap: 8,
     minHeight: 46,
-    backgroundColor: COLORS.surfaceAlt,
+    backgroundColor: ink.surfaceAlt,
     borderWidth: 1,
-    borderColor: COLORS.border,
+    borderColor: ink.border,
     borderRadius: 12,
     paddingVertical: 12,
   },
   secondaryBtnText: {
     fontFamily: FONTS.bodySemiBold,
-    color: COLORS.textPrimary,
+    color: ink.primary,
     fontWeight: '600',
     fontSize: 14,
   },
@@ -1487,7 +1489,7 @@ const styles = StyleSheet.create({
   statusText: {
     textAlign: 'center',
     fontSize: 13,
-    color: COLORS.accent,
+    color: theme.accent,
     fontWeight: '500',
   },
   themeGrid: {
@@ -1499,9 +1501,9 @@ const styles = StyleSheet.create({
   themeOption: {
     width: '47%',
     flexGrow: 1,
-    backgroundColor: COLORS.surfaceAlt,
+    backgroundColor: ink.surfaceAlt,
     borderWidth: 1,
-    borderColor: COLORS.border,
+    borderColor: ink.border,
     borderRadius: 14,
     padding: 12,
     gap: 4,
@@ -1538,12 +1540,12 @@ const styles = StyleSheet.create({
   themeName: {
     fontSize: 13,
     fontWeight: '700',
-    color: COLORS.textPrimary,
+    color: ink.primary,
   },
   themeTagline: {
     fontSize: 11,
     lineHeight: 15,
-    color: COLORS.textMuted,
+    color: ink.muted,
   },
   themeUnlockBar: {
     borderWidth: 1,
@@ -1573,9 +1575,10 @@ const styles = StyleSheet.create({
     paddingHorizontal: 14,
     borderRadius: 10,
     borderWidth: 1,
-    borderColor: COLORS.border,
-    backgroundColor: COLORS.surface,
+    borderColor: ink.border,
+    backgroundColor: ink.surface,
     alignItems: 'center',
     justifyContent: 'center',
   },
-});
+  });
+}

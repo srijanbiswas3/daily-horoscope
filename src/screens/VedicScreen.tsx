@@ -154,8 +154,8 @@ export function VedicScreen({
           </Text>
         </View>
 
-        <View style={styles.guestCard}>
-          <Text style={styles.guestBody}>
+        <View style={[styles.guestCard, { backgroundColor: ink.surface, borderColor: ink.border }]}>
+          <Text style={[styles.guestBody, { color: ink.secondary }]}>
             {t.today.guestBody}
           </Text>
           <Pressable
@@ -164,7 +164,7 @@ export function VedicScreen({
             style={[styles.retryBtn, { backgroundColor: theme.accent }]}
             onPress={onRequestPersonalize}
           >
-            <Text style={[styles.retryText, { color: theme.bg }]}>{t.chart.guestCta}</Text>
+            <Text style={[styles.retryText, { color: ink.btnInk }]}>{t.chart.guestCta}</Text>
           </Pressable>
         </View>
       </ScrollView>
@@ -194,21 +194,21 @@ export function VedicScreen({
       </View>
 
       {loading && !insights ? (
-        <View style={styles.centerBox}>
+        <View style={[styles.centerBox, { backgroundColor: ink.surface, borderColor: ink.border }]}>
           <ConstellationLoader size="large" />
           <Text style={[styles.loadingText, { color: ink.secondary }]}>{getCosmicLoadingPun(3)}</Text>
         </View>
       ) : error && !insights ? (
-        <View style={styles.errorCard}>
+        <View style={[styles.errorCard, { backgroundColor: ink.surface }]}>
           <Ionicons name="cloud-offline-outline" size={26} color={COLORS.error} />
-          <Text style={styles.errorText}>{error}</Text>
+          <Text style={[styles.errorText, { color: ink.secondary }]}>{error}</Text>
           <Pressable
             accessibilityRole="button"
             accessibilityLabel="Retry loading Vedic chart"
             style={[styles.retryBtn, { backgroundColor: theme.accent }]}
             onPress={() => loadVedic(true)}
           >
-            <Text style={[styles.retryText, { color: theme.bg }]}>{t.today.retry}</Text>
+            <Text style={[styles.retryText, { color: ink.btnInk }]}>{t.today.retry}</Text>
           </Pressable>
         </View>
       ) : insights ? (
@@ -241,10 +241,10 @@ const styles = StyleSheet.create({
   },
   title: {
     fontFamily: FONTS.display,
-    fontSize: 22,
-    fontWeight: '700',
+    fontSize: 25,
+    lineHeight: 32,
     color: COLORS.textPrimary,
-    letterSpacing: 0.3,
+    letterSpacing: -0.2,
   },
   subtitle: {
     fontFamily: FONTS.body,

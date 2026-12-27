@@ -16,10 +16,11 @@ import {
 import { AstrologyMeme, getDailyAstrologyMeme } from '../api/memeService';
 import { trackEvent } from '../services/analyticsService';
 import { updateDailyMemeWidget } from '../services/widgetService';
-import { COLORS } from '../theme/colors';
+import { COLORS, getThemeInk } from '../theme/colors';
 import { FONTS } from '../theme/fonts';
 import { useCosmicTheme } from '../theme/ThemeContext';
 import { toLocalIsoDate } from '../utils/date';
+import { animateLayoutTransition } from '../utils/motion';
 import { shareRemoteImage } from '../utils/shareImage';
 import { ConstellationLoader } from './ConstellationLoader';
 
@@ -37,6 +38,7 @@ export function AstrologyMemeCard({
   rulingPlanet,
 }: AstrologyMemeCardProps) {
   const { theme } = useCosmicTheme();
+  const ink = getThemeInk(theme);
   const [meme, setMeme] = useState<AstrologyMeme | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
@@ -56,6 +58,7 @@ export function AstrologyMemeCard({
   }, []);
 
   const toggleCollapsed = () => {
+    animateLayoutTransition();
     setCollapsed((prev) => {
       const next = !prev;
       AsyncStorage.setItem(MEME_COLLAPSED_KEY, next ? '1' : '0').catch(() => {});
@@ -173,7 +176,19 @@ export function AstrologyMemeCard({
   };
 
   return (
-    <View style={styles.card}>
+    <View
+      style={[
+        styles.card,
+        { backgroundColor: ink.surface, borderColor: ink.border },
+        ink.isLight && {
+          shadowColor: '#1E1633',
+          shadowOpacity: 0.06,
+          shadowRadius: 12,
+          shadowOffset: { width: 0, height: 4 },
+          elevation: 2,
+        },
+      ]}
+    >
       <Pressable
         accessibilityRole="button"
         accessibilityLabel={collapsed ? 'Show daily meme' : 'Hide daily meme'}
@@ -183,7 +198,7 @@ export function AstrologyMemeCard({
       >
         <View style={styles.headerLeft}>
           <Ionicons name="happy-outline" size={18} color={theme.accent} />
-          <Text style={styles.title}>Daily Meme</Text>
+          <Text style={[styles.title, { color: ink.primary }]}>Daily Meme</Text>
           {meme?.matchesSign ? (
             <View
               style={[
@@ -200,13 +215,13 @@ export function AstrologyMemeCard({
             </View>
           ) : null}
         </View>
-        <View style={styles.dailyPill}>
+        <View style={[styles.dailyPill, { backgroundColor: ink.surfaceAlt, borderColor: ink.border }]}>
           <Ionicons
             name={collapsed ? 'chevron-down' : 'chevron-up'}
             size={13}
-            color={COLORS.textSecondary}
+            color={ink.secondary}
           />
-          <Text style={styles.dailyPillText}>
+          <Text style={[styles.dailyPillText, { color: ink.muted }]}>
             {collapsed ? 'Show' : 'Hide'}
           </Text>
         </View>
@@ -215,25 +230,35 @@ export function AstrologyMemeCard({
       {collapsed ? null : loading && !meme ? (
         <View style={styles.stateBox}>
           <ConstellationLoader size="small" color={theme.accent} />
-          <Text style={styles.stateText}>Picking today’s meme for you...</Text>
+          <Text style={[styles.stateText, { color: ink.secondary }]}>Picking today’s meme for you...</Text>
         </View>
       ) : error && !meme ? (
         <View style={styles.stateBox}>
-          <Text style={styles.stateText}>{error}</Text>
+          <Text style={[styles.stateText, { color: ink.secondary }]}>{error}</Text>
           <Pressable
             accessibilityRole="button"
             accessibilityLabel="Retry loading today's meme"
             style={[styles.retryBtn, { backgroundColor: theme.accent }]}
             onPress={() => void loadMeme(true)}
           >
-            <Text style={[styles.retryText, { color: theme.bg }]}>Retry</Text>
+            <Text style={[styles.retryText, { color: ink.btnInk }]}>Retry</Text>
           </Pressable>
         </View>
       ) : meme ? (
         <>
-          <Text style={styles.memeTitle}>{meme.title}</Text>
+          <Text style={[styles.memeTitle, { color: ink.primary }]}>{meme.title}</Text>
 
-          <View ref={memeViewRef} collapsable={false} style={styles.imageFrame}>
+          <View
+            ref={memeViewRef}
+            collapsable={false}
+            style={[
+              styles.imageFrame,
+              {
+                backgroundColor: ink.isLight ? ink.surfaceAlt : '#0B0820',
+                borderColor: ink.subtleBorder,
+              },
+            ]}
+          >
             <Image
               source={{ uri: meme.url }}
               style={[styles.memeImage, { aspectRatio: imageRatio }]}
@@ -249,7 +274,7 @@ export function AstrologyMemeCard({
               style={styles.creditWrap}
               onPress={() => void Linking.openURL(meme.postLink).catch(() => {})}
             >
-              <Text style={styles.creditText} numberOfLines={1}>
+              <Text style={[styles.creditText, { color: ink.muted }]} numberOfLines={1}>
                 via r/{meme.subreddit} · u/{meme.author}
               </Text>
             </Pressable>

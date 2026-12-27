@@ -616,8 +616,9 @@ const styles = StyleSheet.create({
   },
   title: {
     fontFamily: FONTS.display,
-    fontSize: 17,
-    fontWeight: '700',
+    fontSize: 19,
+    lineHeight: 25,
+    letterSpacing: -0.1,
   },
   itemsList: {
     gap: 6,

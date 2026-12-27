@@ -1,5 +1,5 @@
 import { Ionicons } from '@expo/vector-icons';
-import React, { useState } from 'react';
+import React, { useState, useMemo } from 'react';
 import {
   Pressable,
   ScrollView,
@@ -10,7 +10,7 @@ import {
 import { BrandLogo } from '../components/BrandLogo';
 import { LegalModal, LegalTab } from '../components/LegalModal';
 import { AppLanguage, SUPPORTED_LANGUAGES, useLanguage } from '../context/LanguageContext';
-import { COLORS } from '../theme/colors';
+import { COLORS, CosmicTheme, getThemeInk } from '../theme/colors';
 import { FONTS } from '../theme/fonts';
 import { useCosmicTheme } from '../theme/ThemeContext';
 
@@ -272,6 +272,8 @@ export function WelcomeScreen({
   onStartTour,
 }: WelcomeScreenProps) {
   const { theme } = useCosmicTheme();
+  const ink = getThemeInk(theme);
+  const styles = useMemo(() => makeStyles(theme, ink), [theme, ink]);
   const { language, setLanguage, t } = useLanguage();
   const [step, setStep] = useState(0);
   const [legalTab, setLegalTab] = useState<LegalTab | null>(null);
@@ -330,7 +332,7 @@ export function WelcomeScreen({
               <Text
                 style={[
                   styles.langPillText,
-                  active && { color: theme.bg, fontWeight: '800' },
+                  active && { color: ink.btnInk, fontWeight: '800' },
                 ]}
               >
                 {item.nativeLabel}
@@ -398,7 +400,7 @@ export function WelcomeScreen({
               ]}
             >
               <Ionicons name="log-in-outline" size={18} color={theme.bg} />
-              <Text style={[styles.primaryBtnText, { color: theme.bg }]}>
+              <Text style={[styles.primaryBtnText, { color: ink.btnInk }]}>
                 {t.welcome.ctaSignup}
               </Text>
             </Pressable>
@@ -424,7 +426,7 @@ export function WelcomeScreen({
                 pressed && styles.pressed,
               ]}
             >
-              <Text style={[styles.primaryBtnText, { color: theme.bg }]}>{t.welcome.next}</Text>
+              <Text style={[styles.primaryBtnText, { color: ink.btnInk }]}>{t.welcome.next}</Text>
               <Ionicons name="arrow-forward" size={18} color={theme.bg} />
             </Pressable>
 
@@ -490,7 +492,8 @@ export function WelcomeScreen({
   );
 }
 
-const styles = StyleSheet.create({
+function makeStyles(theme: CosmicTheme, ink: ReturnType<typeof getThemeInk>) {
+  return StyleSheet.create({
   flex: {
     flex: 1,
   },
@@ -504,12 +507,12 @@ const styles = StyleSheet.create({
   },
   legalLink: {
     fontSize: 12,
-    color: COLORS.textSecondary,
+    color: ink.secondary,
     textDecorationLine: 'underline',
   },
   legalDot: {
     fontSize: 12,
-    color: COLORS.textMuted,
+    color: ink.muted,
   },
   container: {
     flexGrow: 1,
@@ -545,7 +548,7 @@ const styles = StyleSheet.create({
   skipText: {
     fontSize: 14,
     fontWeight: '600',
-    color: COLORS.textSecondary,
+    color: ink.secondary,
   },
   langRow: {
     flexDirection: 'row',
@@ -555,8 +558,8 @@ const styles = StyleSheet.create({
   },
   langPill: {
     borderWidth: 1,
-    borderColor: COLORS.border,
-    backgroundColor: COLORS.surface,
+    borderColor: ink.border,
+    backgroundColor: ink.surface,
     borderRadius: 999,
     paddingHorizontal: 12,
     paddingVertical: 6,
@@ -564,12 +567,12 @@ const styles = StyleSheet.create({
   langPillText: {
     fontSize: 12.5,
     fontWeight: '600',
-    color: COLORS.textSecondary,
+    color: ink.secondary,
   },
   heroCard: {
-    backgroundColor: COLORS.surface,
+    backgroundColor: ink.surface,
     borderWidth: 1,
-    borderColor: COLORS.border,
+    borderColor: ink.border,
     borderRadius: 24,
     padding: 22,
     gap: 14,
@@ -594,14 +597,14 @@ const styles = StyleSheet.create({
     fontFamily: FONTS.display,
     fontSize: 23,
     lineHeight: 30,
-    color: COLORS.textPrimary,
+    color: ink.primary,
     textAlign: 'center',
   },
   subtitle: {
     fontFamily: FONTS.body,
     fontSize: 14,
     lineHeight: 21,
-    color: COLORS.textSecondary,
+    color: ink.secondary,
     textAlign: 'center',
   },
   highlightsList: {
@@ -613,9 +616,9 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     gap: 10,
-    backgroundColor: 'rgba(13, 10, 32, 0.55)',
+    backgroundColor: ink.surface,
     borderWidth: 1,
-    borderColor: COLORS.border,
+    borderColor: ink.border,
     borderRadius: 14,
     paddingHorizontal: 12,
     paddingVertical: 10,
@@ -631,7 +634,7 @@ const styles = StyleSheet.create({
     flex: 1,
     fontSize: 13,
     lineHeight: 18,
-    color: COLORS.textPrimary,
+    color: ink.primary,
     fontWeight: '500',
   },
   dotsRow: {
@@ -644,7 +647,7 @@ const styles = StyleSheet.create({
     width: 8,
     height: 8,
     borderRadius: 4,
-    backgroundColor: COLORS.border,
+    backgroundColor: ink.border,
   },
   dotActive: {
     width: 24,
@@ -669,8 +672,8 @@ const styles = StyleSheet.create({
     minHeight: 48,
     borderRadius: 16,
     borderWidth: 1,
-    borderColor: COLORS.border,
-    backgroundColor: COLORS.surface,
+    borderColor: ink.border,
+    backgroundColor: ink.surface,
     alignItems: 'center',
     justifyContent: 'center',
     paddingHorizontal: 18,
@@ -678,7 +681,7 @@ const styles = StyleSheet.create({
   secondaryBtnText: {
     fontSize: 14,
     fontWeight: '700',
-    color: COLORS.textPrimary,
+    color: ink.primary,
   },
   tourBtn: {
     minHeight: 44,
@@ -697,4 +700,5 @@ const styles = StyleSheet.create({
   pressed: {
     opacity: 0.85,
   },
-});
+  });
+}

@@ -1,5 +1,5 @@
 import { Ionicons } from '@expo/vector-icons';
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useMemo, useState } from 'react';
 import {
   Modal,
   Platform,
@@ -23,7 +23,7 @@ import {
   getProductMinorAmount,
   PRODUCT_PRICING,
 } from '../utils/currency';
-import { COLORS, getThemeInk } from '../theme/colors';
+import { COLORS, CosmicTheme, getThemeInk } from '../theme/colors';
 import { FONTS } from '../theme/fonts';
 import { useLanguage } from '../context/LanguageContext';
 import { useCosmicTheme } from '../theme/ThemeContext';
@@ -102,6 +102,7 @@ export function PaywallModal({
 }: PaywallModalProps) {
   const { theme } = useCosmicTheme();
   const ink = getThemeInk(theme);
+  const styles = useMemo(() => makeStyles(theme, ink), [theme, ink]);
   const { language, t } = useLanguage();
   const insets = useSafeAreaInsets();
   const topInset = Math.max(
@@ -301,7 +302,11 @@ export function PaywallModal({
               </Pressable>
             </View>
 
-            <ScrollView contentContainerStyle={styles.scrollContent}>
+            <ScrollView
+              contentContainerStyle={styles.scrollContent}
+              keyboardShouldPersistTaps="handled"
+              showsVerticalScrollIndicator={false}
+            >
               {checkout ? (
                 <View style={styles.plusCard}>
                   <Text style={styles.plusTitle}>{checkout.title}</Text>
@@ -354,7 +359,7 @@ export function PaywallModal({
                         style={styles.couponInput}
                         accessibilityLabel="Enter coupon code"
                         placeholder="Enter coupon code"
-                        placeholderTextColor={COLORS.textMuted}
+                        placeholderTextColor={ink.muted}
                         autoCapitalize="characters"
                         maxLength={32}
                         value={couponCode}
@@ -371,7 +376,7 @@ export function PaywallModal({
                         disabled={couponBusy}
                         onPress={handleApplyCoupon}
                       >
-                        <Text style={[styles.primaryBtnText, { color: theme.bg }]}>
+                        <Text style={[styles.primaryBtnText, { color: ink.btnInk }]}>
                           {couponBusy ? 'Checking...' : 'Apply Coupon'}
                         </Text>
                       </Pressable>
@@ -392,7 +397,7 @@ export function PaywallModal({
                         onPress={onRequestAuth}
                       >
                         <Ionicons name="log-in-outline" size={18} color={theme.bg} />
-                        <Text style={[styles.primaryBtnText, { color: theme.bg }]}>
+                        <Text style={[styles.primaryBtnText, { color: ink.btnInk }]}>
                           Sign In to Checkout
                         </Text>
                       </Pressable>
@@ -425,7 +430,7 @@ export function PaywallModal({
                       }}
                     >
                       <Ionicons name="card-outline" size={18} color={theme.bg} />
-                      <Text style={[styles.primaryBtnText, { color: theme.bg }]}>
+                      <Text style={[styles.primaryBtnText, { color: ink.btnInk }]}>
                         {t.paywall.continuePayment}
                       </Text>
                     </Pressable>
@@ -703,14 +708,15 @@ function FeatureLine({ text }: { text: string }) {
   const { theme } = useCosmicTheme();
   const ink = getThemeInk(theme);
   return (
-    <View style={styles.featureRow}>
+    <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
       <Ionicons name="checkmark-circle" size={16} color={theme.accent} />
-      <Text style={styles.featureText}>{text}</Text>
+      <Text style={{ flex: 1, fontSize: 13, color: ink.secondary, lineHeight: 18 }}>{text}</Text>
     </View>
   );
 }
 
-const styles = StyleSheet.create({
+function makeStyles(theme: CosmicTheme, ink: ReturnType<typeof getThemeInk>) {
+  return StyleSheet.create({
   root: {
     flex: 1,
     alignItems: 'center',
@@ -730,15 +736,16 @@ const styles = StyleSheet.create({
   },
   topTitle: {
     fontFamily: FONTS.display,
-    fontSize: 19,
-    fontWeight: '700',
-    color: COLORS.textPrimary,
+    fontSize: 21,
+    lineHeight: 28,
+    letterSpacing: -0.1,
+    color: ink.primary,
   },
   closeBtn: {
     width: 44,
     height: 44,
     borderRadius: 22,
-    backgroundColor: COLORS.surface,
+    backgroundColor: ink.surface,
     alignItems: 'center',
     justifyContent: 'center',
   },
@@ -748,9 +755,9 @@ const styles = StyleSheet.create({
     gap: 16,
   },
   currentCard: {
-    backgroundColor: COLORS.surface,
+    backgroundColor: ink.surface,
     borderWidth: 1,
-    borderColor: COLORS.border,
+    borderColor: ink.border,
     borderRadius: 16,
     padding: 14,
     gap: 6,
@@ -764,10 +771,10 @@ const styles = StyleSheet.create({
   currentLabel: {
     fontSize: 14,
     fontWeight: '700',
-    color: COLORS.textPrimary,
+    color: ink.primary,
   },
   currentBadge: {
-    backgroundColor: COLORS.accentSoft,
+    backgroundColor: theme.accentSoft,
     paddingHorizontal: 10,
     paddingVertical: 4,
     borderRadius: 999,
@@ -775,12 +782,12 @@ const styles = StyleSheet.create({
   currentBadgeText: {
     fontSize: 11,
     fontWeight: '700',
-    color: COLORS.accent,
+    color: theme.accent,
   },
   currentMeta: {
     flex: 1,
     fontSize: 13,
-    color: COLORS.textSecondary,
+    color: ink.secondary,
     lineHeight: 18,
   },
   tokenSummaryRow: {
@@ -801,9 +808,9 @@ const styles = StyleSheet.create({
     fontWeight: '700',
   },
   plusCard: {
-    backgroundColor: COLORS.surface,
+    backgroundColor: ink.surface,
     borderWidth: 1,
-    borderColor: 'rgba(245, 196, 81, 0.3)',
+    borderColor: theme.accentBorder,
     borderRadius: 18,
     padding: 16,
     gap: 12,
@@ -811,12 +818,12 @@ const styles = StyleSheet.create({
   plusTitle: {
     fontSize: 17,
     fontWeight: '700',
-    color: COLORS.textPrimary,
+    color: ink.primary,
   },
   loyaltyBanner: {
-    backgroundColor: COLORS.accentSoft,
+    backgroundColor: theme.accentSoft,
     borderWidth: 1,
-    borderColor: 'rgba(245, 196, 81, 0.35)',
+    borderColor: theme.accentBorder,
     borderRadius: 10,
     paddingHorizontal: 10,
     paddingVertical: 7,
@@ -824,7 +831,7 @@ const styles = StyleSheet.create({
   loyaltyText: {
     fontSize: 12,
     fontWeight: '700',
-    color: COLORS.accent,
+    color: theme.accent,
   },
   featuresList: {
     gap: 6,
@@ -837,23 +844,23 @@ const styles = StyleSheet.create({
   featureText: {
     flex: 1,
     fontSize: 13,
-    color: COLORS.textSecondary,
+    color: ink.secondary,
     lineHeight: 18,
   },
   comboList: {
     gap: 8,
   },
   comboTile: {
-    backgroundColor: COLORS.surfaceAlt,
+    backgroundColor: ink.surfaceAlt,
     borderWidth: 1,
-    borderColor: COLORS.border,
+    borderColor: ink.border,
     borderRadius: 12,
     padding: 12,
     gap: 4,
   },
   comboTileActive: {
-    borderColor: COLORS.accent,
-    backgroundColor: COLORS.accentSoft,
+    borderColor: theme.accent,
+    backgroundColor: theme.accentSoft,
   },
   comboLeft: {
     flexDirection: 'row',
@@ -864,8 +871,8 @@ const styles = StyleSheet.create({
   comboBadge: {
     fontSize: 10,
     fontWeight: '800',
-    color: COLORS.bg,
-    backgroundColor: COLORS.accent,
+    color: ink.btnInk,
+    backgroundColor: theme.accent,
     paddingHorizontal: 7,
     paddingVertical: 2,
     borderRadius: 999,
@@ -873,17 +880,17 @@ const styles = StyleSheet.create({
   comboName: {
     fontSize: 14,
     fontWeight: '700',
-    color: COLORS.textPrimary,
+    color: ink.primary,
     flexShrink: 1,
   },
   comboPrice: {
     fontSize: 14,
     fontWeight: '700',
-    color: COLORS.accent,
+    color: theme.accent,
   },
   comboSub: {
     fontSize: 12,
-    color: COLORS.textSecondary,
+    color: ink.secondary,
   },
   couponToggle: {
     flexDirection: 'row',
@@ -895,7 +902,7 @@ const styles = StyleSheet.create({
   couponToggleText: {
     fontSize: 13,
     fontWeight: '600',
-    color: COLORS.accent,
+    color: theme.accent,
     textDecorationLine: 'underline',
   },
   couponBox: {
@@ -906,9 +913,9 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'space-between',
     gap: 8,
-    backgroundColor: COLORS.accentSoft,
+    backgroundColor: theme.accentSoft,
     borderWidth: 1,
-    borderColor: COLORS.accent,
+    borderColor: theme.accent,
     borderRadius: 10,
     paddingHorizontal: 10,
     paddingVertical: 6,
@@ -917,7 +924,7 @@ const styles = StyleSheet.create({
     flex: 1,
     fontSize: 12,
     fontWeight: '600',
-    color: COLORS.accent,
+    color: theme.accent,
   },
   removeCouponText: {
     fontSize: 12,
@@ -927,13 +934,13 @@ const styles = StyleSheet.create({
   },
   couponInput: {
     minHeight: 46,
-    backgroundColor: COLORS.surfaceAlt,
+    backgroundColor: ink.surfaceAlt,
     borderWidth: 1,
-    borderColor: COLORS.border,
+    borderColor: ink.border,
     borderRadius: 12,
     paddingHorizontal: 14,
     fontSize: 15,
-    color: COLORS.textPrimary,
+    color: ink.primary,
   },
   errorText: {
     fontSize: 13,
@@ -945,14 +952,14 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
     gap: 8,
     minHeight: 48,
-    backgroundColor: COLORS.accent,
+    backgroundColor: theme.accent,
     borderRadius: 12,
     paddingHorizontal: 14,
   },
   primaryBtnText: {
     fontSize: 14,
     fontWeight: '700',
-    color: COLORS.bg,
+    color: ink.btnInk,
   },
   packsRow: {
     flexDirection: 'row',
@@ -960,44 +967,44 @@ const styles = StyleSheet.create({
   },
   packTile: {
     flex: 1,
-    backgroundColor: COLORS.surfaceAlt,
+    backgroundColor: ink.surfaceAlt,
     borderWidth: 1,
-    borderColor: COLORS.border,
+    borderColor: ink.border,
     borderRadius: 12,
     padding: 10,
     alignItems: 'center',
     gap: 2,
   },
   packTileActive: {
-    borderColor: COLORS.accent,
-    backgroundColor: COLORS.accentSoft,
+    borderColor: theme.accent,
+    backgroundColor: theme.accentSoft,
   },
   packTag: {
     fontSize: 10,
     fontWeight: '700',
-    color: COLORS.accent,
+    color: theme.accent,
     textTransform: 'uppercase',
   },
   packCount: {
     fontSize: 20,
     fontWeight: '800',
-    color: COLORS.textPrimary,
+    color: ink.primary,
   },
   packLabel: {
     fontSize: 11,
-    color: COLORS.textMuted,
+    color: ink.muted,
   },
   packPrice: {
     fontSize: 13,
     fontWeight: '700',
-    color: COLORS.textPrimary,
+    color: ink.primary,
     marginTop: 2,
   },
   secondaryBtn: {
     minHeight: 46,
-    backgroundColor: COLORS.surfaceAlt,
+    backgroundColor: ink.surfaceAlt,
     borderWidth: 1,
-    borderColor: COLORS.border,
+    borderColor: ink.border,
     borderRadius: 12,
     alignItems: 'center',
     justifyContent: 'center',
@@ -1005,25 +1012,25 @@ const styles = StyleSheet.create({
   secondaryBtnText: {
     fontSize: 14,
     fontWeight: '600',
-    color: COLORS.textPrimary,
+    color: ink.primary,
   },
   noticeBox: {
-    backgroundColor: COLORS.accentSoft,
+    backgroundColor: theme.accentSoft,
     borderWidth: 1,
-    borderColor: COLORS.accent,
+    borderColor: theme.accent,
     borderRadius: 12,
     padding: 12,
   },
   noticeText: {
     fontSize: 13,
     lineHeight: 19,
-    color: COLORS.textPrimary,
+    color: ink.primary,
   },
   devClaimBtn: {
     minHeight: 46,
-    backgroundColor: COLORS.accentSoft,
+    backgroundColor: theme.accentSoft,
     borderWidth: 1,
-    borderColor: COLORS.accent,
+    borderColor: theme.accent,
     borderRadius: 12,
     alignItems: 'center',
     justifyContent: 'center',
@@ -1031,7 +1038,7 @@ const styles = StyleSheet.create({
   devClaimText: {
     fontSize: 14,
     fontWeight: '700',
-    color: COLORS.accent,
+    color: theme.accent,
   },
   legalFooter: {
     gap: 8,
@@ -1041,7 +1048,7 @@ const styles = StyleSheet.create({
   legalRenewalNote: {
     fontSize: 11.5,
     lineHeight: 16,
-    color: COLORS.textMuted,
+    color: ink.muted,
     textAlign: 'center',
   },
   legalLinksRow: {
@@ -1052,11 +1059,12 @@ const styles = StyleSheet.create({
   },
   legalLink: {
     fontSize: 12,
-    color: COLORS.textSecondary,
+    color: ink.secondary,
     textDecorationLine: 'underline',
   },
   legalDot: {
     fontSize: 12,
-    color: COLORS.textMuted,
+    color: ink.muted,
   },
-});
+  });
+}

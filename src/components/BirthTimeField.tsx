@@ -1,8 +1,8 @@
 import DateTimePicker, { DateTimePickerEvent } from '@react-native-community/datetimepicker';
 import { Ionicons } from '@expo/vector-icons';
-import React, { useState } from 'react';
+import React, { useState, useMemo } from 'react';
 import { Platform, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
-import { COLORS, getThemeInk } from '../theme/colors';
+import { COLORS, CosmicTheme, getThemeInk } from '../theme/colors';
 import { useLanguage } from '../context/LanguageContext';
 import { useCosmicTheme } from '../theme/ThemeContext';
 import { parseBirthTime } from '../utils/birthTime';
@@ -36,6 +36,7 @@ export function BirthTimeField({
 }: BirthTimeFieldProps) {
   const { theme } = useCosmicTheme();
   const ink = getThemeInk(theme);
+  const styles = useMemo(() => makeStyles(theme, ink), [theme, ink]);
   const { language, t } = useLanguage();
   const label = customLabel ?? t.profile.birthTimeLabel;
   const placeholder =
@@ -394,39 +395,40 @@ export function BirthTimeField({
   );
 }
 
-const styles = StyleSheet.create({
+function makeStyles(theme: CosmicTheme, ink: ReturnType<typeof getThemeInk>) {
+  return StyleSheet.create({
   container: {
     gap: 8,
   },
   label: {
     fontSize: 13,
     fontWeight: '600',
-    color: COLORS.textSecondary,
+    color: ink.secondary,
     letterSpacing: 0.4,
   },
   button: {
     flexDirection: 'row',
     alignItems: 'center',
     gap: 12,
-    backgroundColor: '#0D1433',
+    backgroundColor: theme.fieldBg,
     borderWidth: 1,
-    borderColor: 'rgba(245, 196, 81, 0.32)',
+    borderColor: theme.accentBorder,
     borderRadius: 16,
     paddingHorizontal: 12,
     paddingVertical: 10,
     minHeight: 54,
   },
   fieldActive: {
-    backgroundColor: '#111B45',
-    borderColor: 'rgba(245, 196, 81, 0.62)',
+    backgroundColor: theme.fieldActiveBg,
+    borderColor: theme.accentBorder,
   },
   iconBadge: {
     width: 34,
     height: 34,
     borderRadius: 10,
-    backgroundColor: 'rgba(245, 196, 81, 0.16)',
+    backgroundColor: theme.accentSoft,
     borderWidth: 1,
-    borderColor: 'rgba(245, 196, 81, 0.45)',
+    borderColor: theme.accentBorder,
     alignItems: 'center',
     justifyContent: 'center',
   },
@@ -436,41 +438,41 @@ const styles = StyleSheet.create({
   valueText: {
     flex: 1,
     fontSize: 15,
-    color: COLORS.textPrimary,
+    color: ink.primary,
     fontWeight: '600',
   },
   placeholderText: {
-    color: COLORS.textMuted,
+    color: ink.muted,
     fontWeight: '400',
   },
   clearChip: {
     paddingHorizontal: 9,
     paddingVertical: 4,
     borderRadius: 8,
-    backgroundColor: COLORS.accentSoft,
+    backgroundColor: theme.accentSoft,
     borderWidth: 1,
-    borderColor: 'rgba(245, 196, 81, 0.35)',
+    borderColor: theme.accentBorder,
   },
   clearChipText: {
     fontSize: 11,
     fontWeight: '700',
-    color: COLORS.accent,
+    color: theme.accent,
   },
   optionalPill: {
     paddingHorizontal: 8,
     paddingVertical: 3,
     borderRadius: 8,
-    backgroundColor: '#15204D',
+    backgroundColor: ink.surfaceAlt,
   },
   optionalPillText: {
     fontSize: 11,
     fontWeight: '600',
-    color: COLORS.textMuted,
+    color: ink.muted,
   },
   webTimeCard: {
-    backgroundColor: '#0D1433',
+    backgroundColor: theme.fieldBg,
     borderWidth: 1,
-    borderColor: 'rgba(245, 196, 81, 0.4)',
+    borderColor: theme.accentBorder,
     borderRadius: 18,
     padding: 14,
     gap: 12,
@@ -481,7 +483,7 @@ const styles = StyleSheet.create({
     justifyContent: 'space-between',
     paddingBottom: 10,
     borderBottomWidth: 1,
-    borderBottomColor: 'rgba(245, 196, 81, 0.2)',
+    borderBottomColor: theme.accentBorder,
   },
   timePreviewDigits: {
     flexDirection: 'row',
@@ -491,17 +493,17 @@ const styles = StyleSheet.create({
   timePreviewText: {
     fontSize: 22,
     fontWeight: '800',
-    color: COLORS.textPrimary,
+    color: ink.primary,
     letterSpacing: 1,
   },
   timePreviewMeridiem: {
     fontSize: 14,
     fontWeight: '800',
-    color: COLORS.accent,
+    color: theme.accent,
   },
   meridiemToggle: {
     flexDirection: 'row',
-    backgroundColor: '#15204D',
+    backgroundColor: ink.surfaceAlt,
     borderRadius: 10,
     padding: 3,
     gap: 4,
@@ -512,15 +514,15 @@ const styles = StyleSheet.create({
     borderRadius: 8,
   },
   meridiemBtnActive: {
-    backgroundColor: COLORS.accent,
+    backgroundColor: theme.accent,
   },
   meridiemBtnText: {
     fontSize: 12,
     fontWeight: '700',
-    color: COLORS.textSecondary,
+    color: ink.secondary,
   },
   meridiemBtnTextActive: {
-    color: COLORS.bg,
+    color: ink.modalBg,
   },
   columnsRow: {
     flexDirection: 'row',
@@ -533,14 +535,14 @@ const styles = StyleSheet.create({
   columnHeader: {
     fontSize: 11,
     fontWeight: '700',
-    color: COLORS.accent,
+    color: theme.accent,
     textTransform: 'uppercase',
     letterSpacing: 0.7,
     textAlign: 'center',
   },
   wheelScroll: {
     maxHeight: 170,
-    backgroundColor: '#0A102A',
+    backgroundColor: ink.modalBg,
     borderRadius: 12,
     borderWidth: 1,
     borderColor: 'rgba(160, 169, 209, 0.16)',
@@ -555,15 +557,15 @@ const styles = StyleSheet.create({
     alignItems: 'center',
   },
   wheelItemActive: {
-    backgroundColor: COLORS.accent,
+    backgroundColor: theme.accent,
   },
   wheelItemText: {
     fontSize: 14,
     fontWeight: '600',
-    color: COLORS.textSecondary,
+    color: ink.secondary,
   },
   wheelItemTextActive: {
-    color: COLORS.bg,
+    color: ink.modalBg,
     fontWeight: '800',
   },
   footerRow: {
@@ -582,26 +584,26 @@ const styles = StyleSheet.create({
   footerSecondaryText: {
     fontSize: 13,
     fontWeight: '600',
-    color: COLORS.textSecondary,
+    color: ink.secondary,
   },
   footerPrimaryBtn: {
     flex: 1,
     minHeight: 40,
     borderRadius: 10,
-    backgroundColor: COLORS.accent,
+    backgroundColor: theme.accent,
     alignItems: 'center',
     justifyContent: 'center',
   },
   footerPrimaryText: {
     fontSize: 13,
     fontWeight: '800',
-    color: COLORS.bg,
+    color: ink.modalBg,
   },
   pickerContainer: {
-    backgroundColor: '#0D1433',
+    backgroundColor: theme.fieldBg,
     borderRadius: 14,
     borderWidth: 1,
-    borderColor: 'rgba(245, 196, 81, 0.35)',
+    borderColor: theme.accentBorder,
     overflow: 'hidden',
     paddingBottom: 6,
   },
@@ -614,6 +616,7 @@ const styles = StyleSheet.create({
   doneText: {
     fontSize: 14,
     fontWeight: '700',
-    color: COLORS.accent,
+    color: theme.accent,
   },
-});
+  });
+}

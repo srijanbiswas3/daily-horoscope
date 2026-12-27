@@ -543,8 +543,7 @@ const styles = StyleSheet.create({
     fontFamily: FONTS.display,
     fontSize: 13,
     letterSpacing: 1.8,
-    fontWeight: '700',
-  },
+    },
   signPill: {
     flexDirection: 'row',
     alignItems: 'center',

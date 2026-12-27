@@ -13,7 +13,7 @@ import { useLanguage } from '../context/LanguageContext';
 import { getSupabaseClient } from '../lib/supabase';
 import { TOKEN_COST_PER_QUESTION } from '../services/subscriptionService';
 import { getCosmicLoadingPun } from '../utils/loadingPuns';
-import { COLORS } from '../theme/colors';
+import { COLORS, getThemeInk } from '../theme/colors';
 import { FONTS } from '../theme/fonts';
 import { useCosmicTheme } from '../theme/ThemeContext';
 import { getDestinyNumber, getLifePathNumber } from '../utils/numerology';
@@ -161,6 +161,7 @@ export function AskStarsCard({
   onQuestionAsked,
 }: AskStarsCardProps) {
   const { theme } = useCosmicTheme();
+  const ink = getThemeInk(theme);
   const { language, t } = useLanguage();
   const [question, setQuestion] = useState('');
   const [loading, setLoading] = useState(false);
@@ -312,11 +313,11 @@ export function AskStarsCard({
   };
 
   return (
-    <View style={styles.card}>
+    <View style={[styles.card, { backgroundColor: ink.surface, borderColor: ink.border }]}>
       <View style={styles.headerRow}>
         <View style={styles.headerLeft}>
           <Ionicons name="chatbubbles-outline" size={18} color={theme.accent} />
-          <Text style={styles.title}>{t.askStars.title}</Text>
+          <Text style={[styles.title, { color: ink.primary }]}>{t.askStars.title}</Text>
         </View>
         <Pressable
           accessibilityRole="button"
@@ -354,7 +355,7 @@ export function AskStarsCard({
         </Pressable>
       </View>
 
-      <Text style={styles.costNote}>
+      <Text style={[styles.costNote, { color: ink.muted }]}>
         {!isLoggedIn && onRequestAuth
           ? t.askStars.costNote
           : questionsRemaining === 0
@@ -368,20 +369,27 @@ export function AskStarsCard({
             key={chip}
             accessibilityRole="button"
             accessibilityLabel={`Ask: ${chip}`}
-            style={styles.chip}
+            style={[styles.chip, { backgroundColor: ink.surfaceAlt, borderColor: ink.border }]}
             onPress={() => submitQuestion(chip)}
           >
-            <Text style={styles.chipText}>{chip}</Text>
+            <Text style={[styles.chipText, { color: ink.secondary }]}>{chip}</Text>
           </Pressable>
         ))}
       </View>
 
       <View style={styles.inputRow}>
         <TextInput
-          style={styles.input}
+          style={[
+            styles.input,
+            {
+              backgroundColor: theme.fieldBg,
+              borderColor: ink.border,
+              color: ink.primary,
+            },
+          ]}
           accessibilityLabel="Ask a question about your day"
           placeholder={t.askStars.placeholder}
-          placeholderTextColor={COLORS.textMuted}
+          placeholderTextColor={ink.muted}
           maxLength={280}
           value={question}
           onChangeText={setQuestion}
@@ -400,30 +408,30 @@ export function AskStarsCard({
           onPress={() => submitQuestion(question)}
         >
           {loading ? (
-            <ConstellationLoader size="small" color={theme.bg} />
+            <ConstellationLoader size="small" color={ink.btnInk} />
           ) : (
-            <Ionicons name="send" size={16} color={theme.bg} />
+            <Ionicons name="send" size={16} color={ink.btnInk} />
           )}
         </Pressable>
       </View>
 
       {loading ? (
-        <Text style={styles.loadingPunText}>{getCosmicLoadingPun(2)}</Text>
+        <Text style={[styles.loadingPunText, { color: ink.secondary }]}>{getCosmicLoadingPun(2)}</Text>
       ) : null}
 
       {error ? <Text style={styles.errorText}>{error}</Text> : null}
 
       {reply && !reply.aiConfigured ? (
-        <View style={styles.replyBox}>
-          <Text style={styles.replyMuted}>
+        <View style={[styles.replyBox, { backgroundColor: ink.surfaceAlt }]}>
+          <Text style={[styles.replyMuted, { color: ink.secondary }]}>
             Cosmic Q&A is currently unavailable. Check back shortly.
           </Text>
         </View>
       ) : null}
 
       {reply && reply.aiConfigured && (reply.answer || reply.vibeCheck) ? (
-        <View style={styles.replyBox}>
-          <Text style={styles.replyText}>{reply.answer || reply.vibeCheck}</Text>
+        <View style={[styles.replyBox, { backgroundColor: ink.surfaceAlt }]}>
+          <Text style={[styles.replyText, { color: ink.primary }]}>{reply.answer || reply.vibeCheck}</Text>
           {reply.pun ? <Text style={[styles.punText, { color: theme.accent }]}>✨ {reply.pun}</Text> : null}
           <Pressable
             accessibilityRole="button"
@@ -453,25 +461,25 @@ export function AskStarsCard({
       ) : null}
 
       {isLoggedIn && displayedHistory.length > 0 ? (
-        <View style={styles.historyBlock}>
+        <View style={[styles.historyBlock, { borderTopColor: ink.border }]}>
           <Pressable
             accessibilityRole="button"
             accessibilityLabel="Toggle recent Ask the Stars answers"
             style={styles.historyToggle}
             onPress={() => setShowHistory((prev) => !prev)}
           >
-            <Text style={styles.historyToggleText}>
+            <Text style={[styles.historyToggleText, { color: ink.secondary }]}>
               Recent Answers ({displayedHistory.length})
             </Text>
             <Ionicons
               name={showHistory ? 'chevron-up' : 'chevron-down'}
               size={16}
-              color={COLORS.textSecondary}
+              color={ink.secondary}
             />
           </Pressable>
           {showHistory
             ? displayedHistory.map((item) => (
-              <View key={item.id} style={styles.historyItem}>
+              <View key={item.id} style={[styles.historyItem, { backgroundColor: ink.surfaceAlt }]}>
                 <View style={styles.historyItemHeader}>
                   <Text style={[styles.historyQuestion, { color: theme.accent }]} numberOfLines={2}>
                     {item.question}
@@ -506,11 +514,11 @@ export function AskStarsCard({
                       onPress={() => void handleDeleteHistoryItem(item.id)}
                       hitSlop={8}
                     >
-                      <Ionicons name="trash-outline" size={14} color={COLORS.textMuted} />
+                      <Ionicons name="trash-outline" size={14} color={ink.muted} />
                     </Pressable>
                   </View>
                 </View>
-                <Text style={styles.historyAnswer}>{item.answer}</Text>
+                <Text style={[styles.historyAnswer, { color: ink.primary }]}>{item.answer}</Text>
                 {item.pun ? <Text style={[styles.punText, { color: theme.accent }]}>✨ {item.pun}</Text> : null}
               </View>
             ))

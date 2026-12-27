@@ -1,6 +1,6 @@
 export const FONTS = {
-  display: 'Cinzel_700Bold',
-  displaySemiBold: 'Cinzel_600SemiBold',
+  display: 'PlayfairDisplay_700Bold',
+  displaySemiBold: 'PlayfairDisplay_600SemiBold',
   body: 'PlusJakartaSans_400Regular',
   bodyMedium: 'PlusJakartaSans_500Medium',
   bodySemiBold: 'PlusJakartaSans_600SemiBold',

@@ -242,8 +242,9 @@ const styles = StyleSheet.create({
   },
   topTitle: {
     fontFamily: FONTS.display,
-    fontSize: 20,
-    fontWeight: '700',
+    fontSize: 22,
+    lineHeight: 28,
+    letterSpacing: -0.1,
   },
   topSub: {
     fontFamily: FONTS.body,

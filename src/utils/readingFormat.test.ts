@@ -1,6 +1,12 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { classifyReadingBullet, splitReadingIntoBullets } from './readingFormat';
+import {
+  classifyReadingBullet,
+  getReadingMoodBadge,
+  getSentenceMoodStyle,
+  previewSentences,
+  splitReadingIntoBullets,
+} from './readingFormat';
 
 test('splitReadingIntoBullets splits English multi-sentence readings cleanly', () => {
   const input =
@@ -47,4 +53,47 @@ test('classifyReadingBullet assigns color-coded tones and emojis across language
   assert.equal(classifyReadingBullet('आज सावधान रहें और जल्दबाजी न करें।').tone, 'caution');
   assert.equal(classifyReadingBullet('आज प्रेम और रिश्तों में मधुरता रहेगी।').tone, 'love');
   assert.equal(classifyReadingBullet('Step into your moment today.', 1).tone, 'general');
+});
+
+test('getSentenceMoodStyle and getReadingMoodBadge classify good, caution, and tricky vibes', () => {
+  assert.equal(getSentenceMoodStyle('Things feel smooth and effortless today.', true).mood, 'good');
+  assert.equal(getSentenceMoodStyle('Watch out for delayed replies this afternoon.', false).mood, 'caution');
+  assert.equal(getSentenceMoodStyle('Conversations may feel slightly awkward or tense.', true).mood, 'tricky');
+  assert.equal(getSentenceMoodStyle('A quiet Tuesday afternoon passes by.', false).mood, 'neutral');
+
+  const mixed = getReadingMoodBadge(
+    'Conversations feel smooth today. Watch out for rushing big texts.',
+    false,
+    true
+  );
+  assert.equal(mixed.mood, 'mixed');
+  assert.equal(mixed.label, 'Mixed vibe');
+
+  const good = getReadingMoodBadge('Momentum feels bright and lucky today.', false, true);
+  assert.equal(good.mood, 'good');
+  assert.equal(good.label, 'Smooth vibe');
+
+  const cautionOnly = getReadingMoodBadge('A calm morning unfolds.', true, false);
+  assert.equal(cautionOnly.mood, 'caution');
+  assert.equal(cautionOnly.label, 'Slight caution');
+});
+
+test('previewSentences collapses after 1-2 sentences and leaves short text intact', () => {
+  const shortText = 'Warm energy today. Keep it light.';
+  assert.deepEqual(previewSentences(shortText, 2, 165), {
+    preview: shortText,
+    truncated: false,
+  });
+
+  const three = 'First sentence here. Second sentence follows. Third sentence hides behind see more.';
+  assert.deepEqual(previewSentences(three, 2, 200), {
+    preview: 'First sentence here. Second sentence follows.',
+    truncated: true,
+  });
+
+  const longPair =
+    'Your emotional rhythm feels steady and grounded with clear instincts across conversations today. '.repeat(2);
+  const res = previewSentences(longPair, 2, 140);
+  assert.equal(res.truncated, true);
+  assert.ok(res.preview.length < longPair.trim().length);
 });

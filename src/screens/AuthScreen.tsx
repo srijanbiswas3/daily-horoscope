@@ -1,5 +1,5 @@
 import { Ionicons } from '@expo/vector-icons';
-import React, { useState } from 'react';
+import React, { useState, useMemo } from 'react';
 import {
   KeyboardAvoidingView,
   Linking,
@@ -18,7 +18,7 @@ import { useLanguage } from '../context/LanguageContext';
 import { getSupabaseClient, isSupabaseConfigured } from '../lib/supabase';
 import { trackEvent } from '../services/analyticsService';
 import { tryNativeGoogleSignIn } from '../services/nativeGoogleAuth';
-import { COLORS, getThemeInk } from '../theme/colors';
+import { COLORS, CosmicTheme, getThemeInk } from '../theme/colors';
 import { FONTS } from '../theme/fonts';
 import { useCosmicTheme } from '../theme/ThemeContext';
 
@@ -30,6 +30,7 @@ interface AuthScreenProps {
 export function AuthScreen({ onAuthenticated, onContinueLocal }: AuthScreenProps) {
   const { theme } = useCosmicTheme();
   const ink = getThemeInk(theme);
+  const styles = useMemo(() => makeStyles(theme, ink), [theme, ink]);
   const { t } = useLanguage();
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
@@ -176,7 +177,7 @@ export function AuthScreen({ onAuthenticated, onContinueLocal }: AuthScreenProps
               disabled={busy}
               onPress={handleGoogleSignIn}
             >
-              <Ionicons name="logo-google" size={18} color={COLORS.bg} />
+              <Ionicons name="logo-google" size={18} color={ink.btnInk} />
               <Text style={styles.googleBtnText}>{t.auth.continueGoogle}</Text>
             </Pressable>
 
@@ -190,7 +191,7 @@ export function AuthScreen({ onAuthenticated, onContinueLocal }: AuthScreenProps
               style={styles.input}
               accessibilityLabel="Email address"
               placeholder={t.auth.emailPlaceholder}
-              placeholderTextColor={COLORS.textMuted}
+              placeholderTextColor={ink.muted}
               autoCapitalize="none"
               keyboardType="email-address"
               value={email}
@@ -200,7 +201,7 @@ export function AuthScreen({ onAuthenticated, onContinueLocal }: AuthScreenProps
               style={styles.input}
               accessibilityLabel="Password"
               placeholder={t.auth.passwordPlaceholder}
-              placeholderTextColor={COLORS.textMuted}
+              placeholderTextColor={ink.muted}
               secureTextEntry
               value={password}
               onChangeText={setPassword}
@@ -236,7 +237,7 @@ export function AuthScreen({ onAuthenticated, onContinueLocal }: AuthScreenProps
               disabled={busy}
               onPress={handleEmailAuth}
             >
-              <Text style={[styles.primaryBtnText, { color: theme.bg }]}>
+              <Text style={[styles.primaryBtnText, { color: ink.btnInk }]}>
                 {busy ? '...' : mode === 'signup' ? t.auth.createAccount : t.auth.signIn}
               </Text>
             </Pressable>
@@ -299,7 +300,8 @@ export function AuthScreen({ onAuthenticated, onContinueLocal }: AuthScreenProps
   );
 }
 
-const styles = StyleSheet.create({
+function makeStyles(theme: CosmicTheme, ink: ReturnType<typeof getThemeInk>) {
+  return StyleSheet.create({
   flex: { flex: 1, backgroundColor: 'transparent' },
   container: {
     flexGrow: 1,
@@ -315,30 +317,31 @@ const styles = StyleSheet.create({
     width: 60,
     height: 60,
     borderRadius: 30,
-    backgroundColor: COLORS.accentSoft,
+    backgroundColor: theme.accentSoft,
     borderWidth: 1,
-    borderColor: 'rgba(245, 196, 81, 0.35)',
+    borderColor: theme.accentBorder,
     alignItems: 'center',
     justifyContent: 'center',
   },
   title: {
     fontFamily: FONTS.display,
-    fontSize: 25,
-    fontWeight: '700',
-    color: COLORS.textPrimary,
+    fontSize: 27,
+    lineHeight: 34,
+    letterSpacing: -0.2,
+    color: ink.primary,
     textAlign: 'center',
   },
   subtitle: {
     fontFamily: FONTS.body,
     fontSize: 14,
-    color: COLORS.textSecondary,
+    color: ink.secondary,
     textAlign: 'center',
     lineHeight: 21,
   },
   card: {
-    backgroundColor: COLORS.surface,
+    backgroundColor: ink.surface,
     borderWidth: 1,
-    borderColor: COLORS.border,
+    borderColor: ink.border,
     borderRadius: 18,
     padding: 18,
     gap: 12,
@@ -349,14 +352,14 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
     gap: 10,
     minHeight: 48,
-    backgroundColor: COLORS.textPrimary,
+    backgroundColor: ink.primary,
     borderRadius: 12,
     paddingVertical: 12,
   },
   googleBtnText: {
     fontSize: 15,
     fontWeight: '700',
-    color: COLORS.bg,
+    color: ink.modalBg,
   },
   pressed: { opacity: 0.85 },
   dividerRow: {
@@ -368,22 +371,22 @@ const styles = StyleSheet.create({
   dividerLine: {
     flex: 1,
     height: 1,
-    backgroundColor: COLORS.border,
+    backgroundColor: ink.border,
   },
   dividerText: {
     fontSize: 12,
-    color: COLORS.textMuted,
+    color: ink.muted,
   },
   input: {
     minHeight: 48,
-    backgroundColor: COLORS.surfaceAlt,
+    backgroundColor: ink.surfaceAlt,
     borderWidth: 1,
-    borderColor: COLORS.border,
+    borderColor: ink.border,
     borderRadius: 12,
     paddingHorizontal: 14,
     paddingVertical: 12,
     fontSize: 15,
-    color: COLORS.textPrimary,
+    color: ink.primary,
   },
   honeypot: {
     position: 'absolute',
@@ -394,7 +397,7 @@ const styles = StyleSheet.create({
   },
   primaryBtn: {
     minHeight: 48,
-    backgroundColor: COLORS.accent,
+    backgroundColor: theme.accent,
     borderRadius: 12,
     alignItems: 'center',
     justifyContent: 'center',
@@ -403,7 +406,7 @@ const styles = StyleSheet.create({
   primaryBtnText: {
     fontSize: 15,
     fontWeight: '700',
-    color: COLORS.bg,
+    color: ink.btnInk,
   },
   legalRow: {
     flexDirection: 'row',
@@ -415,12 +418,12 @@ const styles = StyleSheet.create({
   },
   legalLink: {
     fontSize: 12,
-    color: COLORS.textSecondary,
+    color: ink.secondary,
     textDecorationLine: 'underline',
   },
   legalDot: {
     fontSize: 12,
-    color: COLORS.textMuted,
+    color: ink.muted,
   },
   switchBtn: {
     minHeight: 44,
@@ -429,7 +432,7 @@ const styles = StyleSheet.create({
   },
   switchText: {
     fontSize: 13,
-    color: COLORS.accent,
+    color: theme.accent,
     fontWeight: '600',
   },
   errorText: {
@@ -442,4 +445,5 @@ const styles = StyleSheet.create({
     color: COLORS.success,
     textAlign: 'center',
   },
-});
+  });
+}

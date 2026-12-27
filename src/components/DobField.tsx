@@ -2,7 +2,7 @@ import DateTimePicker, { DateTimePickerEvent } from '@react-native-community/dat
 import { Ionicons } from '@expo/vector-icons';
 import React, { useMemo, useState } from 'react';
 import { Platform, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
-import { COLORS } from '../theme/colors';
+import { COLORS, CosmicTheme, getThemeInk } from '../theme/colors';
 import { useLanguage } from '../context/LanguageContext';
 import { useCosmicTheme } from '../theme/ThemeContext';
 import { formatDisplayDate, parseLocalIsoDate, toLocalIsoDate } from '../utils/date';
@@ -38,6 +38,8 @@ export function DobField({
   placeholder: customPlaceholder,
 }: DobFieldProps) {
   const { theme } = useCosmicTheme();
+  const ink = getThemeInk(theme);
+  const styles = useMemo(() => makeStyles(theme, ink), [theme, ink]);
   const { language, t } = useLanguage();
   const label = customLabel ?? t.profile.dobLabel;
   const placeholder =
@@ -358,14 +360,15 @@ export function DobField({
   );
 }
 
-const styles = StyleSheet.create({
+function makeStyles(theme: CosmicTheme, ink: ReturnType<typeof getThemeInk>) {
+  return StyleSheet.create({
   container: {
     gap: 8,
   },
   label: {
     fontSize: 13,
     fontWeight: '600',
-    color: COLORS.textSecondary,
+    color: ink.secondary,
     letterSpacing: 0.4,
   },
   button: {
@@ -373,24 +376,24 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     gap: 12,
     minHeight: 54,
-    backgroundColor: '#0D1433',
+    backgroundColor: theme.fieldBg,
     borderWidth: 1,
-    borderColor: 'rgba(245, 196, 81, 0.32)',
+    borderColor: theme.accentBorder,
     borderRadius: 16,
     paddingHorizontal: 12,
     paddingVertical: 10,
   },
   fieldActive: {
-    backgroundColor: '#111B45',
-    borderColor: 'rgba(245, 196, 81, 0.62)',
+    backgroundColor: theme.fieldActiveBg,
+    borderColor: theme.accentBorder,
   },
   iconBadge: {
     width: 34,
     height: 34,
     borderRadius: 10,
-    backgroundColor: 'rgba(245, 196, 81, 0.16)',
+    backgroundColor: theme.accentSoft,
     borderWidth: 1,
-    borderColor: 'rgba(245, 196, 81, 0.45)',
+    borderColor: theme.accentBorder,
     alignItems: 'center',
     justifyContent: 'center',
   },
@@ -400,17 +403,17 @@ const styles = StyleSheet.create({
   valueText: {
     flex: 1,
     fontSize: 15,
-    color: COLORS.textPrimary,
+    color: ink.primary,
     fontWeight: '600',
   },
   placeholderText: {
-    color: COLORS.textMuted,
+    color: ink.muted,
     fontWeight: '400',
   },
   webCalendarCard: {
-    backgroundColor: '#0D1433',
+    backgroundColor: theme.fieldBg,
     borderWidth: 1,
-    borderColor: 'rgba(245, 196, 81, 0.4)',
+    borderColor: theme.accentBorder,
     borderRadius: 18,
     padding: 14,
     gap: 12,
@@ -424,9 +427,9 @@ const styles = StyleSheet.create({
     width: 34,
     height: 34,
     borderRadius: 10,
-    backgroundColor: '#15204D',
+    backgroundColor: ink.surfaceAlt,
     borderWidth: 1,
-    borderColor: 'rgba(245, 196, 81, 0.28)',
+    borderColor: theme.accentBorder,
     alignItems: 'center',
     justifyContent: 'center',
   },
@@ -438,7 +441,7 @@ const styles = StyleSheet.create({
   monthLabel: {
     fontSize: 15,
     fontWeight: '700',
-    color: COLORS.textPrimary,
+    color: ink.primary,
   },
   yearPill: {
     flexDirection: 'row',
@@ -447,20 +450,20 @@ const styles = StyleSheet.create({
     paddingHorizontal: 10,
     paddingVertical: 5,
     borderRadius: 999,
-    backgroundColor: 'rgba(245, 196, 81, 0.14)',
+    backgroundColor: theme.accentSoft,
     borderWidth: 1,
-    borderColor: 'rgba(245, 196, 81, 0.4)',
+    borderColor: theme.accentBorder,
   },
   yearPillActive: {
-    backgroundColor: COLORS.accent,
+    backgroundColor: theme.accent,
   },
   yearPillText: {
     fontSize: 13,
     fontWeight: '700',
-    color: COLORS.accent,
+    color: theme.accent,
   },
   yearPillTextActive: {
-    color: COLORS.bg,
+    color: ink.modalBg,
   },
   yearScroll: {
     maxHeight: 200,
@@ -474,22 +477,22 @@ const styles = StyleSheet.create({
     width: '23%',
     paddingVertical: 8,
     borderRadius: 10,
-    backgroundColor: '#131D47',
+    backgroundColor: ink.surfaceAlt,
     borderWidth: 1,
     borderColor: 'rgba(160, 169, 209, 0.18)',
     alignItems: 'center',
   },
   yearCellActive: {
-    backgroundColor: COLORS.accent,
-    borderColor: COLORS.accent,
+    backgroundColor: theme.accent,
+    borderColor: theme.accent,
   },
   yearCellText: {
     fontSize: 13,
     fontWeight: '600',
-    color: COLORS.textPrimary,
+    color: ink.primary,
   },
   yearCellTextActive: {
-    color: COLORS.bg,
+    color: ink.modalBg,
     fontWeight: '800',
   },
   weekdayRow: {
@@ -500,7 +503,7 @@ const styles = StyleSheet.create({
     textAlign: 'center',
     fontSize: 11,
     fontWeight: '700',
-    color: COLORS.accent,
+    color: theme.accent,
     opacity: 0.85,
   },
   daysGrid: {
@@ -520,7 +523,7 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
   },
   dayCellActive: {
-    backgroundColor: COLORS.accent,
+    backgroundColor: theme.accent,
   },
   dayCellDisabled: {
     opacity: 0.28,
@@ -528,21 +531,21 @@ const styles = StyleSheet.create({
   dayCellText: {
     fontSize: 13,
     fontWeight: '600',
-    color: COLORS.textPrimary,
+    color: ink.primary,
   },
   dayCellTextActive: {
-    color: COLORS.bg,
+    color: ink.modalBg,
     fontWeight: '800',
   },
   dayCellTextDisabled: {
-    color: COLORS.textMuted,
+    color: ink.muted,
   },
   pickerContainer: {
     marginTop: 4,
-    backgroundColor: '#0D1433',
+    backgroundColor: theme.fieldBg,
     borderRadius: 14,
     borderWidth: 1,
-    borderColor: 'rgba(245, 196, 81, 0.35)',
+    borderColor: theme.accentBorder,
     overflow: 'hidden',
   },
   iosDoneBtn: {
@@ -553,8 +556,9 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
   },
   iosDoneText: {
-    color: COLORS.accent,
+    color: theme.accent,
     fontWeight: '600',
     fontSize: 15,
   },
-});
+  });
+}

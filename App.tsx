@@ -1,7 +1,7 @@
 import {
-  Cinzel_600SemiBold,
-  Cinzel_700Bold,
-} from '@expo-google-fonts/cinzel';
+  PlayfairDisplay_600SemiBold,
+  PlayfairDisplay_700Bold,
+} from '@expo-google-fonts/playfair-display';
 import {
   PlusJakartaSans_400Regular,
   PlusJakartaSans_500Medium,
@@ -137,8 +137,8 @@ export default function App() {
   }, [startAppTour]);
 
   const [fontsLoaded] = useFonts({
-    Cinzel_600SemiBold,
-    Cinzel_700Bold,
+    PlayfairDisplay_600SemiBold,
+    PlayfairDisplay_700Bold,
     PlusJakartaSans_400Regular,
     PlusJakartaSans_500Medium,
     PlusJakartaSans_600SemiBold,
@@ -700,7 +700,10 @@ function TabButton({ tabKey, label, icon, activeIcon, active, onPress }: TabButt
       accessibilityRole="tab"
       accessibilityLabel={displayLabel}
       accessibilityState={{ selected: active }}
-      style={styles.tabBtn}
+      style={({ pressed }) => [
+        styles.tabBtn,
+        pressed && { opacity: 0.65, transform: [{ scale: 0.94 }] },
+      ]}
       onPress={onPress}
     >
       <Ionicons

@@ -2,7 +2,7 @@ import React from 'react';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 import { useLanguage } from '../context/LanguageContext';
 import { AccuracyVote, UserStats } from '../services/retentionService';
-import { COLORS } from '../theme/colors';
+import { COLORS, getThemeInk } from '../theme/colors';
 import { useCosmicTheme } from '../theme/ThemeContext';
 
 interface RetentionBarProps {
@@ -28,28 +28,29 @@ export function RetentionBar({
 }: RetentionBarProps) {
   const { t } = useLanguage();
   const { theme } = useCosmicTheme();
+  const ink = getThemeInk(theme);
   return (
     <View style={styles.container}>
       {showStats ? (
         <View style={styles.statsRow}>
-          <View style={styles.statPill}>
+          <View style={[styles.statPill, { backgroundColor: ink.surface, borderColor: ink.border }]}>
             <Text style={[styles.statNumber, { color: theme.accent }]}>🔥 {stats.currentStreak}d</Text>
-            <Text style={styles.statLabel}>{t.retention.streak}</Text>
+            <Text style={[styles.statLabel, { color: ink.muted }]}>{t.retention.streak}</Text>
           </View>
-          <View style={styles.statPill}>
+          <View style={[styles.statPill, { backgroundColor: ink.surface, borderColor: ink.border }]}>
             <Text style={[styles.statNumber, { color: theme.accent }]}>{stats.totalReadingsCount}</Text>
-            <Text style={styles.statLabel}>{t.retention.readings}</Text>
+            <Text style={[styles.statLabel, { color: ink.muted }]}>{t.retention.readings}</Text>
           </View>
-          <View style={styles.statPill}>
+          <View style={[styles.statPill, { backgroundColor: ink.surface, borderColor: ink.border }]}>
             <Text style={[styles.statNumber, { color: theme.accent }]}>{stats.aiQuestionsCount}</Text>
-            <Text style={styles.statLabel}>{t.retention.questions}</Text>
+            <Text style={[styles.statLabel, { color: ink.muted }]}>{t.retention.questions}</Text>
           </View>
         </View>
       ) : null}
 
       {showFeedback && onVote ? (
-        <View style={styles.feedbackCard}>
-          <Text style={styles.feedbackPrompt}>{t.card.feedbackPrompt}</Text>
+        <View style={[styles.feedbackCard, { backgroundColor: ink.surface, borderColor: ink.border }]}>
+          <Text style={[styles.feedbackPrompt, { color: ink.secondary }]}>{t.card.feedbackPrompt}</Text>
           <View style={styles.voteRow}>
             {VOTE_OPTIONS.map((opt) => {
               const active = vote === opt.key;
@@ -66,11 +67,12 @@ export function RetentionBar({
                   accessibilityLabel={`Rate reading as ${localizedLabel}`}
                   style={[
                     styles.voteBtn,
+                    { backgroundColor: ink.surfaceAlt, borderColor: ink.border },
                     active && { backgroundColor: theme.accentSoft, borderColor: theme.accent },
                   ]}
                   onPress={() => onVote(opt.key)}
                 >
-                  <Text style={[styles.voteText, active && { color: theme.accent }]}>
+                  <Text style={[styles.voteText, { color: ink.secondary }, active && { color: theme.accent }]}>
                     {localizedLabel}
                   </Text>
                 </Pressable>

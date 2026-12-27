@@ -14,10 +14,12 @@ import Svg, {
 import { VedicHouse, VedicInsights } from '../api/vedicChartService';
 import { useAstrologySystem } from '../context/AstrologyContext';
 import { useLanguage } from '../context/LanguageContext';
-import { COLORS } from '../theme/colors';
+import { COLORS, getThemeInk } from '../theme/colors';
 import { useCosmicTheme } from '../theme/ThemeContext';
 import { getAstrologyLabels } from '../utils/astrologyI18n';
 import { VARGA_CHARTS, VargaChartId } from '../utils/divisionalCharts';
+import { animateLayoutTransition } from '../utils/motion';
+import { previewSentences } from '../utils/readingFormat';
 import { getYogaSectionLabels } from '../utils/vedicYogas';
 import { EnragingSunFlare, PlanetIcon, PlanetIconId } from './CosmicIcons';
 
@@ -63,58 +65,72 @@ function GrahaGlyph({
   rawCode,
   x,
   y,
+  isLight = false,
 }: {
   rawCode: string;
   x: number;
   y: number;
+  isLight?: boolean;
 }) {
   const isRetro = rawCode.endsWith('(R)');
   const code = rawCode.replace('(R)', '');
+  const sunC = isLight ? '#D97706' : '#FCD34D';
+  const moonC = isLight ? '#0284C7' : '#BAE6FD';
+  const marsC = isLight ? '#E11D48' : '#FB7185';
+  const mercC = isLight ? '#059669' : '#6EE7B7';
+  const jupC = isLight ? '#B45309' : '#F59E0B';
+  const venC = isLight ? '#DB2777' : '#F472B6';
+  const satC = isLight ? '#6D28D9' : '#C4B5FD';
+  const satRingC = isLight ? '#4C1D95' : '#EDE9FE';
+  const rahuC = isLight ? '#5B21B6' : '#A78BFA';
+  const ketuC = isLight ? '#0369A1' : '#38BDF8';
+  const ascC = isLight ? '#B45309' : '#F5C451';
+  const retroC = isLight ? '#BE123C' : '#FCA5A5';
 
   return (
     <G transform={`translate(${x}, ${y})`}>
       {code === 'Su' && (
         <>
-          <Circle cx={0} cy={0} r={3.1} fill="#FCD34D" />
-          <Line x1={0} y1={-5.8} x2={0} y2={-4.1} stroke="#FCD34D" strokeWidth={1.2} strokeLinecap="round" />
-          <Line x1={0} y1={4.1} x2={0} y2={5.8} stroke="#FCD34D" strokeWidth={1.2} strokeLinecap="round" />
-          <Line x1={-5.8} y1={0} x2={-4.1} y2={0} stroke="#FCD34D" strokeWidth={1.2} strokeLinecap="round" />
-          <Line x1={4.1} y1={0} x2={5.8} y2={0} stroke="#FCD34D" strokeWidth={1.2} strokeLinecap="round" />
-          <Line x1={-4.1} y1={-4.1} x2={-2.9} y2={-2.9} stroke="#FCD34D" strokeWidth={1.1} strokeLinecap="round" />
-          <Line x1={2.9} y1={2.9} x2={4.1} y2={4.1} stroke="#FCD34D" strokeWidth={1.1} strokeLinecap="round" />
-          <Line x1={4.1} y1={-4.1} x2={2.9} y2={-2.9} stroke="#FCD34D" strokeWidth={1.1} strokeLinecap="round" />
-          <Line x1={-2.9} y1={2.9} x2={-4.1} y2={4.1} stroke="#FCD34D" strokeWidth={1.1} strokeLinecap="round" />
+          <Circle cx={0} cy={0} r={3.1} fill={sunC} />
+          <Line x1={0} y1={-5.8} x2={0} y2={-4.1} stroke={sunC} strokeWidth={1.2} strokeLinecap="round" />
+          <Line x1={0} y1={4.1} x2={0} y2={5.8} stroke={sunC} strokeWidth={1.2} strokeLinecap="round" />
+          <Line x1={-5.8} y1={0} x2={-4.1} y2={0} stroke={sunC} strokeWidth={1.2} strokeLinecap="round" />
+          <Line x1={4.1} y1={0} x2={5.8} y2={0} stroke={sunC} strokeWidth={1.2} strokeLinecap="round" />
+          <Line x1={-4.1} y1={-4.1} x2={-2.9} y2={-2.9} stroke={sunC} strokeWidth={1.1} strokeLinecap="round" />
+          <Line x1={2.9} y1={2.9} x2={4.1} y2={4.1} stroke={sunC} strokeWidth={1.1} strokeLinecap="round" />
+          <Line x1={4.1} y1={-4.1} x2={2.9} y2={-2.9} stroke={sunC} strokeWidth={1.1} strokeLinecap="round" />
+          <Line x1={-2.9} y1={2.9} x2={-4.1} y2={4.1} stroke={sunC} strokeWidth={1.1} strokeLinecap="round" />
         </>
       )}
 
       {code === 'Mo' && (
         <Path
           d="M2.5 -4.4 A4.6 4.6 0 1 0 2.5 4.4 A3.5 3.5 0 1 1 2.5 -4.4 Z"
-          fill="#BAE6FD"
+          fill={moonC}
         />
       )}
 
       {code === 'Ma' && (
         <>
-          <Circle cx={-1.1} cy={1.2} r={3.1} stroke="#FB7185" strokeWidth={1.4} fill="none" />
-          <Line x1={1.1} y1={-1.0} x2={4.6} y2={-4.5} stroke="#FB7185" strokeWidth={1.4} strokeLinecap="round" />
-          <Path d="M2.0 -4.5 H4.6 V-1.9" stroke="#FB7185" strokeWidth={1.4} strokeLinecap="round" strokeLinejoin="round" fill="none" />
+          <Circle cx={-1.1} cy={1.2} r={3.1} stroke={marsC} strokeWidth={1.4} fill="none" />
+          <Line x1={1.1} y1={-1.0} x2={4.6} y2={-4.5} stroke={marsC} strokeWidth={1.4} strokeLinecap="round" />
+          <Path d="M2.0 -4.5 H4.6 V-1.9" stroke={marsC} strokeWidth={1.4} strokeLinecap="round" strokeLinejoin="round" fill="none" />
         </>
       )}
 
       {code === 'Me' && (
         <>
-          <Circle cx={0} cy={0.3} r={2.7} stroke="#6EE7B7" strokeWidth={1.35} fill="none" />
-          <Path d="M-2.2 -3.7 C-1.4 -2.2 1.4 -2.2 2.2 -3.7" stroke="#6EE7B7" strokeWidth={1.3} strokeLinecap="round" fill="none" />
-          <Line x1={0} y1={3.0} x2={0} y2={5.6} stroke="#6EE7B7" strokeWidth={1.3} strokeLinecap="round" />
-          <Line x1={-1.7} y1={4.4} x2={1.7} y2={4.4} stroke="#6EE7B7" strokeWidth={1.3} strokeLinecap="round" />
+          <Circle cx={0} cy={0.3} r={2.7} stroke={mercC} strokeWidth={1.35} fill="none" />
+          <Path d="M-2.2 -3.7 C-1.4 -2.2 1.4 -2.2 2.2 -3.7" stroke={mercC} strokeWidth={1.3} strokeLinecap="round" fill="none" />
+          <Line x1={0} y1={3.0} x2={0} y2={5.6} stroke={mercC} strokeWidth={1.3} strokeLinecap="round" />
+          <Line x1={-1.7} y1={4.4} x2={1.7} y2={4.4} stroke={mercC} strokeWidth={1.3} strokeLinecap="round" />
         </>
       )}
 
       {code === 'Ju' && (
         <Path
           d="M-3.5 -3.6 C-1.8 -5.0 0.6 -4.0 0.4 -2.0 C0.2 -0.2 -2.2 0.8 -3.5 1.8 H4.2 M2.4 -4.5 V4.8"
-          stroke="#F59E0B"
+          stroke={jupC}
           strokeWidth={1.4}
           strokeLinecap="round"
           strokeLinejoin="round"
@@ -124,22 +140,22 @@ function GrahaGlyph({
 
       {code === 'Ve' && (
         <>
-          <Circle cx={0} cy={-1.2} r={3.0} stroke="#F472B6" strokeWidth={1.4} fill="none" />
-          <Line x1={0} y1={1.8} x2={0} y2={5.2} stroke="#F472B6" strokeWidth={1.4} strokeLinecap="round" />
-          <Line x1={-2.0} y1={3.6} x2={2.0} y2={3.6} stroke="#F472B6" strokeWidth={1.4} strokeLinecap="round" />
+          <Circle cx={0} cy={-1.2} r={3.0} stroke={venC} strokeWidth={1.4} fill="none" />
+          <Line x1={0} y1={1.8} x2={0} y2={5.2} stroke={venC} strokeWidth={1.4} strokeLinecap="round" />
+          <Line x1={-2.0} y1={3.6} x2={2.0} y2={3.6} stroke={venC} strokeWidth={1.4} strokeLinecap="round" />
         </>
       )}
 
       {code === 'Sa' && (
         <>
-          <Circle cx={0} cy={0} r={2.8} fill="#C4B5FD" />
+          <Circle cx={0} cy={0} r={2.8} fill={satC} />
           <Ellipse
             cx={0}
             cy={0}
             rx={6.0}
             ry={1.9}
             transform="rotate(-24)"
-            stroke="#EDE9FE"
+            stroke={satRingC}
             strokeWidth={1.15}
             fill="none"
           />
@@ -148,28 +164,28 @@ function GrahaGlyph({
 
       {code === 'Ra' && (
         <>
-          <Path d="M-2.8 2.4 C-3.6 -3.8 3.6 -3.8 2.8 2.4" stroke="#A78BFA" strokeWidth={1.4} strokeLinecap="round" fill="none" />
-          <Circle cx={-2.8} cy={3.4} r={1.2} fill="#A78BFA" />
-          <Circle cx={2.8} cy={3.4} r={1.2} fill="#A78BFA" />
+          <Path d="M-2.8 2.4 C-3.6 -3.8 3.6 -3.8 2.8 2.4" stroke={rahuC} strokeWidth={1.4} strokeLinecap="round" fill="none" />
+          <Circle cx={-2.8} cy={3.4} r={1.2} fill={rahuC} />
+          <Circle cx={2.8} cy={3.4} r={1.2} fill={rahuC} />
         </>
       )}
 
       {code === 'Ke' && (
         <>
-          <Path d="M-2.8 -2.4 C-3.6 3.8 3.6 3.8 2.8 -2.4" stroke="#38BDF8" strokeWidth={1.4} strokeLinecap="round" fill="none" />
-          <Circle cx={-2.8} cy={-3.4} r={1.2} fill="#38BDF8" />
-          <Circle cx={2.8} cy={-3.4} r={1.2} fill="#38BDF8" />
+          <Path d="M-2.8 -2.4 C-3.6 3.8 3.6 3.8 2.8 -2.4" stroke={ketuC} strokeWidth={1.4} strokeLinecap="round" fill="none" />
+          <Circle cx={-2.8} cy={-3.4} r={1.2} fill={ketuC} />
+          <Circle cx={2.8} cy={-3.4} r={1.2} fill={ketuC} />
         </>
       )}
 
       {code === 'Lg' && (
-        <SvgText x={0} y={2.5} fill="#F5C451" fontSize={7.5} fontWeight="800" textAnchor="middle">
+        <SvgText x={0} y={2.5} fill={ascC} fontSize={7.5} fontWeight="800" textAnchor="middle">
           Asc
         </SvgText>
       )}
 
       {isRetro ? (
-        <SvgText x={5.4} y={-2.8} fill="#FCA5A5" fontSize={6.5} fontWeight="800">
+        <SvgText x={5.4} y={-2.8} fill={retroC} fontSize={6.5} fontWeight="800">
           R
         </SvgText>
       ) : null}
@@ -181,11 +197,20 @@ function NorthIndianKundliSvg({
   houses,
   showSymbols,
   accentColor,
+  isLight,
 }: {
   houses: VedicHouse[];
   showSymbols: boolean;
   accentColor: string;
+  isLight: boolean;
 }) {
+  const chartBg = isLight ? '#FFFDF9' : '#101633';
+  const diamondFill = isLight ? 'rgba(180, 83, 9, 0.04)' : 'rgba(245, 196, 81, 0.04)';
+  const gridStroke = isLight ? 'rgba(67, 56, 96, 0.28)' : 'rgba(160, 169, 209, 0.35)';
+  const houseLabelFill = isLight ? '#655A82' : '#8F98C4';
+  const signLabelFill = isLight ? '#1E1633' : '#E2E8F8';
+  const emptyFill = isLight ? '#9CA3AF' : '#5E6892';
+
   return (
     <View style={styles.svgWrap}>
       <Svg width={276} height={276} viewBox="0 0 300 300">
@@ -195,20 +220,20 @@ function NorthIndianKundliSvg({
           width={292}
           height={292}
           rx={12}
-          fill="#101633"
+          fill={chartBg}
           stroke={accentColor}
           strokeOpacity={0.55}
           strokeWidth={2}
         />
         <Polygon
           points="150,4 296,150 150,296 4,150"
-          fill="rgba(245, 196, 81, 0.04)"
+          fill={diamondFill}
           stroke={accentColor}
           strokeOpacity={0.48}
           strokeWidth={1.6}
         />
-        <Line x1={4} y1={4} x2={296} y2={296} stroke="rgba(160, 169, 209, 0.35)" strokeWidth={1.2} />
-        <Line x1={296} y1={4} x2={4} y2={296} stroke="rgba(160, 169, 209, 0.35)" strokeWidth={1.2} />
+        <Line x1={4} y1={4} x2={296} y2={296} stroke={gridStroke} strokeWidth={1.2} />
+        <Line x1={296} y1={4} x2={4} y2={296} stroke={gridStroke} strokeWidth={1.2} />
 
         {houses.map((house) => {
           const pos = HOUSE_COORDS[house.houseNumber];
@@ -220,7 +245,7 @@ function NorthIndianKundliSvg({
               <SvgText
                 x={pos.x}
                 y={pos.y - 16}
-                fill="#8F98C4"
+                fill={houseLabelFill}
                 fontSize={7.5}
                 fontWeight="600"
                 textAnchor="middle"
@@ -230,7 +255,7 @@ function NorthIndianKundliSvg({
               <SvgText
                 x={pos.x}
                 y={pos.y - 6}
-                fill="#E2E8F8"
+                fill={signLabelFill}
                 fontSize={9.5}
                 fontWeight="700"
                 textAnchor="middle"
@@ -254,6 +279,7 @@ function NorthIndianKundliSvg({
                       rawCode={rawCode}
                       x={gx}
                       y={gy}
+                      isLight={isLight}
                     />
                   );
                 })
@@ -261,7 +287,7 @@ function NorthIndianKundliSvg({
                 <SvgText
                   x={pos.x}
                   y={pos.y + 10}
-                  fill={house.planets.length > 0 ? accentColor : '#5E6892'}
+                  fill={house.planets.length > 0 ? accentColor : emptyFill}
                   fontSize={10.5}
                   fontWeight="700"
                   textAnchor="middle"
@@ -285,6 +311,7 @@ function WesternNatalWheelSvg({
   moonLabel,
   showSymbols,
   accentColor,
+  isLight,
 }: {
   houses: VedicHouse[];
   sunSign: string;
@@ -293,12 +320,17 @@ function WesternNatalWheelSvg({
   moonLabel: string;
   showSymbols: boolean;
   accentColor: string;
+  isLight: boolean;
 }) {
   const cx = 150;
   const cy = 150;
   const outerR = 142;
   const signRingR = 108;
   const hubR = 42;
+  const chartBg = isLight ? '#FFFDF9' : '#101633';
+  const hubBg = isLight ? '#F7F1E8' : '#0B1028';
+  const spokeStroke = isLight ? 'rgba(67, 56, 96, 0.25)' : 'rgba(160, 169, 209, 0.32)';
+  const ringLabelFill = isLight ? '#1E1633' : '#C8D0EC';
 
   return (
     <View style={styles.svgWrap}>
@@ -307,7 +339,7 @@ function WesternNatalWheelSvg({
           cx={cx}
           cy={cy}
           r={outerR}
-          fill="#101633"
+          fill={chartBg}
           stroke={accentColor}
           strokeOpacity={0.55}
           strokeWidth={2}
@@ -316,7 +348,7 @@ function WesternNatalWheelSvg({
           cx={cx}
           cy={cy}
           r={signRingR}
-          fill="rgba(245, 196, 81, 0.03)"
+          fill={isLight ? 'rgba(180, 83, 9, 0.03)' : 'rgba(245, 196, 81, 0.03)'}
           stroke={accentColor}
           strokeOpacity={0.35}
           strokeWidth={1.3}
@@ -325,7 +357,7 @@ function WesternNatalWheelSvg({
           cx={cx}
           cy={cy}
           r={hubR}
-          fill="#0B1028"
+          fill={hubBg}
           stroke={accentColor}
           strokeOpacity={0.5}
           strokeWidth={1.5}
@@ -355,13 +387,13 @@ function WesternNatalWheelSvg({
                 y1={y1}
                 x2={x2}
                 y2={y2}
-                stroke="rgba(160, 169, 209, 0.32)"
+                stroke={spokeStroke}
                 strokeWidth={1.1}
               />
               <SvgText
                 x={lx}
                 y={ly + 3.5}
-                fill="#C8D0EC"
+                fill={ringLabelFill}
                 fontSize={9.5}
                 fontWeight="700"
                 textAnchor="middle"
@@ -383,6 +415,7 @@ function WesternNatalWheelSvg({
                     rawCode={rawCode}
                     x={px}
                     y={py}
+                    isLight={isLight}
                   />
                 ) : (
                   <SvgText
@@ -415,7 +448,7 @@ function WesternNatalWheelSvg({
         <SvgText
           x={cx}
           y={cy + 8}
-          fill="#C8D0EC"
+          fill={ringLabelFill}
           fontSize={8.5}
           fontWeight="700"
           textAnchor="middle"
@@ -437,6 +470,7 @@ export function VedicKundliCard({
   onUnlockPress,
 }: VedicKundliCardProps) {
   const { theme } = useCosmicTheme();
+  const ink = getThemeInk(theme);
   const { system, setSystem } = useAstrologySystem();
   const { language, t } = useLanguage();
   const labels = getAstrologyLabels(language);
@@ -457,15 +491,15 @@ export function VedicKundliCard({
 
   return (
     <View style={styles.container}>
-      <View style={styles.card}>
+      <View style={[styles.card, { backgroundColor: ink.surface, borderColor: ink.border }]}>
         <View style={styles.headerRow}>
           <View style={styles.headerTextWrap}>
-            <Text style={styles.title}>
+            <Text style={[styles.title, { color: ink.primary }]}>
               {system === 'vedic'
                 ? `${activeVargaLocalized.title} ${labels.vedicChartSuffix} (${activeVargaMeta.id})`
                 : labels.westernChartTitle}
             </Text>
-            <Text style={styles.subtitle}>
+            <Text style={[styles.subtitle, { color: ink.secondary }]}>
               {system === 'vedic'
                 ? activeVargaMeta.id === 'D1'
                   ? `${insights.chartBasis === 'lagna' && insights.lagnaSign ? `Lagna: ${insights.lagnaSign} · ` : 'Chandra Kundli · '}${labels.rashiLabel}: ${insights.rashi} · ${insights.nakshatra} (${labels.padaLabel} ${insights.pada})`
@@ -482,11 +516,11 @@ export function VedicKundliCard({
           <View
             style={[
               styles.accuracyNoteBox,
-              { backgroundColor: COLORS.surfaceAlt, borderColor: COLORS.border },
+              { backgroundColor: ink.surfaceAlt, borderColor: ink.border },
             ]}
           >
-            <Ionicons name="information-circle-outline" size={14} color={COLORS.textMuted} />
-            <Text style={[styles.accuracyNoteText, { color: COLORS.textSecondary }]}>
+            <Ionicons name="information-circle-outline" size={14} color={ink.muted} />
+            <Text style={[styles.accuracyNoteText, { color: ink.secondary }]}>
               {!insights.timeKnown && missingPlace
                 ? labels.noteBothMissing
                 : !insights.timeKnown
@@ -497,8 +531,8 @@ export function VedicKundliCard({
         ) : null}
 
         <View style={styles.modeSwitchRow}>
-          <Text style={styles.modeSwitchLabel}>{t.chart.systemLabel}</Text>
-          <View style={styles.modePillGroup}>
+          <Text style={[styles.modeSwitchLabel, { color: ink.muted }]}>{t.chart.systemLabel}</Text>
+          <View style={[styles.modePillGroup, { backgroundColor: ink.surfaceAlt, borderColor: ink.border }]}>
             <Pressable
               accessibilityRole="button"
               accessibilityLabel="Use Vedic Sidereal astrology"
@@ -511,7 +545,8 @@ export function VedicKundliCard({
               <Text
                 style={[
                   styles.modePillText,
-                  system === 'vedic' && { color: theme.isLight ? '#FFFFFF' : theme.bg, fontWeight: '800' },
+                  { color: ink.secondary },
+                  system === 'vedic' && { color: ink.btnInk, fontWeight: '800' },
                 ]}
               >
                 🪔 {labels.systemVedic}
@@ -529,7 +564,8 @@ export function VedicKundliCard({
               <Text
                 style={[
                   styles.modePillText,
-                  system === 'western' && { color: theme.isLight ? '#FFFFFF' : theme.bg, fontWeight: '800' },
+                  { color: ink.secondary },
+                  system === 'western' && { color: ink.btnInk, fontWeight: '800' },
                 ]}
               >
                 🌌 {labels.systemWestern}
@@ -539,8 +575,8 @@ export function VedicKundliCard({
         </View>
 
         <View style={styles.modeSwitchRow}>
-          <Text style={styles.modeSwitchLabel}>{t.chart.planetViewLabel}</Text>
-          <View style={styles.modePillGroup}>
+          <Text style={[styles.modeSwitchLabel, { color: ink.muted }]}>{t.chart.planetViewLabel}</Text>
+          <View style={[styles.modePillGroup, { backgroundColor: ink.surfaceAlt, borderColor: ink.border }]}>
             <Pressable
               accessibilityRole="button"
               accessibilityLabel="Show pictorial planet symbols"
@@ -553,7 +589,8 @@ export function VedicKundliCard({
               <Text
                 style={[
                   styles.modePillText,
-                  showSymbols && { color: theme.bg, fontWeight: '800' },
+                  { color: ink.secondary },
+                  showSymbols && { color: ink.btnInk, fontWeight: '800' },
                 ]}
               >
                 {t.chart.symbols}
@@ -571,7 +608,8 @@ export function VedicKundliCard({
               <Text
                 style={[
                   styles.modePillText,
-                  !showSymbols && { color: theme.bg, fontWeight: '800' },
+                  { color: ink.secondary },
+                  !showSymbols && { color: ink.btnInk, fontWeight: '800' },
                 ]}
               >
                 {t.chart.codes}
@@ -593,6 +631,7 @@ export function VedicKundliCard({
                     accessibilityState={{ selected: active }}
                     style={[
                       styles.vargaPill,
+                      { backgroundColor: ink.surfaceAlt, borderColor: ink.border },
                       active && {
                         backgroundColor: theme.accent,
                         borderColor: theme.accent,
@@ -603,7 +642,8 @@ export function VedicKundliCard({
                     <Text
                       style={[
                         styles.vargaPillText,
-                        active && { color: theme.bg, fontWeight: '800' },
+                        { color: ink.secondary },
+                        active && { color: ink.btnInk, fontWeight: '800' },
                       ]}
                     >
                       {chart.shortName}
@@ -612,7 +652,7 @@ export function VedicKundliCard({
                 );
               })}
             </View>
-            <Text style={styles.vargaDescText}>
+            <Text style={[styles.vargaDescText, { color: ink.secondary }]}>
               <Text style={{ color: theme.accent, fontWeight: '700' }}>
                 {activeVargaMeta.id} · {activeVargaLocalized.title}:{' '}
               </Text>
@@ -622,6 +662,7 @@ export function VedicKundliCard({
               houses={activeVedicHouses}
               showSymbols={showSymbols}
               accentColor={theme.accent}
+              isLight={ink.isLight}
             />
           </>
         ) : (
@@ -633,41 +674,42 @@ export function VedicKundliCard({
             moonLabel={labels.moonLabel.toUpperCase()}
             showSymbols={showSymbols}
             accentColor={theme.accent}
+            isLight={ink.isLight}
           />
         )}
 
         {showSymbols ? (
           <View style={styles.symbolLegend}>
             {GRAHA_LEGEND.map((item) => (
-              <View key={item.code} style={styles.legendChip}>
+              <View key={item.code} style={[styles.legendChip, { backgroundColor: ink.surfaceAlt, borderColor: ink.border }]}>
                 <Svg width={14} height={14} viewBox="-7 -7 14 14">
-                  <GrahaGlyph rawCode={item.code} x={0} y={0} />
+                  <GrahaGlyph rawCode={item.code} x={0} y={0} isLight={ink.isLight} />
                 </Svg>
-                <Text style={styles.legendChipText}>{labels.planets[item.code]}</Text>
+                <Text style={[styles.legendChipText, { color: ink.secondary }]}>{labels.planets[item.code]}</Text>
               </View>
             ))}
           </View>
         ) : (
-          <Text style={styles.legend}>
+          <Text style={[styles.legend, { color: ink.muted }]}>
             {`Su: ${labels.planets.Su} · Mo: ${labels.planets.Mo} · Ma: ${labels.planets.Ma} · Me: ${labels.planets.Me} · Ju: ${labels.planets.Ju} · Ve: ${labels.planets.Ve} · Sa: ${labels.planets.Sa} · Ra/Ke: ${labels.nodesShort}`}
           </Text>
         )}
       </View>
 
-      <View style={styles.card}>
+      <View style={[styles.card, { backgroundColor: ink.surface, borderColor: ink.border }]}>
         <View style={styles.headerRow}>
-          <Text style={styles.sectionTitle}>{t.chart.doshaTitle}</Text>
+          <Text style={[styles.sectionTitle, { color: ink.primary }]}>{t.chart.doshaTitle}</Text>
           <Text style={[styles.badge, { color: theme.accent, backgroundColor: theme.accentSoft }]}>
             {`${insights.activeDoshaCount} / ${insights.totalDoshaCount} active`}
           </Text>
         </View>
         <View style={styles.doshaList}>
           {visibleDoshas.map((d) => (
-            <View key={d.name} style={styles.doshaRow}>
+            <View key={d.name} style={[styles.doshaRow, { backgroundColor: ink.surfaceAlt, borderColor: ink.border }]}>
               <View style={styles.doshaHeader}>
                 <View style={styles.doshaTitleLeft}>
                   {d.present ? <EnragingSunFlare size={20} /> : null}
-                  <Text style={styles.doshaName}>{d.name}</Text>
+                  <Text style={[styles.doshaName, { color: ink.primary }]}>{d.name}</Text>
                 </View>
                 <View
                   style={[
@@ -680,14 +722,14 @@ export function VedicKundliCard({
                   <Text
                     style={[
                       styles.statusText,
-                      { color: d.present ? theme.accent : COLORS.success },
+                      { color: d.present ? theme.accent : ink.isLight ? '#047857' : COLORS.success },
                     ]}
                   >
                     {d.present ? t.chart.present : t.chart.clear}
                   </Text>
                 </View>
               </View>
-              <Text style={styles.doshaSummary}>{d.summary}</Text>
+              <Text style={[styles.doshaSummary, { color: ink.secondary }]}>{d.summary}</Text>
             </View>
           ))}
 
@@ -704,7 +746,10 @@ export function VedicKundliCard({
                 styles.moreToggleBtn,
                 { borderColor: theme.accentBorder, backgroundColor: theme.accentSoft },
               ]}
-              onPress={() => setShowAllDoshas((prev) => !prev)}
+              onPress={() => {
+                animateLayoutTransition();
+                setShowAllDoshas((prev) => !prev);
+              }}
             >
               <Text style={[styles.moreToggleText, { color: theme.accent }]}>
                 {showAllDoshas
@@ -722,16 +767,16 @@ export function VedicKundliCard({
           {!isPremium ? (
             <>
               {!doshaPeekUnlocked ? (
-                <View style={styles.lockedInsightRow}>
-                  <Text style={styles.doshaName}>{t.chart.hiddenDosha2}</Text>
+                <View style={[styles.lockedInsightRow, { backgroundColor: ink.surfaceAlt, borderColor: ink.border }]}>
+                  <Text style={[styles.doshaName, { color: ink.primary }]}>{t.chart.hiddenDosha2}</Text>
                   <View style={[styles.lockPill, { backgroundColor: theme.accentSoft }]}>
                     <Ionicons name="sparkles-outline" size={11} color={theme.accent} />
                     <Text style={[styles.lockPillText, { color: theme.accent }]}>5 tokens</Text>
                   </View>
                 </View>
               ) : null}
-              <View style={styles.lockedInsightRow}>
-                <Text style={[styles.doshaName, { flex: 1 }]}>
+              <View style={[styles.lockedInsightRow, { backgroundColor: ink.surfaceAlt, borderColor: ink.border }]}>
+                <Text style={[styles.doshaName, { flex: 1, color: ink.primary }]}>
                   {`+${Math.max(1, insights.totalDoshaCount - 2)} more Doshas (Sade Sati, Dhaiya, Pitra, Guru Chandal, Grahan, Vish, Angarak & Kemadruma)`}
                 </Text>
                 <View style={[styles.lockPill, { backgroundColor: theme.accentSoft }]}>
@@ -769,8 +814,8 @@ export function VedicKundliCard({
                     style={[styles.inlineUnlockBtn, { backgroundColor: theme.accent, marginTop: 0 }]}
                     onPress={onUnlockPress}
                   >
-                    <Ionicons name="lock-open-outline" size={15} color={theme.bg} />
-                    <Text style={[styles.inlineUnlockText, { color: theme.isLight ? '#FFFFFF' : theme.bg }]}>
+                    <Ionicons name="lock-open-outline" size={15} color={ink.btnInk} />
+                    <Text style={[styles.inlineUnlockText, { color: ink.btnInk }]}>
                       {`Unlock All ${insights.totalDoshaCount} with Cosmic Plus`}
                     </Text>
                   </Pressable>
@@ -781,44 +826,44 @@ export function VedicKundliCard({
         </View>
       </View>
 
-      <View style={styles.card}>
+      <View style={[styles.card, { backgroundColor: ink.surface, borderColor: ink.border }]}>
         <View style={styles.headerRow}>
-          <Text style={styles.sectionTitle}>{yogaLabels.title}</Text>
-          <Text style={[styles.badge, { color: COLORS.success, backgroundColor: 'rgba(90, 209, 154, 0.14)' }]}>
+          <Text style={[styles.sectionTitle, { color: ink.primary }]}>{yogaLabels.title}</Text>
+          <Text style={[styles.badge, { color: ink.isLight ? '#047857' : COLORS.success, backgroundColor: 'rgba(16, 185, 129, 0.14)' }]}>
             {`${insights.activeYogaCount} / ${insights.totalYogaCount} ${yogaLabels.active.toLowerCase()}`}
           </Text>
         </View>
         <View style={styles.doshaList}>
           {visibleYogas.map((y) => (
-            <View key={y.id} style={styles.doshaRow}>
+            <View key={y.id} style={[styles.doshaRow, { backgroundColor: ink.surfaceAlt, borderColor: ink.border }]}>
               <View style={styles.doshaHeader}>
                 <View style={styles.doshaTitleLeft}>
                   <Ionicons
                     name={y.present ? 'sparkles' : 'ellipse-outline'}
                     size={15}
-                    color={y.present ? COLORS.success : COLORS.textMuted}
+                    color={y.present ? (ink.isLight ? '#047857' : COLORS.success) : ink.muted}
                   />
-                  <Text style={styles.doshaName}>{y.name}</Text>
+                  <Text style={[styles.doshaName, { color: ink.primary }]}>{y.name}</Text>
                 </View>
                 <View
                   style={[
                     styles.statusPill,
                     y.present
                       ? styles.statusClear
-                      : { backgroundColor: 'rgba(255,255,255,0.06)' },
+                      : { backgroundColor: ink.subtleBg },
                   ]}
                 >
                   <Text
                     style={[
                       styles.statusText,
-                      { color: y.present ? COLORS.success : COLORS.textMuted },
+                      { color: y.present ? (ink.isLight ? '#047857' : COLORS.success) : ink.muted },
                     ]}
                   >
                     {y.present ? yogaLabels.active : yogaLabels.notActive}
                   </Text>
                 </View>
               </View>
-              <Text style={styles.doshaSummary}>{y.summary}</Text>
+              <Text style={[styles.doshaSummary, { color: ink.secondary }]}>{y.summary}</Text>
             </View>
           ))}
 
@@ -834,13 +879,16 @@ export function VedicKundliCard({
               style={[
                 styles.moreToggleBtn,
                 {
-                  borderColor: 'rgba(90, 209, 154, 0.4)',
-                  backgroundColor: 'rgba(90, 209, 154, 0.12)',
+                  borderColor: ink.isLight ? 'rgba(4, 120, 87, 0.35)' : 'rgba(90, 209, 154, 0.4)',
+                  backgroundColor: ink.isLight ? 'rgba(16, 185, 129, 0.1)' : 'rgba(90, 209, 154, 0.12)',
                 },
               ]}
-              onPress={() => setShowAllYogas((prev) => !prev)}
+              onPress={() => {
+                animateLayoutTransition();
+                setShowAllYogas((prev) => !prev);
+              }}
             >
-              <Text style={[styles.moreToggleText, { color: COLORS.success }]}>
+              <Text style={[styles.moreToggleText, { color: ink.isLight ? '#047857' : COLORS.success }]}>
                 {showAllYogas
                   ? 'Show less'
                   : `More (${hiddenYogaCount} more · See all ${insights.yogas.length})`}
@@ -848,15 +896,15 @@ export function VedicKundliCard({
               <Ionicons
                 name={showAllYogas ? 'chevron-up' : 'chevron-down'}
                 size={15}
-                color={COLORS.success}
+                color={ink.isLight ? '#047857' : COLORS.success}
               />
             </Pressable>
           ) : null}
 
           {!isPremium && insights.totalYogaCount > insights.yogas.length ? (
             <>
-              <View style={styles.lockedInsightRow}>
-                <Text style={[styles.doshaName, { flex: 1 }]}>
+              <View style={[styles.lockedInsightRow, { backgroundColor: ink.surfaceAlt, borderColor: ink.border }]}>
+                <Text style={[styles.doshaName, { flex: 1, color: ink.primary }]}>
                   {`+${insights.totalYogaCount - insights.yogas.length} ${yogaLabels.morePrefix}`}
                 </Text>
                 <View style={[styles.lockPill, { backgroundColor: theme.accentSoft }]}>
@@ -871,8 +919,8 @@ export function VedicKundliCard({
                   style={[styles.inlineUnlockBtn, { backgroundColor: theme.accent, marginTop: 4 }]}
                   onPress={onUnlockPress}
                 >
-                  <Ionicons name="sparkles-outline" size={15} color={theme.isLight ? '#FFFFFF' : theme.bg} />
-                  <Text style={[styles.inlineUnlockText, { color: theme.isLight ? '#FFFFFF' : theme.bg }]}>
+                  <Ionicons name="sparkles-outline" size={15} color={ink.btnInk} />
+                  <Text style={[styles.inlineUnlockText, { color: ink.btnInk }]}>
                     {yogaLabels.unlockBtn}
                   </Text>
                 </Pressable>
@@ -882,8 +930,8 @@ export function VedicKundliCard({
         </View>
       </View>
 
-      <View style={styles.card}>
-        <Text style={styles.sectionTitle}>{t.chart.lifeAreasTitle}</Text>
+      <View style={[styles.card, { backgroundColor: ink.surface, borderColor: ink.border }]}>
+        <Text style={[styles.sectionTitle, { color: ink.primary }]}>{t.chart.lifeAreasTitle}</Text>
         {insights.love ? <InsightBlock planet="venus" title={t.chart.loveConnections} text={insights.love} /> : null}
         {insights.career ? <InsightBlock planet="mercury" title={t.chart.careerFocus} text={insights.career} /> : null}
         {isPremium ? (
@@ -910,8 +958,8 @@ export function VedicKundliCard({
                 style={[styles.inlineUnlockBtn, { backgroundColor: theme.accent }]}
                 onPress={onUnlockPress}
               >
-                <Ionicons name="lock-open-outline" size={15} color={theme.bg} />
-                <Text style={[styles.inlineUnlockText, { color: theme.bg }]}>
+                <Ionicons name="lock-open-outline" size={15} color={ink.btnInk} />
+                <Text style={[styles.inlineUnlockText, { color: ink.btnInk }]}>
                   {t.chart.unlockAll5}
                 </Text>
               </Pressable>
@@ -932,13 +980,42 @@ function InsightBlock({
   title: string;
   text: string;
 }) {
+  const { theme } = useCosmicTheme();
+  const ink = getThemeInk(theme);
+  const [expanded, setExpanded] = useState(false);
+  const { preview, truncated } = previewSentences(text, 2, 150);
+
   return (
-    <View style={styles.insightBlock}>
+    <View style={[styles.insightBlock, { backgroundColor: ink.surfaceAlt, borderColor: ink.border }]}>
       <View style={styles.insightHeader}>
         <PlanetIcon planet={planet} size={18} />
-        <Text style={styles.insightTitle}>{title}</Text>
+        <Text style={[styles.insightTitle, { color: ink.primary }]}>{title}</Text>
       </View>
-      <Text style={styles.insightText}>{text}</Text>
+      <Text style={[styles.insightText, { color: ink.secondary }]}>
+        {expanded || !truncated ? text : preview}
+      </Text>
+      {truncated ? (
+        <Pressable
+          accessibilityRole="button"
+          accessibilityState={{ expanded }}
+          accessibilityLabel={expanded ? `Show less ${title}` : `See more ${title}`}
+          style={{ flexDirection: 'row', alignItems: 'center', alignSelf: 'flex-start', gap: 3, marginTop: 2 }}
+          hitSlop={6}
+          onPress={() => {
+            animateLayoutTransition();
+            setExpanded((prev) => !prev);
+          }}
+        >
+          <Text style={{ fontSize: 12.5, fontWeight: '700', color: theme.accent }}>
+            {expanded ? 'Show less' : 'See more'}
+          </Text>
+          <Ionicons
+            name={expanded ? 'chevron-up' : 'chevron-down'}
+            size={13}
+            color={theme.accent}
+          />
+        </Pressable>
+      ) : null}
     </View>
   );
 }
@@ -954,11 +1031,13 @@ function LockedInsightRow({
   accent: string;
   accentSoft: string;
 }) {
+  const { theme } = useCosmicTheme();
+  const ink = getThemeInk(theme);
   return (
-    <View style={styles.lockedInsightRow}>
+    <View style={[styles.lockedInsightRow, { backgroundColor: ink.surfaceAlt, borderColor: ink.border }]}>
       <View style={styles.insightHeader}>
         <PlanetIcon planet={planet} size={18} />
-        <Text style={styles.insightTitle}>{title}</Text>
+        <Text style={[styles.insightTitle, { color: ink.primary }]}>{title}</Text>
       </View>
       <View style={[styles.lockPill, { backgroundColor: accentSoft }]}>
         <Ionicons name="lock-closed" size={11} color={accent} />

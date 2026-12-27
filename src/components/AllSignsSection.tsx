@@ -108,6 +108,7 @@ export function AllSignsSection() {
             accessibilityLabel={`Read today's horoscope for ${sign.name}`}
             style={({ pressed }) => [
               styles.card,
+              { backgroundColor: ink.surface, borderColor: ink.border },
               pressed && { opacity: 0.85, borderColor: theme.accent },
             ]}
             onPress={() => void openSign(sign)}
@@ -115,9 +116,9 @@ export function AllSignsSection() {
             <ZodiacConstellation signId={sign.id} compact />
             <View style={styles.signNameRow}>
               <ZodiacGlyph signId={sign.id} size={15} color={theme.accent} />
-              <Text style={styles.name}>{sign.name}</Text>
+              <Text style={[styles.name, { color: ink.primary }]}>{sign.name}</Text>
             </View>
-            <Text style={styles.range}>{getZodiacDateRange(sign.id, system)}</Text>
+            <Text style={[styles.range, { color: ink.muted }]}>{getZodiacDateRange(sign.id, system)}</Text>
           </Pressable>
         ))}
       </View>
@@ -128,8 +129,8 @@ export function AllSignsSection() {
         transparent
         onRequestClose={closeModal}
       >
-        <View style={styles.modalBackdrop}>
-          <View style={styles.modalSheet}>
+        <View style={[styles.modalBackdrop, { backgroundColor: ink.backdrop }]}>
+          <View style={[styles.modalSheet, { backgroundColor: ink.modalBg, borderColor: ink.border }]}>
             <View style={styles.modalHeader}>
               {selectedSign ? <SignBadge sign={selectedSign} /> : null}
               <Pressable
@@ -137,9 +138,9 @@ export function AllSignsSection() {
                 accessibilityLabel="Close sign reading"
                 onPress={closeModal}
                 hitSlop={10}
-                style={styles.closeBtn}
+                style={[styles.closeBtn, { backgroundColor: ink.surfaceAlt }]}
               >
-                <Ionicons name="close" size={22} color={COLORS.textPrimary} />
+                <Ionicons name="close" size={22} color={ink.primary} />
               </Pressable>
             </View>
 
@@ -157,7 +158,7 @@ export function AllSignsSection() {
               ) : null}
 
               {selectedSign ? (
-                <Text style={styles.modalMeta}>
+                <Text style={[styles.modalMeta, { color: ink.secondary }]}>
                   {getZodiacDateRange(selectedSign.id, system)} · {selectedSign.element} ·{' '}
                   {language === 'hi'
                     ? 'स्वामी ग्रह '
@@ -191,6 +192,7 @@ export function AllSignsSection() {
                       accessibilityState={{ selected: active }}
                       style={[
                         styles.modalTimeframePill,
+                        { backgroundColor: ink.surface, borderColor: ink.border },
                         active && {
                           backgroundColor: theme.accentSoft,
                           borderColor: theme.accent,
@@ -205,6 +207,7 @@ export function AllSignsSection() {
                       <Text
                         style={[
                           styles.modalTimeframeText,
+                          { color: ink.secondary },
                           active && { color: theme.accent, fontWeight: '700' },
                         ]}
                       >
@@ -238,9 +241,9 @@ const styles = StyleSheet.create({
   },
   heading: {
     fontFamily: FONTS.display,
-    fontSize: 16,
-    fontWeight: '700',
-    letterSpacing: 0.4,
+    fontSize: 18,
+    lineHeight: 24,
+    letterSpacing: -0.1,
   },
   grid: {
     flexDirection: 'row',

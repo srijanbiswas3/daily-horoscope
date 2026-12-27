@@ -1,5 +1,5 @@
 import { Ionicons } from '@expo/vector-icons';
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useState, useMemo } from 'react';
 import {
   Modal,
   Pressable,
@@ -9,7 +9,7 @@ import {
   View,
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
-import { COLORS, getThemeInk } from '../theme/colors';
+import { COLORS, CosmicTheme, getThemeInk } from '../theme/colors';
 import { FONTS } from '../theme/fonts';
 import { useCosmicTheme } from '../theme/ThemeContext';
 import { CosmicBackdrop } from './CosmicBackdrop';
@@ -29,6 +29,7 @@ export function LegalModal({
 }: LegalModalProps) {
   const { theme } = useCosmicTheme();
   const ink = getThemeInk(theme);
+  const styles = useMemo(() => makeStyles(theme, ink), [theme, ink]);
   const [tab, setTab] = useState<LegalTab>(initialTab);
 
   useEffect(() => {
@@ -172,7 +173,8 @@ export function LegalModal({
   );
 }
 
-const styles = StyleSheet.create({
+function makeStyles(theme: CosmicTheme, ink: ReturnType<typeof getThemeInk>) {
+  return StyleSheet.create({
   root: {
     flex: 1,
     alignItems: 'center',
@@ -193,13 +195,13 @@ const styles = StyleSheet.create({
   title: {
     fontFamily: FONTS.display,
     fontSize: 20,
-    color: COLORS.textPrimary,
+    color: ink.primary,
   },
   closeBtn: {
     width: 38,
     height: 38,
     borderRadius: 19,
-    backgroundColor: 'rgba(255,255,255,0.08)',
+    backgroundColor: ink.subtleBg,
     alignItems: 'center',
     justifyContent: 'center',
   },
@@ -213,46 +215,47 @@ const styles = StyleSheet.create({
     paddingVertical: 9,
     borderRadius: 999,
     borderWidth: 1,
-    borderColor: 'rgba(255,255,255,0.16)',
-    backgroundColor: 'rgba(255,255,255,0.05)',
+    borderColor: ink.subtleBorder,
+    backgroundColor: ink.subtleBg,
     alignItems: 'center',
   },
   tabText: {
     fontFamily: FONTS.body,
     fontSize: 12.5,
-    color: COLORS.textSecondary,
+    color: ink.secondary,
   },
   content: {
     paddingBottom: 32,
   },
   section: {
     gap: 10,
-    backgroundColor: 'rgba(18, 13, 42, 0.72)',
+    backgroundColor: ink.surface,
     borderRadius: 18,
     padding: 18,
     borderWidth: 1,
-    borderColor: 'rgba(255,255,255,0.1)',
+    borderColor: ink.subtleBorder,
   },
   heading: {
     fontFamily: FONTS.display,
     fontSize: 18,
-    color: COLORS.textPrimary,
+    color: ink.primary,
   },
   meta: {
     fontFamily: FONTS.body,
     fontSize: 12,
-    color: COLORS.textMuted,
+    color: ink.muted,
   },
   subheading: {
     fontFamily: FONTS.bodySemiBold,
     fontSize: 14,
-    color: COLORS.accent,
+    color: theme.accent,
     marginTop: 6,
   },
   body: {
     fontFamily: FONTS.body,
     fontSize: 13.5,
     lineHeight: 20,
-    color: COLORS.textSecondary,
+    color: ink.secondary,
   },
-});
+  });
+}

@@ -1,5 +1,5 @@
 import { Ionicons } from '@expo/vector-icons';
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useState, useMemo } from 'react';
 import {
   KeyboardAvoidingView,
   Platform,
@@ -17,7 +17,7 @@ import { DobField } from '../components/DobField';
 import { SignBadge } from '../components/SignBadge';
 import { ZodiacConstellation } from '../components/ZodiacConstellation';
 import { ProfileExtraFields, UserProfile } from '../storage/profileStorage';
-import { COLORS, getThemeInk } from '../theme/colors';
+import { COLORS, CosmicTheme, getThemeInk } from '../theme/colors';
 import { FONTS } from '../theme/fonts';
 import { useAstrologySystem } from '../context/AstrologyContext';
 import { useLanguage } from '../context/LanguageContext';
@@ -40,6 +40,7 @@ interface OnboardingScreenProps {
 export function OnboardingScreen({ initialProfile, onComplete }: OnboardingScreenProps) {
   const { theme } = useCosmicTheme();
   const ink = getThemeInk(theme);
+  const styles = useMemo(() => makeStyles(theme, ink), [theme, ink]);
   const { system } = useAstrologySystem();
   const { t } = useLanguage();
   const isEditing = Boolean(initialProfile);
@@ -135,7 +136,7 @@ export function OnboardingScreen({ initialProfile, onComplete }: OnboardingScree
               style={styles.input}
               accessibilityLabel="Your Name"
               placeholder={t.profile.namePlaceholder}
-              placeholderTextColor={COLORS.textMuted}
+              placeholderTextColor={ink.muted}
               value={name}
               onChangeText={(text) => {
                 setName(text);
@@ -220,7 +221,8 @@ export function OnboardingScreen({ initialProfile, onComplete }: OnboardingScree
   );
 }
 
-const styles = StyleSheet.create({
+function makeStyles(theme: CosmicTheme, ink: ReturnType<typeof getThemeInk>) {
+  return StyleSheet.create({
   flex: {
     flex: 1,
     backgroundColor: 'transparent',
@@ -239,24 +241,24 @@ const styles = StyleSheet.create({
     width: 60,
     height: 60,
     borderRadius: 30,
-    backgroundColor: COLORS.accentSoft,
+    backgroundColor: theme.accentSoft,
     borderWidth: 1,
-    borderColor: 'rgba(245, 196, 81, 0.35)',
+    borderColor: theme.accentBorder,
     alignItems: 'center',
     justifyContent: 'center',
     marginBottom: 4,
   },
   title: {
     fontFamily: FONTS.display,
-    fontSize: 26,
-    fontWeight: '700',
-    color: COLORS.textPrimary,
-    letterSpacing: 0.3,
+    fontSize: 28,
+    lineHeight: 36,
+    color: ink.primary,
+    letterSpacing: -0.2,
   },
   subtitle: {
     fontFamily: FONTS.body,
     fontSize: 15,
-    color: COLORS.textSecondary,
+    color: ink.secondary,
     textAlign: 'center',
     lineHeight: 22,
     maxWidth: 340,
@@ -270,24 +272,24 @@ const styles = StyleSheet.create({
   label: {
     fontSize: 13,
     fontWeight: '600',
-    color: COLORS.textSecondary,
+    color: ink.secondary,
     letterSpacing: 0.4,
   },
   input: {
     minHeight: 48,
-    backgroundColor: COLORS.surfaceAlt,
+    backgroundColor: ink.surfaceAlt,
     borderWidth: 1,
-    borderColor: COLORS.border,
+    borderColor: ink.border,
     borderRadius: 12,
     paddingHorizontal: 14,
     paddingVertical: 12,
     fontSize: 16,
-    color: COLORS.textPrimary,
+    color: ink.primary,
   },
   previewCard: {
-    backgroundColor: COLORS.surface,
+    backgroundColor: ink.surface,
     borderWidth: 1,
-    borderColor: COLORS.border,
+    borderColor: ink.border,
     borderRadius: 14,
     padding: 14,
     gap: 6,
@@ -299,12 +301,12 @@ const styles = StyleSheet.create({
   },
   previewLabel: {
     fontSize: 13,
-    color: COLORS.textMuted,
+    color: ink.muted,
     fontWeight: '600',
   },
   previewMeta: {
     fontSize: 13,
-    color: COLORS.textSecondary,
+    color: ink.secondary,
   },
   errorText: {
     color: COLORS.error,
@@ -317,7 +319,7 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
     gap: 8,
     minHeight: 52,
-    backgroundColor: COLORS.accent,
+    backgroundColor: theme.accent,
     borderRadius: 14,
     paddingVertical: 14,
     marginTop: 4,
@@ -331,6 +333,7 @@ const styles = StyleSheet.create({
   ctaText: {
     fontSize: 16,
     fontWeight: '700',
-    color: COLORS.bg,
+    color: ink.btnInk,
   },
-});
+  });
+}

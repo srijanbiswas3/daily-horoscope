@@ -1,5 +1,5 @@
 import { Ionicons } from '@expo/vector-icons';
-import React, { useEffect, useRef, useState } from 'react';
+import React, { useEffect, useRef, useState, useMemo } from 'react';
 import {
   Pressable,
   StyleSheet,
@@ -9,7 +9,7 @@ import {
 } from 'react-native';
 import { GeocodedPlace, searchBirthPlaces } from '../api/geocodingService';
 import { useLanguage } from '../context/LanguageContext';
-import { COLORS } from '../theme/colors';
+import { COLORS, CosmicTheme, getThemeInk } from '../theme/colors';
 import { useCosmicTheme } from '../theme/ThemeContext';
 import { ConstellationLoader } from './ConstellationLoader';
 
@@ -43,6 +43,8 @@ export function BirthPlaceField({
 }: BirthPlaceFieldProps) {
   const { language, t } = useLanguage();
   const { theme } = useCosmicTheme();
+  const ink = getThemeInk(theme);
+  const styles = useMemo(() => makeStyles(theme, ink), [theme, ink]);
   const [query, setQuery] = useState(value);
   const [latText, setLatText] = useState(
     typeof latitude === 'number' ? String(latitude) : ''
@@ -190,7 +192,7 @@ export function BirthPlaceField({
               ? 'શહેર શોધો (દા.ત. Ahmedabad, Surat)'
               : 'Search city (e.g. Mumbai, London)'
           }
-          placeholderTextColor={COLORS.textMuted}
+          placeholderTextColor={ink.muted}
           value={query}
           onChangeText={handleSearch}
         />
@@ -237,7 +239,7 @@ export function BirthPlaceField({
         <Ionicons
           name={showAdvancedCoords ? 'chevron-up' : 'chevron-down'}
           size={14}
-          color={COLORS.textMuted}
+          color={ink.muted}
         />
       </Pressable>
 
@@ -249,7 +251,7 @@ export function BirthPlaceField({
               style={styles.coordInput}
               accessibilityLabel="Birth Latitude"
               placeholder="e.g. 19.0760"
-              placeholderTextColor={COLORS.textMuted}
+              placeholderTextColor={ink.muted}
               keyboardType="numbers-and-punctuation"
               value={latText}
               onChangeText={handleLatChange}
@@ -262,7 +264,7 @@ export function BirthPlaceField({
               style={styles.coordInput}
               accessibilityLabel="Birth Longitude"
               placeholder="e.g. 72.8777"
-              placeholderTextColor={COLORS.textMuted}
+              placeholderTextColor={ink.muted}
               keyboardType="numbers-and-punctuation"
               value={lngText}
               onChangeText={handleLngChange}
@@ -274,36 +276,37 @@ export function BirthPlaceField({
   );
 }
 
-const styles = StyleSheet.create({
+function makeStyles(theme: CosmicTheme, ink: ReturnType<typeof getThemeInk>) {
+  return StyleSheet.create({
   container: {
     gap: 8,
   },
   label: {
     fontSize: 13,
     fontWeight: '600',
-    color: COLORS.textSecondary,
+    color: ink.secondary,
   },
   inputWrap: {
     flexDirection: 'row',
     alignItems: 'center',
     gap: 8,
     minHeight: 48,
-    backgroundColor: COLORS.surfaceAlt,
+    backgroundColor: ink.surfaceAlt,
     borderWidth: 1,
-    borderColor: COLORS.border,
+    borderColor: ink.border,
     borderRadius: 12,
     paddingHorizontal: 12,
   },
   input: {
     flex: 1,
     fontSize: 15,
-    color: COLORS.textPrimary,
+    color: ink.primary,
     paddingVertical: 11,
   },
   dropdown: {
-    backgroundColor: COLORS.surfaceAlt,
+    backgroundColor: ink.surfaceAlt,
     borderWidth: 1,
-    borderColor: COLORS.border,
+    borderColor: ink.border,
     borderRadius: 12,
     overflow: 'hidden',
   },
@@ -313,15 +316,15 @@ const styles = StyleSheet.create({
     paddingVertical: 10,
     justifyContent: 'center',
     borderBottomWidth: 1,
-    borderBottomColor: COLORS.border,
+    borderBottomColor: ink.border,
   },
   optionText: {
     fontSize: 14,
-    color: COLORS.textPrimary,
+    color: ink.primary,
   },
   noticeText: {
     fontSize: 12,
-    color: COLORS.textMuted,
+    color: ink.muted,
     paddingHorizontal: 4,
   },
   resolvedRow: {
@@ -332,7 +335,7 @@ const styles = StyleSheet.create({
   },
   resolvedText: {
     fontSize: 12,
-    color: COLORS.accent,
+    color: theme.accent,
     fontWeight: '600',
   },
   advancedToggle: {
@@ -345,7 +348,7 @@ const styles = StyleSheet.create({
   },
   advancedToggleText: {
     fontSize: 12,
-    color: COLORS.textMuted,
+    color: ink.muted,
     fontWeight: '500',
   },
   coordsRow: {
@@ -359,17 +362,18 @@ const styles = StyleSheet.create({
   coordLabel: {
     fontSize: 12,
     fontWeight: '500',
-    color: COLORS.textMuted,
+    color: ink.muted,
   },
   coordInput: {
     minHeight: 44,
-    backgroundColor: COLORS.surfaceAlt,
+    backgroundColor: ink.surfaceAlt,
     borderWidth: 1,
-    borderColor: COLORS.border,
+    borderColor: ink.border,
     borderRadius: 10,
     paddingHorizontal: 12,
     paddingVertical: 9,
     fontSize: 14,
-    color: COLORS.textPrimary,
+    color: ink.primary,
   },
-});
+  });
+}

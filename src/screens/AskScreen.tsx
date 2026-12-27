@@ -132,7 +132,7 @@ export function AskScreen({
       </View>
 
       {!profile || !sign ? (
-        <View style={styles.guestCard}>
+        <View style={[styles.guestCard, { backgroundColor: ink.surface, borderColor: ink.border }]}>
           <View
             style={[
               styles.iconCircle,
@@ -141,15 +141,15 @@ export function AskScreen({
           >
             <Ionicons name="chatbubbles-outline" size={28} color={theme.accent} />
           </View>
-          <Text style={styles.guestTitle}>{t.today.guestTitle}</Text>
-          <Text style={styles.guestBody}>{t.today.guestBody}</Text>
+          <Text style={[styles.guestTitle, { color: ink.primary }]}>{t.today.guestTitle}</Text>
+          <Text style={[styles.guestBody, { color: ink.secondary }]}>{t.today.guestBody}</Text>
           <Pressable
             accessibilityRole="button"
             accessibilityLabel={t.today.guestCta}
             style={[styles.primaryBtn, { backgroundColor: theme.accent }]}
             onPress={onRequestPersonalize}
           >
-            <Text style={[styles.primaryBtnText, { color: theme.isLight ? '#FFFFFF' : theme.bg }]}>
+            <Text style={[styles.primaryBtnText, { color: ink.btnInk }]}>
               {t.today.guestCta}
             </Text>
           </Pressable>
@@ -157,10 +157,10 @@ export function AskScreen({
             <Pressable
               accessibilityRole="button"
               accessibilityLabel={t.profile.signIn}
-              style={styles.secondaryBtn}
+              style={[styles.secondaryBtn, { backgroundColor: ink.surfaceAlt, borderColor: ink.border }]}
               onPress={onRequestAuth}
             >
-              <Text style={styles.secondaryBtnText}>{t.profile.signIn}</Text>
+              <Text style={[styles.secondaryBtnText, { color: ink.primary }]}>{t.profile.signIn}</Text>
             </Pressable>
           ) : null}
         </View>
@@ -215,10 +215,10 @@ const styles = StyleSheet.create({
   },
   title: {
     fontFamily: FONTS.display,
-    fontSize: 22,
-    fontWeight: '700',
+    fontSize: 25,
+    lineHeight: 32,
     color: COLORS.textPrimary,
-    letterSpacing: 0.3,
+    letterSpacing: -0.2,
   },
   subtitle: {
     fontFamily: FONTS.body,
@@ -263,8 +263,8 @@ const styles = StyleSheet.create({
   },
   guestTitle: {
     fontFamily: FONTS.display,
-    fontSize: 18,
-    fontWeight: '700',
+    fontSize: 20,
+    lineHeight: 27,
     color: COLORS.textPrimary,
     textAlign: 'center',
   },

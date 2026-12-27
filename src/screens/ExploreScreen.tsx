@@ -1,5 +1,5 @@
 import { Ionicons } from '@expo/vector-icons';
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useMemo, useState } from 'react';
 import {
   Pressable,
   ScrollView,
@@ -22,7 +22,7 @@ import {
 } from '../services/subscriptionService';
 import { useAstrologySystem } from '../context/AstrologyContext';
 import { useLanguage } from '../context/LanguageContext';
-import { COLORS, getThemeInk } from '../theme/colors';
+import { COLORS, CosmicTheme, getThemeInk } from '../theme/colors';
 import { FONTS } from '../theme/fonts';
 import { useCosmicTheme } from '../theme/ThemeContext';
 import { getAstrologyLabels } from '../utils/astrologyI18n';
@@ -74,6 +74,7 @@ export function ExploreScreen({
 }: ExploreScreenProps) {
   const { theme } = useCosmicTheme();
   const ink = getThemeInk(theme);
+  const styles = useMemo(() => makeStyles(theme, ink), [theme, ink]);
   const { system } = useAstrologySystem();
   const { language, t } = useLanguage();
   const labels = getAstrologyLabels(language);
@@ -261,7 +262,7 @@ export function ExploreScreen({
               <Text
                 style={[
                   styles.compatModeText,
-                  compatMode === 'zodiac' && { color: theme.bg, fontWeight: '800' },
+                  compatMode === 'zodiac' && { color: ink.btnInk, fontWeight: '800' },
                 ]}
               >
                 {t.explore.zodiacTab}
@@ -282,7 +283,7 @@ export function ExploreScreen({
               <Text
                 style={[
                   styles.compatModeText,
-                  compatMode === 'mulank' && { color: theme.bg, fontWeight: '800' },
+                  compatMode === 'mulank' && { color: ink.btnInk, fontWeight: '800' },
                 ]}
               >
                 {system === 'western' ? t.explore.birthNumberTab : t.explore.mulankTab}
@@ -303,7 +304,7 @@ export function ExploreScreen({
               <Text
                 style={[
                   styles.compatModeText,
-                  compatMode === 'kundli' && { color: theme.bg, fontWeight: '800' },
+                  compatMode === 'kundli' && { color: ink.btnInk, fontWeight: '800' },
                 ]}
               >
                 Kundli (36)
@@ -653,7 +654,7 @@ export function ExploreScreen({
                       <Text
                         style={[
                           styles.signDropdownChipText,
-                          selected && { color: theme.bg, fontWeight: '800' },
+                          selected && { color: ink.btnInk, fontWeight: '800' },
                         ]}
                       >
                         {item.name}
@@ -1124,36 +1125,37 @@ export function ExploreScreen({
   );
 }
 
-const styles = StyleSheet.create({
+function makeStyles(theme: CosmicTheme, ink: ReturnType<typeof getThemeInk>) {
+  return StyleSheet.create({
   container: {
     flex: 1,
     backgroundColor: 'transparent',
   },
   scrollContent: {
     padding: 20,
-    paddingBottom: 32,
-    gap: 16,
+    paddingBottom: 36,
+    gap: 18,
   },
   header: {
     gap: 4,
   },
   title: {
     fontFamily: FONTS.display,
-    fontSize: 22,
-    fontWeight: '700',
-    color: COLORS.textPrimary,
-    letterSpacing: 0.3,
+    fontSize: 25,
+    lineHeight: 32,
+    color: ink.primary,
+    letterSpacing: -0.2,
   },
   subtitle: {
     fontSize: 14,
-    color: COLORS.textSecondary,
+    color: ink.secondary,
   },
   compatCard: {
-    backgroundColor: COLORS.surface,
+    backgroundColor: ink.surface,
     borderWidth: 1,
-    borderColor: COLORS.border,
-    borderRadius: 20,
-    padding: 20,
+    borderColor: ink.border,
+    borderRadius: 18,
+    padding: 18,
     gap: 14,
   },
   compatHeader: {
@@ -1164,13 +1166,13 @@ const styles = StyleSheet.create({
   compatTitle: {
     fontSize: 15,
     fontWeight: '700',
-    color: COLORS.textPrimary,
+    color: ink.primary,
   },
   compatScore: {
     fontSize: 13,
     fontWeight: '700',
-    color: COLORS.accent,
-    backgroundColor: COLORS.accentSoft,
+    color: theme.accent,
+    backgroundColor: theme.accentSoft,
     paddingHorizontal: 10,
     paddingVertical: 4,
     borderRadius: 999,
@@ -1204,9 +1206,9 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
-    backgroundColor: COLORS.surfaceAlt,
+    backgroundColor: ink.surfaceAlt,
     borderWidth: 1,
-    borderColor: COLORS.border,
+    borderColor: ink.border,
     borderRadius: 12,
     paddingHorizontal: 12,
     paddingVertical: 8,
@@ -1217,9 +1219,9 @@ const styles = StyleSheet.create({
     gap: 2,
   },
   signPickerMiniLabel: {
-    fontSize: 10.5,
+    fontSize: 11.5,
     fontWeight: '600',
-    color: COLORS.textMuted,
+    color: ink.muted,
   },
   signPickerValueRow: {
     flexDirection: 'row',
@@ -1229,18 +1231,18 @@ const styles = StyleSheet.create({
   signPickerText: {
     fontSize: 14,
     fontWeight: '700',
-    color: COLORS.textPrimary,
+    color: ink.primary,
     flexShrink: 1,
   },
   plusSign: {
     fontSize: 16,
-    color: COLORS.textMuted,
+    color: ink.muted,
     fontWeight: '700',
   },
   signDropdownGrid: {
-    backgroundColor: COLORS.surfaceAlt,
+    backgroundColor: ink.surfaceAlt,
     borderWidth: 1,
-    borderColor: COLORS.border,
+    borderColor: ink.border,
     borderRadius: 14,
     padding: 12,
     gap: 8,
@@ -1266,15 +1268,15 @@ const styles = StyleSheet.create({
     paddingVertical: 8,
     paddingHorizontal: 6,
     borderRadius: 10,
-    backgroundColor: COLORS.surface,
+    backgroundColor: ink.surface,
     borderWidth: 1,
-    borderColor: COLORS.border,
+    borderColor: ink.border,
   },
   signDropdownChipText: {
     fontFamily: FONTS.bodySemiBold,
     fontSize: 12,
     fontWeight: '600',
-    color: COLORS.textPrimary,
+    color: ink.primary,
   },
   compatGateActions: {
     gap: 8,
@@ -1284,7 +1286,7 @@ const styles = StyleSheet.create({
     fontFamily: FONTS.body,
     fontSize: 13,
     lineHeight: 19,
-    color: COLORS.textSecondary,
+    color: ink.secondary,
   },
   checkMatchBtn: {
     flexDirection: 'row',
@@ -1326,11 +1328,11 @@ const styles = StyleSheet.create({
   },
   genderPill: {
     flex: 1,
-    minHeight: 32,
+    minHeight: 36,
     borderRadius: 8,
-    backgroundColor: COLORS.surfaceAlt,
+    backgroundColor: ink.surfaceAlt,
     borderWidth: 1,
-    borderColor: COLORS.border,
+    borderColor: ink.border,
     alignItems: 'center',
     justifyContent: 'center',
   },
@@ -1338,7 +1340,7 @@ const styles = StyleSheet.create({
     fontFamily: FONTS.bodySemiBold,
     fontSize: 12,
     fontWeight: '600',
-    color: COLORS.textSecondary,
+    color: ink.secondary,
   },
   genderLockedBar: {
     flexDirection: 'row',
@@ -1363,9 +1365,9 @@ const styles = StyleSheet.create({
   },
   compatModeRow: {
     flexDirection: 'row',
-    backgroundColor: COLORS.surfaceAlt,
+    backgroundColor: ink.surfaceAlt,
     borderWidth: 1,
-    borderColor: COLORS.border,
+    borderColor: ink.border,
     borderRadius: 999,
     padding: 3,
     gap: 4,
@@ -1381,7 +1383,7 @@ const styles = StyleSheet.create({
     fontFamily: FONTS.bodySemiBold,
     fontSize: 12,
     fontWeight: '600',
-    color: COLORS.textSecondary,
+    color: ink.secondary,
   },
   mulankDobWrap: {
     gap: 10,
@@ -1389,24 +1391,24 @@ const styles = StyleSheet.create({
   compatHeadline: {
     fontSize: 14,
     fontWeight: '700',
-    color: COLORS.accent,
+    color: theme.accent,
   },
   compatBody: {
-    fontSize: 13,
-    lineHeight: 19,
-    color: COLORS.textSecondary,
+    fontSize: 13.5,
+    lineHeight: 20,
+    color: ink.secondary,
   },
   compatWatch: {
-    fontSize: 12,
-    lineHeight: 18,
-    color: COLORS.textMuted,
+    fontSize: 12.5,
+    lineHeight: 19,
+    color: ink.muted,
   },
   flagsGrid: {
     gap: 10,
     marginTop: 4,
     paddingTop: 14,
     borderTopWidth: StyleSheet.hairlineWidth,
-    borderTopColor: 'rgba(255,255,255,0.12)',
+    borderTopColor: ink.subtleBorder,
   },
   bondGrid: {
     flexDirection: 'row',
@@ -1415,12 +1417,12 @@ const styles = StyleSheet.create({
     marginTop: 4,
     paddingTop: 14,
     borderTopWidth: StyleSheet.hairlineWidth,
-    borderTopColor: 'rgba(255,255,255,0.12)',
+    borderTopColor: ink.subtleBorder,
   },
   bondTile: {
     width: '48%',
     flexGrow: 1,
-    backgroundColor: 'rgba(255,255,255,0.04)',
+    backgroundColor: ink.subtleBg,
     borderRadius: 12,
     paddingHorizontal: 11,
     paddingVertical: 10,
@@ -1435,7 +1437,7 @@ const styles = StyleSheet.create({
   bondLabel: {
     fontSize: 12,
     fontWeight: '700',
-    color: COLORS.textPrimary,
+    color: ink.primary,
   },
   bondScore: {
     fontSize: 12.5,
@@ -1444,7 +1446,7 @@ const styles = StyleSheet.create({
   bondTrack: {
     height: 5,
     borderRadius: 999,
-    backgroundColor: 'rgba(255,255,255,0.1)',
+    backgroundColor: ink.subtleBorder,
     overflow: 'hidden',
   },
   bondFill: {
@@ -1454,7 +1456,7 @@ const styles = StyleSheet.create({
   bondNote: {
     fontSize: 11,
     lineHeight: 15,
-    color: COLORS.textMuted,
+    color: ink.muted,
   },
   relContextWrap: {
     gap: 10,
@@ -1482,7 +1484,7 @@ const styles = StyleSheet.create({
   relSectionLabel: {
     fontSize: 13,
     fontWeight: '700',
-    color: COLORS.textPrimary,
+    color: ink.primary,
   },
   relTileRow: {
     flexDirection: 'row',
@@ -1493,8 +1495,8 @@ const styles = StyleSheet.create({
     minHeight: 56,
     borderRadius: 12,
     borderWidth: 1,
-    borderColor: COLORS.border,
-    backgroundColor: COLORS.surfaceAlt,
+    borderColor: ink.border,
+    backgroundColor: ink.surfaceAlt,
     alignItems: 'center',
     justifyContent: 'center',
     gap: 4,
@@ -1502,16 +1504,16 @@ const styles = StyleSheet.create({
     paddingVertical: 8,
   },
   relTileText: {
-    fontSize: 10.5,
+    fontSize: 11.5,
     fontWeight: '600',
-    color: COLORS.textSecondary,
+    color: ink.secondary,
     textAlign: 'center',
   },
   segmentedBar: {
     flexDirection: 'row',
     borderRadius: 12,
     borderWidth: 1,
-    backgroundColor: COLORS.surfaceAlt,
+    backgroundColor: ink.surfaceAlt,
     overflow: 'hidden',
   },
   segmentedItem: {
@@ -1523,15 +1525,15 @@ const styles = StyleSheet.create({
     paddingVertical: 6,
   },
   segmentedText: {
-    fontSize: 11,
+    fontSize: 11.5,
     fontWeight: '600',
-    color: COLORS.textSecondary,
+    color: ink.secondary,
     textAlign: 'center',
-    lineHeight: 14,
+    lineHeight: 15,
   },
   relWordingNote: {
     fontSize: 11,
-    color: COLORS.textMuted,
+    color: ink.muted,
     fontStyle: 'italic',
   },
   contextVerdictBox: {
@@ -1555,16 +1557,16 @@ const styles = StyleSheet.create({
   contextBadge: {
     fontSize: 11,
     fontWeight: '600',
-    color: COLORS.textSecondary,
+    color: ink.secondary,
   },
   contextTierDesc: {
     fontSize: 12,
-    color: COLORS.textMuted,
+    color: ink.muted,
     lineHeight: 17,
   },
   contextVerdictText: {
     fontSize: 13,
-    color: COLORS.textPrimary,
+    color: ink.primary,
     lineHeight: 19,
     marginTop: 2,
   },
@@ -1572,13 +1574,13 @@ const styles = StyleSheet.create({
     paddingTop: 14,
     marginTop: 4,
     borderTopWidth: StyleSheet.hairlineWidth,
-    borderTopColor: 'rgba(255,255,255,0.12)',
+    borderTopColor: ink.subtleBorder,
     gap: 10,
   },
   dimBoxTitle: {
     fontSize: 12.5,
     fontWeight: '700',
-    color: COLORS.textPrimary,
+    color: ink.primary,
   },
   dimGrid: {
     gap: 9,
@@ -1595,12 +1597,12 @@ const styles = StyleSheet.create({
   dimLabel: {
     fontSize: 12.5,
     fontWeight: '600',
-    color: COLORS.textPrimary,
+    color: ink.primary,
   },
   dimHint: {
     fontSize: 11,
     fontWeight: '400',
-    color: COLORS.textMuted,
+    color: ink.muted,
   },
   dimScore: {
     fontSize: 12,
@@ -1609,14 +1611,14 @@ const styles = StyleSheet.create({
   kundliNoteText: {
     fontSize: 11.5,
     lineHeight: 16,
-    color: COLORS.textMuted,
+    color: ink.muted,
     fontStyle: 'italic',
   },
   kootaTable: {
     paddingTop: 14,
     marginTop: 4,
     borderTopWidth: StyleSheet.hairlineWidth,
-    borderTopColor: 'rgba(255,255,255,0.12)',
+    borderTopColor: ink.subtleBorder,
     gap: 12,
   },
   kootaRow: {
@@ -1630,13 +1632,13 @@ const styles = StyleSheet.create({
   kootaName: {
     fontSize: 12.5,
     fontWeight: '700',
-    color: COLORS.textPrimary,
+    color: ink.primary,
     minWidth: 82,
   },
   kootaMeaning: {
     flex: 1,
     fontSize: 11,
-    color: COLORS.textMuted,
+    color: ink.muted,
   },
   kootaScore: {
     fontSize: 12,
@@ -1645,14 +1647,14 @@ const styles = StyleSheet.create({
     textAlign: 'right',
   },
   greenFlagBox: {
-    backgroundColor: 'rgba(52, 211, 153, 0.08)',
+    backgroundColor: ink.isLight ? 'rgba(16, 185, 129, 0.12)' : 'rgba(52, 211, 153, 0.08)',
     borderRadius: 12,
     paddingHorizontal: 13,
     paddingVertical: 11,
     gap: 5,
   },
   redFlagBox: {
-    backgroundColor: 'rgba(248, 113, 113, 0.08)',
+    backgroundColor: ink.isLight ? 'rgba(239, 68, 68, 0.10)' : 'rgba(248, 113, 113, 0.08)',
     borderRadius: 12,
     paddingHorizontal: 13,
     paddingVertical: 11,
@@ -1667,25 +1669,25 @@ const styles = StyleSheet.create({
   greenFlagTitle: {
     fontSize: 12,
     fontWeight: '700',
-    color: '#34D399',
+    color: ink.isLight ? '#047857' : '#34D399',
     textTransform: 'uppercase',
     letterSpacing: 0.5,
   },
   redFlagTitle: {
     fontSize: 12,
     fontWeight: '700',
-    color: '#F87171',
+    color: ink.isLight ? '#B91C1C' : '#F87171',
     textTransform: 'uppercase',
     letterSpacing: 0.5,
   },
   flagItemText: {
     fontSize: 13,
     lineHeight: 18,
-    color: COLORS.textPrimary,
+    color: ink.primary,
   },
   compatExtraBox: {
     borderTopWidth: StyleSheet.hairlineWidth,
-    borderTopColor: 'rgba(255,255,255,0.12)',
+    borderTopColor: ink.subtleBorder,
     paddingTop: 14,
     marginTop: 2,
     gap: 8,
@@ -1699,11 +1701,11 @@ const styles = StyleSheet.create({
     flex: 1,
     fontSize: 13,
     lineHeight: 18,
-    color: COLORS.textSecondary,
+    color: ink.secondary,
   },
   compatExtraLabel: {
     fontWeight: '700',
-    color: COLORS.textPrimary,
+    color: ink.primary,
   },
   shareCompatBtn: {
     alignSelf: 'flex-start',
@@ -1723,7 +1725,7 @@ const styles = StyleSheet.create({
   sectionHeading: {
     fontSize: 15,
     fontWeight: '700',
-    color: COLORS.textSecondary,
+    color: ink.secondary,
     marginTop: 4,
   },
   grid: {
@@ -1735,9 +1737,9 @@ const styles = StyleSheet.create({
     width: '48%',
     flexGrow: 1,
     minHeight: 112,
-    backgroundColor: COLORS.surface,
+    backgroundColor: ink.surface,
     borderWidth: 1,
-    borderColor: COLORS.border,
+    borderColor: ink.border,
     borderRadius: 16,
     padding: 16,
     alignItems: 'center',
@@ -1746,24 +1748,24 @@ const styles = StyleSheet.create({
   },
   cardPressed: {
     opacity: 0.85,
-    borderColor: COLORS.accent,
+    borderColor: theme.accent,
   },
   symbol: {
     fontSize: 28,
-    color: COLORS.accent,
+    color: theme.accent,
   },
   name: {
     fontSize: 16,
     fontWeight: '700',
-    color: COLORS.textPrimary,
+    color: ink.primary,
   },
   range: {
     fontSize: 12,
-    color: COLORS.textMuted,
+    color: ink.muted,
   },
   modalBackdrop: {
     flex: 1,
-    backgroundColor: 'rgba(5, 7, 15, 0.82)',
+    backgroundColor: ink.backdrop,
     justifyContent: 'center',
     alignItems: 'center',
     padding: 16,
@@ -1772,10 +1774,10 @@ const styles = StyleSheet.create({
     width: '100%',
     maxWidth: 500,
     maxHeight: '85%',
-    backgroundColor: COLORS.bg,
+    backgroundColor: ink.modalBg,
     borderRadius: 22,
     borderWidth: 1,
-    borderColor: COLORS.border,
+    borderColor: ink.border,
     padding: 20,
     gap: 14,
   },
@@ -1788,7 +1790,7 @@ const styles = StyleSheet.create({
     width: 44,
     height: 44,
     borderRadius: 22,
-    backgroundColor: COLORS.surface,
+    backgroundColor: ink.surface,
     alignItems: 'center',
     justifyContent: 'center',
   },
@@ -1798,7 +1800,7 @@ const styles = StyleSheet.create({
   },
   modalMeta: {
     fontSize: 13,
-    color: COLORS.textSecondary,
+    color: ink.secondary,
   },
   modalTimeframeRow: {
     flexDirection: 'row',
@@ -1808,13 +1810,14 @@ const styles = StyleSheet.create({
     paddingHorizontal: 14,
     paddingVertical: 7,
     borderRadius: 999,
-    backgroundColor: COLORS.surface,
+    backgroundColor: ink.surface,
     borderWidth: 1,
-    borderColor: COLORS.border,
+    borderColor: ink.border,
   },
   modalTimeframeText: {
     fontSize: 12.5,
     fontWeight: '600',
-    color: COLORS.textSecondary,
+    color: ink.secondary,
   },
-});
+  });
+}

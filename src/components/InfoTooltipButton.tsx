@@ -1,7 +1,7 @@
 import { Ionicons } from '@expo/vector-icons';
-import React, { useState } from 'react';
+import React, { useState, useMemo } from 'react';
 import { Modal, Pressable, StyleSheet, Text, View } from 'react-native';
-import { COLORS } from '../theme/colors';
+import { COLORS, CosmicTheme, getThemeInk } from '../theme/colors';
 import { FONTS } from '../theme/fonts';
 import { useCosmicTheme } from '../theme/ThemeContext';
 
@@ -13,6 +13,8 @@ interface InfoTooltipButtonProps {
 
 export function InfoTooltipButton({ title, message, size = 16 }: InfoTooltipButtonProps) {
   const { theme } = useCosmicTheme();
+  const ink = getThemeInk(theme);
+  const styles = useMemo(() => makeStyles(theme, ink), [theme, ink]);
   const [open, setOpen] = useState(false);
 
   return (
@@ -46,7 +48,7 @@ export function InfoTooltipButton({ title, message, size = 16 }: InfoTooltipButt
                 hitSlop={10}
                 onPress={() => setOpen(false)}
               >
-                <Ionicons name="close" size={20} color={COLORS.textSecondary} />
+                <Ionicons name="close" size={20} color={ink.secondary} />
               </Pressable>
             </View>
             <Text style={styles.message}>{message}</Text>
@@ -56,7 +58,7 @@ export function InfoTooltipButton({ title, message, size = 16 }: InfoTooltipButt
               style={[styles.okBtn, { backgroundColor: theme.accent }]}
               onPress={() => setOpen(false)}
             >
-              <Text style={[styles.okText, { color: theme.bg }]}>Got it</Text>
+              <Text style={[styles.okText, { color: ink.btnInk }]}>Got it</Text>
             </Pressable>
           </Pressable>
         </Pressable>
@@ -65,7 +67,8 @@ export function InfoTooltipButton({ title, message, size = 16 }: InfoTooltipButt
   );
 }
 
-const styles = StyleSheet.create({
+function makeStyles(theme: CosmicTheme, ink: ReturnType<typeof getThemeInk>) {
+  return StyleSheet.create({
   iconBtn: {
     padding: 2,
     alignItems: 'center',
@@ -81,10 +84,10 @@ const styles = StyleSheet.create({
   dialog: {
     width: '100%',
     maxWidth: 380,
-    backgroundColor: COLORS.surface,
+    backgroundColor: ink.surface,
     borderRadius: 18,
     borderWidth: 1,
-    borderColor: COLORS.border,
+    borderColor: ink.border,
     padding: 18,
     gap: 12,
   },
@@ -102,14 +105,14 @@ const styles = StyleSheet.create({
   },
   title: {
     fontFamily: FONTS.display,
-    fontSize: 15,
-    fontWeight: '700',
-    color: COLORS.textPrimary,
+    fontSize: 16,
+    lineHeight: 22,
+    color: ink.primary,
   },
   message: {
     fontSize: 13.5,
     lineHeight: 20,
-    color: COLORS.textSecondary,
+    color: ink.secondary,
   },
   okBtn: {
     alignSelf: 'flex-end',
@@ -122,4 +125,5 @@ const styles = StyleSheet.create({
     fontSize: 13,
     fontWeight: '700',
   },
-});
+  });
+}

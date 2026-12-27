@@ -17,8 +17,9 @@ import {
   getCompatibilityMeme,
 } from '../api/memeService';
 import { useLanguage } from '../context/LanguageContext';
-import { COLORS } from '../theme/colors';
+import { COLORS, getThemeInk } from '../theme/colors';
 import { useCosmicTheme } from '../theme/ThemeContext';
+import { animateLayoutTransition } from '../utils/motion';
 import { shareRemoteImage } from '../utils/shareImage';
 import { ConstellationLoader } from './ConstellationLoader';
 
@@ -101,6 +102,7 @@ export function CompatibilityMemeCard({
   pairKey,
 }: CompatibilityMemeCardProps) {
   const { theme } = useCosmicTheme();
+  const ink = getThemeInk(theme);
   const { language } = useLanguage();
   const t = LABELS[language] ?? LABELS.en;
 
@@ -169,16 +171,19 @@ export function CompatibilityMemeCard({
   if (!loading && !meme) return null;
 
   return (
-    <View style={styles.wrap}>
+    <View style={[styles.wrap, { borderTopColor: ink.subtleBorder }]}>
       <View style={styles.headerRow}>
         <Pressable
           accessibilityRole="button"
           accessibilityLabel={`Toggle ${t[category]}`}
           style={styles.titleRow}
-          onPress={() => setCollapsed((prev) => !prev)}
+          onPress={() => {
+            animateLayoutTransition();
+            setCollapsed((prev) => !prev);
+          }}
         >
           <Ionicons name="happy-outline" size={15} color={theme.accent} />
-          <Text style={styles.title}>{t[category]}</Text>
+          <Text style={[styles.title, { color: ink.primary }]}>{t[category]}</Text>
         </Pressable>
         <View style={styles.headerActions}>
           {!collapsed && meme ? (
@@ -194,7 +199,10 @@ export function CompatibilityMemeCard({
           <Pressable
             accessibilityRole="button"
             accessibilityLabel={collapsed ? t.show : t.hide}
-            onPress={() => setCollapsed((prev) => !prev)}
+            onPress={() => {
+            animateLayoutTransition();
+            setCollapsed((prev) => !prev);
+          }}
           >
             <Text style={[styles.toggleText, { color: theme.accent }]}>
               {collapsed ? t.show : t.hide}
@@ -209,10 +217,17 @@ export function CompatibilityMemeCard({
         </View>
       ) : meme ? (
         <View style={styles.body}>
-          <Text style={styles.caption} numberOfLines={2}>
+          <Text style={[styles.caption, { color: ink.secondary }]} numberOfLines={2}>
             {meme.title}
           </Text>
-          <View ref={imgWrapRef} collapsable={false} style={styles.imageFrame}>
+          <View
+            ref={imgWrapRef}
+            collapsable={false}
+            style={[
+              styles.imageFrame,
+              { backgroundColor: ink.isLight ? ink.surfaceAlt : '#0B0820' },
+            ]}
+          >
             <Image
               source={{ uri: meme.url }}
               style={[styles.image, { aspectRatio: imageRatio }]}
@@ -225,7 +240,7 @@ export function CompatibilityMemeCard({
               accessibilityLabel={`View source post on r/${meme.subreddit}`}
               onPress={() => Linking.openURL(meme.postLink).catch(() => {})}
             >
-              <Text style={styles.creditText}>{`r/${meme.subreddit} · u/${meme.author}`}</Text>
+              <Text style={[styles.creditText, { color: ink.muted }]}>{`r/${meme.subreddit} · u/${meme.author}`}</Text>
             </Pressable>
             <Pressable
               accessibilityRole="button"

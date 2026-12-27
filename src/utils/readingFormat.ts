@@ -153,3 +153,162 @@ export function classifyReadingBullet(
     bg: fallbackBg,
   };
 }
+
+export type SentenceMood = 'good' | 'caution' | 'tricky' | 'neutral';
+
+export interface SentenceMoodStyle {
+  mood: SentenceMood;
+  color?: string;
+  bg?: string;
+}
+
+const GOOD_MOOD_RE =
+  /(\blucky\b|\bsmooth\w*\b|\bbright\w*\b|\bwin\w*\b|\bopportunit\w*\b|\bboost\w*\b|\bspark\w*\b|\bflow\w*\b|\bgood\s+news\b|\bclicks?\b|\bmagic\b|\beffortless\w*\b|\bpeace\w*\b|\brelief\b|\bsweet\b|\bconfidence\b|\bconfident\b|\bcharm\w*\b|\bwarm\w*\b|\bbreakthrough\b|\bfavor\b|\bfavour\b|\bgreen\s+light\b|शुभ|अच्छ|सफल|सुखद|লাভ|শুভ|सुंदर|சிறப்ப|શુભ)/i;
+
+const TRICKY_MOOD_RE =
+  /(\bdrained\b|\bheavy\b|\bawkward\b|\bclash\w*\b|\bstubborn\b|\bmessy\b|\bfrustrat\w*\b|\boverthink\w*\b|\bannoy\w*\b|\bghost\w*\b|\bexhaust\w*\b|\bstress\w*\b|\btense\b|\bcold\b|\buneasy\b|\bconflict\w*\b|\bargument\w*\b|\bburnout\b|\bseen\b|\bquiet\s+distance\b|तनाव|थकान|उलझ|बहस|চাপ|ক্লান্ত|ताण|மன\s*அழுத்த|તણાવ)/i;
+
+const CAUTION_MOOD_RE =
+  /(\bcaution\b|\bcareful\b|\bwarning\b|\bwatch\s+out\b|\bavoid\b|\bsecond[-\s]?guess\b|\bretrograde\b|\bdelay\w*\b|\balert\b|\brisk\w*\b|\bdrama\b|\bhesitat\w*\b|\bslow\s+down\b|\bheads[-\s]?up\b|सावधान|सतर्क|चेतावनी|সতর্ক|काळजी|கவனம்|સાવચેત)/i;
+
+/**
+ * Classifies a sentence into a subtle good / caution / tricky / neutral mood tint
+ * so natural paragraph readings carry gentle color cues without feeling like a task list.
+ */
+export function getSentenceMoodStyle(
+  text: string,
+  isLight = false
+): SentenceMoodStyle {
+  if (CAUTION_MOOD_RE.test(text)) {
+    return {
+      mood: 'caution',
+      color: isLight ? '#92400E' : '#FDE68A',
+      bg: isLight ? 'rgba(245, 158, 11, 0.14)' : 'rgba(251, 191, 36, 0.14)',
+    };
+  }
+  if (TRICKY_MOOD_RE.test(text)) {
+    return {
+      mood: 'tricky',
+      color: isLight ? '#9F1239' : '#FECDD3',
+      bg: isLight ? 'rgba(244, 63, 94, 0.10)' : 'rgba(251, 113, 133, 0.14)',
+    };
+  }
+  if (GOOD_MOOD_RE.test(text)) {
+    return {
+      mood: 'good',
+      color: isLight ? '#065F46' : '#A7F3D0',
+      bg: isLight ? 'rgba(16, 185, 129, 0.11)' : 'rgba(52, 211, 153, 0.13)',
+    };
+  }
+  return { mood: 'neutral' };
+}
+
+export interface ReadingMoodBadge {
+  mood: 'good' | 'mixed' | 'caution' | 'balanced';
+  label: string;
+  emoji: string;
+  color: string;
+  bg: string;
+}
+
+export function getReadingMoodBadge(
+  text: string,
+  hasCautionCallout: boolean,
+  isLight = false
+): ReadingMoodBadge {
+  const sentences = splitReadingIntoBullets(text);
+  let goodCount = 0;
+  let cautionCount = hasCautionCallout ? 1 : 0;
+  let trickyCount = 0;
+
+  for (const s of sentences) {
+    const mood = getSentenceMoodStyle(s, isLight).mood;
+    if (mood === 'good') goodCount += 1;
+    else if (mood === 'caution') cautionCount += 1;
+    else if (mood === 'tricky') trickyCount += 1;
+  }
+
+  if (goodCount > 0 && cautionCount + trickyCount > 0) {
+    return {
+      mood: 'mixed',
+      label: 'Mixed vibe',
+      emoji: '🌤️',
+      color: isLight ? '#92400E' : '#FDE68A',
+      bg: isLight ? 'rgba(245, 158, 11, 0.14)' : 'rgba(251, 191, 36, 0.14)',
+    };
+  }
+  if (goodCount > 0) {
+    return {
+      mood: 'good',
+      label: 'Smooth vibe',
+      emoji: '✨',
+      color: isLight ? '#047857' : '#6EE7B7',
+      bg: isLight ? 'rgba(16, 185, 129, 0.12)' : 'rgba(52, 211, 153, 0.14)',
+    };
+  }
+  if (trickyCount > 0) {
+    return {
+      mood: 'caution',
+      label: 'Gentle pace',
+      emoji: '🌙',
+      color: isLight ? '#9F1239' : '#FDA4AF',
+      bg: isLight ? 'rgba(244, 63, 94, 0.10)' : 'rgba(251, 113, 133, 0.14)',
+    };
+  }
+  if (cautionCount > 0) {
+    return {
+      mood: 'caution',
+      label: 'Slight caution',
+      emoji: '⚠️',
+      color: isLight ? '#92400E' : '#FDE68A',
+      bg: isLight ? 'rgba(245, 158, 11, 0.14)' : 'rgba(251, 191, 36, 0.14)',
+    };
+  }
+  return {
+    mood: 'balanced',
+    label: 'Steady vibe',
+    emoji: '🔮',
+    color: isLight ? '#433860' : '#DDD6FE',
+    bg: isLight ? 'rgba(99, 102, 241, 0.10)' : 'rgba(167, 139, 250, 0.14)',
+  };
+}
+
+/**
+ * Returns a clean 1–2 sentence preview (with word-boundary fallback for long single sentences)
+ * so Vibe Check and Life Area cards stay scannable with a "See more" toggle.
+ */
+export function previewSentences(
+  raw: string,
+  maxSentences = 2,
+  maxChars = 165
+): { preview: string; truncated: boolean } {
+  const cleaned = raw.trim();
+  if (!cleaned) return { preview: '', truncated: false };
+
+  const sentences = splitReadingIntoBullets(cleaned);
+  if (sentences.length > maxSentences) {
+    return {
+      preview: sentences.slice(0, maxSentences).join(' '),
+      truncated: true,
+    };
+  }
+
+  if (cleaned.length > maxChars) {
+    // Prefer keeping just sentence 1 if there are 2 sentences and the combined pair is long
+    if (sentences.length === 2 && sentences[0].length <= maxChars && sentences[0].length >= 45) {
+      return {
+        preview: sentences[0],
+        truncated: true,
+      };
+    }
+    const slice = cleaned.slice(0, maxChars);
+    const lastSpace = slice.lastIndexOf(' ');
+    const cut = lastSpace > maxChars * 0.55 ? slice.slice(0, lastSpace) : slice;
+    return {
+      preview: `${cut.replace(/[,;:\s]+$/, '')}…`,
+      truncated: true,
+    };
+  }
+
+  return { preview: cleaned, truncated: false };
+}

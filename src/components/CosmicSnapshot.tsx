@@ -46,9 +46,9 @@ export function CosmicSnapshot({
 
       {chartData ? (
         isPremium ? (
-          <View style={styles.chartCard}>
+          <View style={[styles.chartCard, { backgroundColor: ink.surface, borderColor: ink.border }]}>
             <View style={styles.chartHeader}>
-              <Text style={styles.chartTitle}>{s.chartTitle}</Text>
+              <Text style={[styles.chartTitle, { color: ink.primary }]}>{s.chartTitle}</Text>
               <Text style={[styles.chartTag, { color: theme.accent, backgroundColor: theme.accentSoft }]}>{chartData.displayTime}</Text>
             </View>
 
@@ -61,10 +61,10 @@ export function CosmicSnapshot({
             </View>
 
             {chartData.activeTransits.length > 0 ? (
-              <View style={styles.transitsBlock}>
+              <View style={[styles.transitsBlock, { borderTopColor: ink.border }]}>
                 <Text style={[styles.transitsHeading, { color: theme.accent }]}>{s.activeTransits}</Text>
                 {chartData.activeTransits.map((t, idx) => (
-                  <Text key={`${t.transitPlanet}-${t.natalPlanet}-${idx}`} style={styles.transitItem}>
+                  <Text key={`${t.transitPlanet}-${t.natalPlanet}-${idx}`} style={[styles.transitItem, { color: ink.secondary }]}>
                     • {t.summary} ({t.orb}° orb)
                   </Text>
                 ))}
@@ -72,7 +72,7 @@ export function CosmicSnapshot({
             ) : null}
 
             {chartData.todaySky.retrogrades.length > 0 ? (
-              <Text style={styles.retroText}>
+              <Text style={[styles.retroText, { color: ink.muted }]}>
                 {s.skyToday}: {s.moonIn} {chartData.todaySky.moon.sign} · {s.retrograde}:{' '}
                 {chartData.todaySky.retrogrades.join(', ')}
               </Text>
@@ -88,67 +88,67 @@ export function CosmicSnapshot({
       ) : null}
 
       <View style={styles.grid}>
-        <View style={styles.tile}>
-          <Text style={styles.tileLabel}>{s.element}</Text>
+        <View style={[styles.tile, { backgroundColor: ink.surface, borderWidth: 1, borderColor: ink.border }]}>
+          <Text style={[styles.tileLabel, { color: ink.muted }]}>{s.element}</Text>
           <View style={styles.tileValueRow}>
             <ElementIcon element={sign.element} size={18} />
-            <Text style={styles.tileValue}>{sign.element}</Text>
+            <Text style={[styles.tileValue, { color: ink.primary }]}>{sign.element}</Text>
           </View>
         </View>
-        <View style={styles.tile}>
-          <Text style={styles.tileLabel}>{s.rulingPlanet}</Text>
-          <Text style={styles.tileValue}>{sign.rulingPlanet}</Text>
+        <View style={[styles.tile, { backgroundColor: ink.surface, borderWidth: 1, borderColor: ink.border }]}>
+          <Text style={[styles.tileLabel, { color: ink.muted }]}>{s.rulingPlanet}</Text>
+          <Text style={[styles.tileValue, { color: ink.primary }]}>{sign.rulingPlanet}</Text>
         </View>
-        <View style={styles.tile}>
-          <Text style={styles.tileLabel}>{s.quality}</Text>
-          <Text style={styles.tileValue}>{sign.quality}</Text>
+        <View style={[styles.tile, { backgroundColor: ink.surface, borderWidth: 1, borderColor: ink.border }]}>
+          <Text style={[styles.tileLabel, { color: ink.muted }]}>{s.quality}</Text>
+          <Text style={[styles.tileValue, { color: ink.primary }]}>{sign.quality}</Text>
         </View>
-        <View style={styles.tile}>
-          <Text style={styles.tileLabel}>{s.nextBirthday}</Text>
-          <Text style={styles.tileValue}>
+        <View style={[styles.tile, { backgroundColor: ink.surface, borderWidth: 1, borderColor: ink.border }]}>
+          <Text style={[styles.tileLabel, { color: ink.muted }]}>{s.nextBirthday}</Text>
+          <Text style={[styles.tileValue, { color: ink.primary }]}>
             {isBirthdayToday ? s.todayBirthday : `${daysUntilBirthday}d (${age + 1})`}
           </Text>
         </View>
       </View>
 
-      <View style={styles.numerologyCard}>
+      <View style={[styles.numerologyCard, { backgroundColor: ink.surface, borderColor: ink.border }]}>
         <View style={styles.numRow}>
           <View style={[styles.numCircle, { backgroundColor: theme.accentSoft, borderColor: theme.accentBorder }]}>
             <Text style={[styles.numDigit, { color: theme.accent }]}>{mulank.number}</Text>
           </View>
           <View style={styles.numContent}>
-            <Text style={styles.numTitle}>
+            <Text style={[styles.numTitle, { color: ink.primary }]}>
               {system === 'western'
                 ? `${s.birthNumber} · ${mulank.title}`
                 : `${s.mulank} · ${mulank.planet}`}
             </Text>
-            <Text style={styles.numDesc}>
+            <Text style={[styles.numDesc, { color: ink.secondary }]}>
               {mulank.title}: {mulank.summary}
             </Text>
           </View>
         </View>
 
-        <View style={styles.divider} />
+        <View style={[styles.divider, { backgroundColor: ink.border }]} />
 
         <View style={styles.numRow}>
           <View style={[styles.numCircle, { backgroundColor: theme.accentSoft, borderColor: theme.accentBorder }]}>
             <Text style={[styles.numDigit, { color: theme.accent }]}>{lifePath.number}</Text>
           </View>
           <View style={styles.numContent}>
-            <Text style={styles.numTitle}>{s.lifePath} · {lifePath.title}</Text>
-            <Text style={styles.numDesc}>{lifePath.summary}</Text>
+            <Text style={[styles.numTitle, { color: ink.primary }]}>{s.lifePath} · {lifePath.title}</Text>
+            <Text style={[styles.numDesc, { color: ink.secondary }]}>{lifePath.summary}</Text>
           </View>
         </View>
 
-        <View style={styles.divider} />
+        <View style={[styles.divider, { backgroundColor: ink.border }]} />
 
         <View style={styles.numRow}>
           <View style={[styles.numCircle, { backgroundColor: theme.accentSoft, borderColor: theme.accentBorder }]}>
             <Text style={[styles.numDigit, { color: theme.accent }]}>{destiny.number}</Text>
           </View>
           <View style={styles.numContent}>
-            <Text style={styles.numTitle}>{s.nameDestiny} · {destiny.title}</Text>
-            <Text style={styles.numDesc}>{destiny.summary}</Text>
+            <Text style={[styles.numTitle, { color: ink.primary }]}>{s.nameDestiny} · {destiny.title}</Text>
+            <Text style={[styles.numDesc, { color: ink.secondary }]}>{destiny.summary}</Text>
           </View>
         </View>
       </View>
@@ -167,12 +167,14 @@ function PlanetChip({
   sign: string;
   deg: number;
 }) {
+  const { theme } = useCosmicTheme();
+  const ink = getThemeInk(theme);
   return (
-    <View style={styles.planetChip}>
+    <View style={[styles.planetChip, { backgroundColor: ink.subtleBg }]}>
       <PlanetIcon planet={planet} size={22} />
       <View>
-        <Text style={styles.planetLabel}>{label}</Text>
-        <Text style={styles.planetValue}>
+        <Text style={[styles.planetLabel, { color: ink.muted }]}>{label}</Text>
+        <Text style={[styles.planetValue, { color: ink.primary }]}>
           {sign} {deg.toFixed(0)}°
         </Text>
       </View>

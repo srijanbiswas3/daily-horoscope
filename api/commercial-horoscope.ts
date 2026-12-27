@@ -139,7 +139,7 @@ async function generateWithAi(params: {
       ? 'FOCUS: 7-day social, teamwork, and pacing arc ONLY. Contrast early week momentum, a mid-week shift (Wed-Thu), and a concrete weekend recharge/relationship moment. Do NOT give today-only tips or broad month-long career prophecies.'
       : params.period === 'monthly'
         ? 'FOCUS: Big-picture 30-day chapter ONLY. Contrast the first half vs. second half of the month, highlight one growth area (ambition, boundaries, or creative direction), and warn of one monthly pacing trap (like overcommitting). Do NOT mention \'today\', \'this week\', or daily habits/errands.'
-        : 'FOCUS: Today\'s immediate micro-moments ONLY. Describe today\'s emotional vibe/energy right now, one quick interaction or moment to watch for today, and one concrete 2-minute action you can do before tonight. Do NOT discuss the whole week, month, or long-term karma cycles.';
+        : 'FOCUS: Today\'s natural flow and vibe ONLY. Describe what the user can realistically expect today — the mood, a likely interaction or subtle shift (what feels smooth vs. slightly tricky). Keep it observational and natural like a horoscope, NOT a checklist, to-do list, or command to complete tasks before tonight. Do NOT discuss the whole week, month, or long-term karma cycles.';
 
   const antiRepeatBlock =
     params.siblingReadings && params.siblingReadings.length > 0

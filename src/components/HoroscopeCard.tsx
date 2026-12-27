@@ -1,5 +1,5 @@
 import { Ionicons } from '@expo/vector-icons';
-import React, { useEffect, useRef } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import { Animated, Easing, Pressable, StyleSheet, Text, View } from 'react-native';
 import { AiHoroscopeInsight } from '../api/aiHoroscopeClient';
 import { HoroscopeReading } from '../api/types';
@@ -10,12 +10,15 @@ import {
 } from '../utils/personalizeReading';
 import { ConstellationLoader } from './ConstellationLoader';
 import { getCosmicLoadingPun } from '../utils/loadingPuns';
-import { COLORS } from '../theme/colors';
+import { COLORS, getThemeInk } from '../theme/colors';
 import { FONTS } from '../theme/fonts';
 import { useCosmicTheme } from '../theme/ThemeContext';
 import { formatHumanPeriodLabel } from '../utils/date';
+import { animateLayoutTransition } from '../utils/motion';
 import {
-  classifyReadingBullet,
+  getReadingMoodBadge,
+  getSentenceMoodStyle,
+  previewSentences,
   splitReadingIntoBullets,
 } from '../utils/readingFormat';
 
@@ -30,8 +33,8 @@ interface HoroscopeCardProps {
   signName?: string | null;
 }
 
-function SkeletonBar({ widthPct }: { widthPct: `${number}%` }) {
-  return <View style={[styles.skeletonBar, { width: widthPct }]} />;
+function SkeletonBar({ widthPct, color }: { widthPct: `${number}%`; color: string }) {
+  return <View style={[styles.skeletonBar, { width: widthPct, backgroundColor: color }]} />;
 }
 
 export function HoroscopeCard({
@@ -46,8 +49,14 @@ export function HoroscopeCard({
 }: HoroscopeCardProps) {
   const { language, t } = useLanguage();
   const { theme } = useCosmicTheme();
+  const ink = getThemeInk(theme);
   const fadeAnim = useRef(new Animated.Value(0)).current;
   const slideAnim = useRef(new Animated.Value(8)).current;
+  const [vibeExpanded, setVibeExpanded] = useState(false);
+
+  useEffect(() => {
+    setVibeExpanded(false);
+  }, [reading?.period, aiInsight?.vibeCheck]);
 
   useEffect(() => {
     if (!reading) return;
@@ -71,26 +80,29 @@ export function HoroscopeCard({
 
   if (loading && !reading) {
     return (
-      <View style={styles.card} accessibilityLabel="Loading horoscope reading">
+      <View
+        style={[styles.card, { backgroundColor: ink.surface, borderColor: ink.border }]}
+        accessibilityLabel="Loading horoscope reading"
+      >
         <View style={styles.loadingHeader}>
           <ConstellationLoader size="small" />
-          <Text style={styles.loadingPunText}>{getCosmicLoadingPun(1)}</Text>
+          <Text style={[styles.loadingPunText, { color: ink.secondary }]}>{getCosmicLoadingPun(1)}</Text>
         </View>
-        <SkeletonBar widthPct="42%" />
-        <SkeletonBar widthPct="100%" />
-        <SkeletonBar widthPct="94%" />
-        <SkeletonBar widthPct="88%" />
-        <SkeletonBar widthPct="65%" />
+        <SkeletonBar widthPct="42%" color={ink.surfaceAlt} />
+        <SkeletonBar widthPct="100%" color={ink.surfaceAlt} />
+        <SkeletonBar widthPct="94%" color={ink.surfaceAlt} />
+        <SkeletonBar widthPct="88%" color={ink.surfaceAlt} />
+        <SkeletonBar widthPct="65%" color={ink.surfaceAlt} />
       </View>
     );
   }
 
   if (error && !reading) {
     return (
-      <View style={[styles.card, styles.errorCard]}>
+      <View style={[styles.card, styles.errorCard, { backgroundColor: ink.surface }]}>
         <Ionicons name="cloud-offline-outline" size={26} color={COLORS.error} />
-        <Text style={styles.errorTitle}>{t.card.loadErrorTitle}</Text>
-        <Text style={styles.errorMessage}>
+        <Text style={[styles.errorTitle, { color: ink.primary }]}>{t.card.loadErrorTitle}</Text>
+        <Text style={[styles.errorMessage, { color: ink.secondary }]}>
           {t.card.loadErrorBody}
         </Text>
         <Pressable
@@ -99,8 +111,8 @@ export function HoroscopeCard({
           style={[styles.retryBtn, { backgroundColor: theme.accent }]}
           onPress={onRetry}
         >
-          <Ionicons name="refresh" size={16} color={theme.isLight ? '#FFFFFF' : theme.bg} />
-          <Text style={[styles.retryText, { color: theme.isLight ? '#FFFFFF' : theme.bg }]}>{t.today.retry}</Text>
+          <Ionicons name="refresh" size={16} color={ink.btnInk} />
+          <Text style={[styles.retryText, { color: ink.btnInk }]}>{t.today.retry}</Text>
         </Pressable>
       </View>
     );
@@ -132,68 +144,137 @@ export function HoroscopeCard({
     splitIdx >= 0
       ? displayReadingText.slice(splitIdx).replace(/^⚠️\s*/, '').trim()
       : '';
-  const readingBullets = splitReadingIntoBullets(mainReadingBody);
-  const vibeBullets = displayVibeCheck ? splitReadingIntoBullets(displayVibeCheck) : [];
+  const readingSentences = splitReadingIntoBullets(mainReadingBody);
+  const vibeSentences = displayVibeCheck ? splitReadingIntoBullets(displayVibeCheck) : [];
+  const moodBadge = getReadingMoodBadge(
+    aiInsight?.aiConfigured && displayVibeCheck ? displayVibeCheck : mainReadingBody,
+    Boolean(cautionCallout),
+    ink.isLight
+  );
+
+  const renderMoodParagraph = (sentences: string[], fallbackText: string) => {
+    if (sentences.length === 0) {
+      return <Text style={[styles.readingText, { color: ink.primary }]}>{fallbackText}</Text>;
+    }
+    return (
+      <Text style={[styles.readingText, { color: ink.primary }]}>
+        {sentences.map((line, idx) => {
+          const moodStyle = getSentenceMoodStyle(line, ink.isLight);
+          const suffix = idx < sentences.length - 1 ? ' ' : '';
+          if (moodStyle.mood === 'neutral') {
+            return (
+              <React.Fragment key={idx}>
+                {line}
+                {suffix}
+              </React.Fragment>
+            );
+          }
+          return (
+            <React.Fragment key={idx}>
+              <Text
+                style={{
+                  color: moodStyle.color,
+                  backgroundColor: moodStyle.bg,
+                }}
+              >
+                {line}
+              </Text>
+              {suffix}
+            </React.Fragment>
+          );
+        })}
+      </Text>
+    );
+  };
 
   return (
     <Animated.View
       style={[
         styles.card,
-        { opacity: fadeAnim, transform: [{ translateY: slideAnim }] },
+        {
+          backgroundColor: ink.surface,
+          borderColor: ink.border,
+          opacity: fadeAnim,
+          transform: [{ translateY: slideAnim }],
+          ...(ink.isLight
+            ? {
+                shadowColor: '#1E1633',
+                shadowOpacity: 0.06,
+                shadowRadius: 12,
+                shadowOffset: { width: 0, height: 4 },
+                elevation: 2,
+              }
+            : null),
+        },
       ]}
     >
       <View style={styles.metaRow}>
         <Text style={[styles.dateLabel, { color: theme.accent }]}>{displayDate}</Text>
-        {personalLeadIn ? (
-          <View style={[styles.personalPill, { backgroundColor: theme.accentSoft, borderColor: theme.accentBorder }]}>
-            <Text style={[styles.personalPillText, { color: theme.accent }]}>{personalLeadIn}</Text>
+        <View style={styles.metaBadges}>
+          <View style={[styles.personalPill, { backgroundColor: moodBadge.bg, borderColor: 'transparent' }]}>
+            <Text style={[styles.personalPillText, { color: moodBadge.color }]}>
+              {moodBadge.emoji} {moodBadge.label}
+            </Text>
           </View>
-        ) : null}
+          {personalLeadIn ? (
+            <View style={[styles.personalPill, { backgroundColor: theme.accentSoft, borderColor: theme.accentBorder }]}>
+              <Text style={[styles.personalPillText, { color: theme.accent }]}>{personalLeadIn}</Text>
+            </View>
+          ) : null}
+        </View>
       </View>
 
       {aiInsight?.aiConfigured && displayVibeCheck ? (
         <View style={styles.aiSection}>
-          {vibeBullets.length > 0 ? (
-            <View style={styles.bulletList}>
-              {vibeBullets.map((line, idx) => {
-                const bulletStyle = classifyReadingBullet(
-                  line,
-                  idx,
-                  theme.accent,
-                  theme.accentSoft
-                );
-                return (
-                  <View
-                    key={idx}
-                    style={[
-                      styles.bulletRow,
-                      {
-                        backgroundColor: bulletStyle.bg,
-                        borderLeftColor: bulletStyle.color,
-                      },
-                    ]}
+          {(() => {
+            const vibePreview = previewSentences(displayVibeCheck, 2, 175);
+            const shownVibe = vibeExpanded || !vibePreview.truncated
+              ? displayVibeCheck
+              : vibePreview.preview;
+            const shownSentences =
+              vibeExpanded || !vibePreview.truncated
+                ? vibeSentences
+                : splitReadingIntoBullets(shownVibe);
+            return (
+              <View style={styles.expandableBlock}>
+                {renderMoodParagraph(shownSentences, shownVibe)}
+                {vibePreview.truncated ? (
+                  <Pressable
+                    accessibilityRole="button"
+                    accessibilityState={{ expanded: vibeExpanded }}
+                    accessibilityLabel={vibeExpanded ? 'Show less Vibe Check' : 'See more Vibe Check'}
+                    style={styles.seeMoreBtn}
+                    hitSlop={6}
+                    onPress={() => {
+                      animateLayoutTransition();
+                      setVibeExpanded((prev) => !prev);
+                    }}
                   >
-                    <Text style={styles.bulletEmoji}>{bulletStyle.emoji}</Text>
-                    <Text style={[styles.readingText, styles.bulletText]}>{line}</Text>
-                  </View>
-                );
-              })}
-            </View>
-          ) : (
-            <Text style={styles.readingText}>{displayVibeCheck}</Text>
-          )}
+                    <Text style={[styles.seeMoreText, { color: theme.accent }]}>
+                      {vibeExpanded ? 'Show less' : 'See more'}
+                    </Text>
+                    <Ionicons
+                      name={vibeExpanded ? 'chevron-up' : 'chevron-down'}
+                      size={13}
+                      color={theme.accent}
+                    />
+                  </Pressable>
+                ) : null}
+              </View>
+            );
+          })()}
 
           {aiInsight.pun ? (
             <View style={[styles.punBox, { backgroundColor: theme.accentSoft, borderColor: theme.accentBorder }]}>
               <Text style={[styles.punLabel, { color: theme.accent }]}>{t.card.cosmicPun}</Text>
-              <Text style={styles.punText}>{aiInsight.pun}</Text>
+              <Text style={[styles.punText, { color: ink.primary }]}>{aiInsight.pun}</Text>
             </View>
           ) : null}
 
           {aiInsight.receipts ? (
-            <View style={styles.receiptBox}>
-              <Text style={styles.receiptLabel}>{t.card.receipts}</Text>
-              <Text style={styles.receiptText}>{aiInsight.receipts}</Text>
+            <View style={[styles.receiptBox, { backgroundColor: ink.surfaceAlt }]}>
+              <Text style={[styles.receiptLabel, { color: ink.secondary }]}>{t.card.receipts}</Text>
+              <Text style={[styles.receiptText, { color: ink.secondary }]}>{aiInsight.receipts}</Text>
             </View>
           ) : null}
 
@@ -205,52 +286,24 @@ export function HoroscopeCard({
           </View>
 
           {aiInsight.nextMove ? (
-            <View style={styles.moveBox}>
+            <View style={[styles.moveBox, { borderTopColor: ink.border }]}>
               <Text style={[styles.moveLabel, { color: theme.accent }]}>{t.card.nextMove}</Text>
-              <Text style={styles.moveText}>{aiInsight.nextMove}</Text>
+              <Text style={[styles.moveText, { color: ink.primary }]}>{aiInsight.nextMove}</Text>
             </View>
           ) : null}
         </View>
       ) : (
         <View style={styles.aiSection}>
-          {readingBullets.length > 0 ? (
-            <View style={styles.bulletList}>
-              {readingBullets.map((line, idx) => {
-                const bulletStyle = classifyReadingBullet(
-                  line,
-                  idx,
-                  theme.accent,
-                  theme.accentSoft
-                );
-                return (
-                  <View
-                    key={idx}
-                    style={[
-                      styles.bulletRow,
-                      {
-                        backgroundColor: bulletStyle.bg,
-                        borderLeftColor: bulletStyle.color,
-                      },
-                    ]}
-                  >
-                    <Text style={styles.bulletEmoji}>{bulletStyle.emoji}</Text>
-                    <Text style={[styles.readingText, styles.bulletText]}>{line}</Text>
-                  </View>
-                );
-              })}
-            </View>
-          ) : (
-            <Text style={styles.readingText}>{mainReadingBody}</Text>
-          )}
+          {renderMoodParagraph(readingSentences, mainReadingBody)}
           {cautionCallout ? (
-            <View style={styles.cautionBox}>
+            <View style={[styles.cautionBox, { backgroundColor: ink.cautionBg }]}>
               <Text style={styles.bulletEmoji}>⚠️</Text>
-              <Text style={styles.cautionText}>{cautionCallout}</Text>
+              <Text style={[styles.cautionText, { color: ink.cautionInk }]}>{cautionCallout}</Text>
             </View>
           ) : null}
           {aiLoading ? (
             <View style={styles.aiPendingRow}>
-              <SkeletonBar widthPct="70%" />
+              <SkeletonBar widthPct="70%" color={ink.surfaceAlt} />
             </View>
           ) : null}
         </View>
@@ -269,13 +322,41 @@ function AreaRow({
   text: string;
 }) {
   const { theme } = useCosmicTheme();
+  const ink = getThemeInk(theme);
+  const [expanded, setExpanded] = useState(false);
+  const { preview, truncated } = previewSentences(text, 2, 145);
+
   return (
-    <View style={styles.areaRow}>
+    <View style={[styles.areaRow, { borderTopColor: ink.subtleBorder }]}>
       <View style={styles.areaHeader}>
         <Ionicons name={icon} size={15} color={theme.accent} />
-        <Text style={styles.areaTitle}>{title}</Text>
+        <Text style={[styles.areaTitle, { color: ink.primary }]}>{title}</Text>
       </View>
-      <Text style={styles.areaText}>{text}</Text>
+      <Text style={[styles.areaText, { color: ink.secondary }]}>
+        {expanded || !truncated ? text : preview}
+      </Text>
+      {truncated ? (
+        <Pressable
+          accessibilityRole="button"
+          accessibilityState={{ expanded }}
+          accessibilityLabel={expanded ? `Show less ${title}` : `See more ${title}`}
+          style={styles.seeMoreBtn}
+          hitSlop={6}
+          onPress={() => {
+            animateLayoutTransition();
+            setExpanded((prev) => !prev);
+          }}
+        >
+          <Text style={[styles.seeMoreText, { color: theme.accent }]}>
+            {expanded ? 'Show less' : 'See more'}
+          </Text>
+          <Ionicons
+            name={expanded ? 'chevron-up' : 'chevron-down'}
+            size={13}
+            color={theme.accent}
+          />
+        </Pressable>
+      ) : null}
     </View>
   );
 }
@@ -285,9 +366,9 @@ const styles = StyleSheet.create({
     backgroundColor: COLORS.surface,
     borderWidth: 1,
     borderColor: COLORS.border,
-    borderRadius: 20,
-    padding: 20,
-    gap: 16,
+    borderRadius: 18,
+    padding: 18,
+    gap: 14,
   },
   skeletonBar: {
     height: 14,
@@ -305,6 +386,12 @@ const styles = StyleSheet.create({
     justifyContent: 'space-between',
     flexWrap: 'wrap',
     gap: 8,
+  },
+  metaBadges: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    flexWrap: 'wrap',
+    gap: 6,
   },
   dateLabel: {
     fontSize: 13,
@@ -374,6 +461,21 @@ const styles = StyleSheet.create({
   },
   aiSection: {
     gap: 12,
+  },
+  expandableBlock: {
+    gap: 4,
+  },
+  seeMoreBtn: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    alignSelf: 'flex-start',
+    gap: 3,
+    paddingVertical: 2,
+  },
+  seeMoreText: {
+    fontFamily: FONTS.bodyBold,
+    fontSize: 12.5,
+    fontWeight: '700',
   },
   bulletList: {
     gap: 9,

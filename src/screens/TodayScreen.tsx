@@ -365,10 +365,10 @@ export function TodayScreen({
           <Text style={[styles.todayDate, { color: ink.muted }]}>{formatDisplayDate(new Date())}</Text>
         </View>
 
-        <View style={styles.guestCard}>
+        <View style={[styles.guestCard, { backgroundColor: ink.surface, borderColor: ink.border }]}>
           <Ionicons name="sparkles-outline" size={28} color={theme.accent} />
-          <Text style={styles.guestTitle}>{t.today.guestTitle}</Text>
-          <Text style={styles.guestBody}>
+          <Text style={[styles.guestTitle, { color: ink.primary }]}>{t.today.guestTitle}</Text>
+          <Text style={[styles.guestBody, { color: ink.secondary }]}>
             {t.today.guestBody}
           </Text>
 
@@ -378,7 +378,7 @@ export function TodayScreen({
             style={[styles.guestPrimaryBtn, { backgroundColor: theme.accent }]}
             onPress={onRequestPersonalize}
           >
-            <Text style={[styles.guestPrimaryText, { color: theme.bg }]}>
+            <Text style={[styles.guestPrimaryText, { color: ink.btnInk }]}>
               {t.today.guestCta}
             </Text>
           </Pressable>
@@ -387,10 +387,10 @@ export function TodayScreen({
             <Pressable
               accessibilityRole="button"
               accessibilityLabel="Sign in or register"
-              style={styles.guestSecondaryBtn}
+              style={[styles.guestSecondaryBtn, { backgroundColor: ink.surfaceAlt, borderColor: ink.border }]}
               onPress={onRequestAuth}
             >
-              <Text style={styles.guestSecondaryText}>{t.profile.signIn}</Text>
+              <Text style={[styles.guestSecondaryText, { color: ink.primary }]}>{t.profile.signIn}</Text>
             </Pressable>
           ) : null}
         </View>
@@ -398,12 +398,12 @@ export function TodayScreen({
         <Pressable
           accessibilityRole="button"
           accessibilityLabel="Open Compatibility and Kundli Match"
-          style={styles.exploreLinkCard}
+          style={[styles.exploreLinkCard, { backgroundColor: ink.surface, borderColor: ink.border }]}
           onPress={onOpenExplore}
         >
           <View style={styles.exploreLinkText}>
-            <Text style={styles.exploreLinkTitle}>💕 Check Compatibility & Kundli Match</Text>
-            <Text style={styles.exploreLinkSub}>
+            <Text style={[styles.exploreLinkTitle, { color: ink.primary }]}>💕 Check Compatibility & Kundli Match</Text>
+            <Text style={[styles.exploreLinkSub, { color: ink.secondary }]}>
               Compare Love, Marriage, Work, Friendship, Family & 36-Guna Kundli matches.
             </Text>
           </View>
@@ -417,6 +417,7 @@ export function TodayScreen({
     <ScrollView
       style={styles.scroll}
       contentContainerStyle={styles.container}
+      showsVerticalScrollIndicator={false}
       refreshControl={
         <RefreshControl
           refreshing={refreshing}
@@ -500,6 +501,9 @@ export function TodayScreen({
               onPress={() => setSystem('vedic')}
             >
               <Text
+                numberOfLines={1}
+                adjustsFontSizeToFit
+                minimumFontScale={0.82}
                 style={[
                   styles.systemSwitchText,
                   { color: system === 'vedic' ? ink.btnInk : ink.secondary },
@@ -520,6 +524,9 @@ export function TodayScreen({
               onPress={() => setSystem('western')}
             >
               <Text
+                numberOfLines={1}
+                adjustsFontSizeToFit
+                minimumFontScale={0.82}
                 style={[
                   styles.systemSwitchText,
                   { color: system === 'western' ? ink.btnInk : ink.secondary },
@@ -695,10 +702,10 @@ const styles = StyleSheet.create({
   },
   greeting: {
     fontFamily: FONTS.display,
-    fontSize: 22,
-    fontWeight: '700',
+    fontSize: 25,
+    lineHeight: 32,
     color: COLORS.textPrimary,
-    letterSpacing: 0.3,
+    letterSpacing: -0.2,
   },
   todayDate: {
     fontFamily: FONTS.bodyMedium,
@@ -776,7 +783,7 @@ const styles = StyleSheet.create({
   },
   systemSwitchBtn: {
     flex: 1,
-    minHeight: 32,
+    minHeight: 36,
     borderRadius: 999,
     alignItems: 'center',
     justifyContent: 'center',
@@ -843,8 +850,8 @@ const styles = StyleSheet.create({
   },
   guestTitle: {
     fontFamily: FONTS.display,
-    fontSize: 18,
-    fontWeight: '700',
+    fontSize: 20,
+    lineHeight: 27,
     color: COLORS.textPrimary,
     textAlign: 'center',
   },
