@@ -21,9 +21,25 @@ if (Platform.OS !== 'web') {
 
 export async function loadNotificationsEnabled(): Promise<boolean> {
   try {
-    return (await AsyncStorage.getItem(NOTIF_PREF_KEY)) === 'true';
+    const val = await AsyncStorage.getItem(NOTIF_PREF_KEY);
+    // Default ON for new users until they explicitly toggle reminders off.
+    return val !== 'false';
   } catch {
-    return false;
+    return true;
+  }
+}
+
+export async function ensureDefaultDailyReminder(signName?: string): Promise<void> {
+  try {
+    const saved = await AsyncStorage.getItem(NOTIF_PREF_KEY);
+    if (saved !== null) return;
+    if (Platform.OS === 'web') {
+      await AsyncStorage.setItem(NOTIF_PREF_KEY, 'true');
+      return;
+    }
+    await setDailyReminderEnabled(true, signName);
+  } catch {
+    // Ignore transient scheduling errors on startup
   }
 }
 

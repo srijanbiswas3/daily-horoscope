@@ -88,22 +88,22 @@ export function CosmicSnapshot({
       ) : null}
 
       <View style={styles.grid}>
-        <View style={[styles.tile, { backgroundColor: ink.surface, borderWidth: 1, borderColor: ink.border }]}>
+        <View style={[styles.tile, { backgroundColor: ink.surface }]}>
           <Text style={[styles.tileLabel, { color: ink.muted }]}>{s.element}</Text>
           <View style={styles.tileValueRow}>
             <ElementIcon element={sign.element} size={18} />
             <Text style={[styles.tileValue, { color: ink.primary }]}>{sign.element}</Text>
           </View>
         </View>
-        <View style={[styles.tile, { backgroundColor: ink.surface, borderWidth: 1, borderColor: ink.border }]}>
+        <View style={[styles.tile, { backgroundColor: ink.surface }]}>
           <Text style={[styles.tileLabel, { color: ink.muted }]}>{s.rulingPlanet}</Text>
           <Text style={[styles.tileValue, { color: ink.primary }]}>{sign.rulingPlanet}</Text>
         </View>
-        <View style={[styles.tile, { backgroundColor: ink.surface, borderWidth: 1, borderColor: ink.border }]}>
+        <View style={[styles.tile, { backgroundColor: ink.surface }]}>
           <Text style={[styles.tileLabel, { color: ink.muted }]}>{s.quality}</Text>
           <Text style={[styles.tileValue, { color: ink.primary }]}>{sign.quality}</Text>
         </View>
-        <View style={[styles.tile, { backgroundColor: ink.surface, borderWidth: 1, borderColor: ink.border }]}>
+        <View style={[styles.tile, { backgroundColor: ink.surface }]}>
           <Text style={[styles.tileLabel, { color: ink.muted }]}>{s.nextBirthday}</Text>
           <Text style={[styles.tileValue, { color: ink.primary }]}>
             {isBirthdayToday ? s.todayBirthday : `${daysUntilBirthday}d (${age + 1})`}
@@ -194,8 +194,6 @@ const styles = StyleSheet.create({
   },
   chartCard: {
     backgroundColor: COLORS.surface,
-    borderWidth: 1,
-    borderColor: COLORS.border,
     borderRadius: 16,
     padding: 16,
     gap: 12,
@@ -294,8 +292,6 @@ const styles = StyleSheet.create({
   },
   numerologyCard: {
     backgroundColor: COLORS.surface,
-    borderWidth: 1,
-    borderColor: COLORS.border,
     borderRadius: 16,
     padding: 16,
     gap: 14,

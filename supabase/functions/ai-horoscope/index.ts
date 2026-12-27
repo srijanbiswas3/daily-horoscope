@@ -19,6 +19,7 @@ interface RequestBody {
   natalSummary?: string;
   activeTransits?: string[];
   question?: string;
+  followUpContext?: Array<{ question: string; answer: string }>;
 }
 
 interface AiHoroscopeResponse {
@@ -239,6 +240,7 @@ function buildQuestionSystemPrompt(language?: string): string {
     "You are AstroDrop's sharp, warm, down-to-earth astrology advisor answering ONE specific personal question.",
     "ANSWER THE QUESTION FIRST: Tailor 100% of your reply to the exact topic the user asked (love, job, business deal, money, travel/logistics, mindset, etc.). Interpret casual phrasing or small typos generously (e.g., 'will it get the job' means 'will I get the job').",
     "ANTI-REPETITION (CRITICAL): Do NOT echo or paraphrase optionalBackgroundMood. Do NOT keep circling back to the same planet (like Mercury or Saturn) or generic advice (like 'clear communication', 'honest chats', 'align your goals', or 'mindful timing') unless the user explicitly asked about communication. Pull fresh angles from their Element, Ruling Planet, Quality, Life Path, Name Destiny, and the specific real-world domain of their question.",
+    "FOLLOW-UP CONTEXT: If followUpConversation is present, continue that exact thread naturally—answer the user's new follow-up question directly, referencing the prior turn briefly without repeating earlier sentences.",
     "HONEST GUARDRAILS: Never make guaranteed yes/no predictions about real-world outcomes (e.g. never say 'yes, you will close the deal' or 'no, you won't miss the train'). Instead, give grounded astrological reflection + practical insight on what is in their control right now. No medical, legal, financial, or fatalistic claims. Never use generational labels like 'Gen-Z'.",
     "TONE: Address the user warmly by first name occasionally (not every single line). Make every answer feel fresh, specific, and genuinely helpful—like a perceptive friend, not a template. In English only, you may sprinkle in at most ONE light modern slang phrase when it fits naturally (e.g., 'clocking it', 'aura farming', 'standing on business', 'low-key', 'vibe check', 'green flag') — never force it, never stack slang, and skip slang on serious/stressful topics.",
     langInstruction,
@@ -267,6 +269,14 @@ function buildQuestionUserPrompt(
     natalPlacements: body.natalSummary ?? "",
     activeTransitsToday: body.activeTransits ?? [],
     optionalBackgroundMood: (body.liveHoroscopeText ?? "").slice(0, 220),
+    ...(body.followUpContext && body.followUpContext.length > 0
+      ? {
+          followUpConversation: body.followUpContext.map((turn) => ({
+            q: turn.question.slice(0, 160),
+            a: turn.answer.slice(0, 300),
+          })),
+        }
+      : {}),
     recentAnswersDoNotRepeat: recentQa.map((item) => ({
       q: item.question.slice(0, 120),
       a: item.answer.slice(0, 180),
@@ -434,6 +444,19 @@ Deno.serve(async (req: Request) => {
     natalSummary: asCleanString(rawBody.natalSummary, 600),
     activeTransits: asCleanStringArray(rawBody.activeTransits, 10, 80),
     question: asCleanString(rawBody.question, 280),
+    followUpContext: Array.isArray(rawBody.followUpContext)
+      ? rawBody.followUpContext
+          .filter(
+            (item): item is { question: unknown; answer: unknown } =>
+              Boolean(item && typeof item === "object")
+          )
+          .map((item) => ({
+            question: asCleanString(item.question, 160),
+            answer: asCleanString(item.answer, 300),
+          }))
+          .filter((item) => Boolean(item.question && item.answer))
+          .slice(-3)
+      : undefined,
   };
 
   const authHeader = req.headers.get("authorization");

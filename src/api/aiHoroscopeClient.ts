@@ -36,6 +36,7 @@ export interface AiRequestParams {
   natalSummary?: string;
   activeTransits?: string[];
   question?: string;
+  followUpContext?: Array<{ question: string; answer: string }>;
   language?: 'en' | 'hi' | 'bn' | 'mr' | 'ta' | 'gu';
 }
 

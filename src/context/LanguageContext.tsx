@@ -270,7 +270,7 @@ const TRANSLATIONS: Record<AppLanguage, TranslationStrings> = {
       ],
     },
     retention: {
-      streak: '🔥 Daily Streak',
+      streak: 'Daily Streak',
       readings: '📖 Readings',
       questions: '💬 Questions',
     },
@@ -458,7 +458,7 @@ const TRANSLATIONS: Record<AppLanguage, TranslationStrings> = {
       ],
     },
     retention: {
-      streak: '🔥 दिन स्ट्रीक',
+      streak: 'दिन स्ट्रीक',
       readings: '📖 राशिफल',
       questions: '💬 प्रश्न',
     },
@@ -615,7 +615,7 @@ const TRANSLATIONS: Record<AppLanguage, TranslationStrings> = {
       errorReach: 'এখন উত্তর পাওয়া যায়নি। কিছুক্ষণ পর চেষ্টা করুন।',
       chips: ['🎯 আজ কিসে মনোযোগ দেব?', '💕 প্রেম বা সম্পর্কে কোনো পরিবর্তন?', '💼 কাজ বা অর্থের জন্য সেরা পদক্ষেপ?'],
     },
-    retention: { streak: '🔥 দৈনিক স্ট্রিক', readings: '📖 পাঠ', questions: '💬 প্রশ্ন' },
+    retention: { streak: 'দৈনিক স্ট্রিক', readings: '📖 পাঠ', questions: '💬 প্রশ্ন' },
     chart: {
       title: '🪐 Vedic ও Western কুষ্ঠি', subtitle: 'Vedic (Lahiri) ও Western Tropical, Dosha এবং জীবন ক্ষেত্র দেখুন।',
       subtitleVedic: '🪔 Vedic Kundli (Lahiri) ও গ্রহ অবস্থান', subtitleWestern: '🌌 Western Tropical Natal Chart ও গ্রহ অবস্থান',
@@ -696,7 +696,7 @@ const TRANSLATIONS: Record<AppLanguage, TranslationStrings> = {
       errorReach: 'सध्या उत्तर मिळू शकले नाही. थोड्या वेळाने प्रयत्न करा.',
       chips: ['🎯 आज कशावर लक्ष केंद्रित करू?', '💕 प्रेम किंवा नातेसंबंधात बदल?', '💼 काम किंवा पैशासाठी सर्वोत्तम पाऊल?'],
     },
-    retention: { streak: '🔥 दैनिक स्ट्रीक', readings: '📖 वाचन', questions: '💬 प्रश्न' },
+    retention: { streak: 'दैनिक स्ट्रीक', readings: '📖 वाचन', questions: '💬 प्रश्न' },
     chart: {
       title: '🪐 Vedic आणि Western कुंडली', subtitle: 'Vedic (Lahiri), Western Tropical, Dosha आणि जीवन क्षेत्रे पहा.',
       subtitleVedic: '🪔 Vedic Kundli (Lahiri) आणि ग्रह स्थिती', subtitleWestern: '🌌 Western Tropical Natal Chart आणि ग्रह स्थिती',
@@ -777,7 +777,7 @@ const TRANSLATIONS: Record<AppLanguage, TranslationStrings> = {
       errorReach: 'தற்போது பதில் பெற முடியவில்லை. சிறிது நேரம் கழித்து முயற்சிக்கவும்.',
       chips: ['🎯 இன்று எதில் கவனம் செலுத்த வேண்டும்?', '💕 காதல் அல்லது உறவில் மாற்றம் உண்டா?', '💼 வேலை அல்லது பணத்தில் சிறந்த முடிவு?'],
     },
-    retention: { streak: '🔥 தினசரி தொடர்', readings: '📖 பலன்கள்', questions: '💬 கேள்விகள்' },
+    retention: { streak: 'தினசரி தொடர்', readings: '📖 பலன்கள்', questions: '💬 கேள்விகள்' },
     chart: {
       title: '🪐 Vedic & Western ஜாதகம்', subtitle: 'Vedic (Lahiri), Western Tropical, Dosha மற்றும் வாழ்க்கை பகுதிகளைக் காண்க.',
       subtitleVedic: '🪔 Vedic Kundli (Lahiri) & கிரக நிலைகள்', subtitleWestern: '🌌 Western Tropical Natal Chart & கிரக நிலைகள்',
@@ -858,7 +858,7 @@ const TRANSLATIONS: Record<AppLanguage, TranslationStrings> = {
       errorReach: 'હાલ જવાબ મળી શક્યો નથી. થોડી વારમાં પ્રયાસ કરો.',
       chips: ['🎯 આજે શેના પર ધ્યાન આપવું?', '💕 પ્રેમ કે સંબંધમાં કોઈ બદલાવ?', '💼 કામ કે નાણાં માટે શ્રેષ્ઠ પગલું?'],
     },
-    retention: { streak: '🔥 દૈનિક સ્ટ્રીક', readings: '📖 વાંચન', questions: '💬 પ્રશ્નો' },
+    retention: { streak: 'દૈનિક સ્ટ્રીક', readings: '📖 વાંચન', questions: '💬 પ્રશ્નો' },
     chart: {
       title: '🪐 Vedic અને Western કુંડળી', subtitle: 'Vedic (Lahiri), Western Tropical, Dosha અને જીવન ક્ષેત્રો જુઓ.',
       subtitleVedic: '🪔 Vedic Kundli (Lahiri) અને ગ્રહ સ્થિતિ', subtitleWestern: '🌌 Western Tropical Natal Chart અને ગ્રહ સ્થિતિ',

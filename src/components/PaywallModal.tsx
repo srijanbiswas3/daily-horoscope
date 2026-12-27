@@ -34,6 +34,7 @@ import { TokenGuideModal } from './TokenGuideModal';
 
 interface PaywallModalProps {
   visible: boolean;
+  initialMode?: 'store' | 'tokens';
   currentPlan: PlanTier;
   tokensBalance: number;
   currentStreak: number;
@@ -92,6 +93,7 @@ const TOKEN_PACKS = [
 
 export function PaywallModal({
   visible,
+  initialMode = 'store',
   currentPlan,
   tokensBalance,
   currentStreak,
@@ -112,6 +114,7 @@ export function PaywallModal({
   const bottomInset = Math.max(insets.bottom, 16);
   const [selectedCombo, setSelectedCombo] = useState<string>('combo_annual');
   const [selectedPack, setSelectedPack] = useState<string>('pack_30');
+  const [viewMode, setViewMode] = useState<'store' | 'tokens'>(initialMode);
   const [checkout, setCheckout] = useState<PendingCheckout | null>(null);
   const [showCouponInput, setShowCouponInput] = useState(false);
   const [couponCode, setCouponCode] = useState('');
@@ -124,9 +127,13 @@ export function PaywallModal({
 
   useEffect(() => {
     if (visible) {
-      trackEvent('paywall_opened', { currentPlan, tokensBalance });
+      setViewMode(initialMode);
+      setCheckout(null);
+      setGatewayNotice(null);
+      setCouponError(null);
+      trackEvent('paywall_opened', { currentPlan, tokensBalance, mode: initialMode });
     }
-  }, [visible]);
+  }, [visible, initialMode]);
 
   const [currency] = useState(() => detectAppCurrency());
   const hasLoyaltyDiscount = currentStreak >= 20;
@@ -280,6 +287,366 @@ export function PaywallModal({
       : checkout.price
     : '';
 
+  const renderConfirmPopup = () => {
+    if (!checkout) return null;
+    return (
+      <Modal
+        visible
+        transparent
+        animationType="fade"
+        onRequestClose={() => {
+          setCheckout(null);
+          setGatewayNotice(null);
+          setAppliedCoupon(null);
+          setCouponError(null);
+        }}
+      >
+        <View style={[styles.popupBackdrop, { backgroundColor: ink.backdrop }]}>
+          <View
+            style={[
+              styles.popupCard,
+              {
+                backgroundColor: ink.modalBg,
+                borderColor: theme.accentBorder,
+              },
+            ]}
+          >
+            <View style={styles.rowBetween}>
+              <View style={{ flex: 1, gap: 2 }}>
+                <Text style={[styles.popupEyebrow, { color: theme.accent }]}>
+                  {checkout.activatePlus ? 'PLUS + TOKENS' : 'COSMIC TOKENS'}
+                </Text>
+                <Text style={[styles.plusTitle, { color: ink.primary }]}>
+                  Confirm Purchase
+                </Text>
+              </View>
+              <Pressable
+                accessibilityRole="button"
+                accessibilityLabel="Close confirmation popup"
+                style={[
+                  styles.popupCloseBtn,
+                  { backgroundColor: ink.surfaceAlt, borderColor: ink.border },
+                ]}
+                onPress={() => {
+                  setCheckout(null);
+                  setGatewayNotice(null);
+                  setAppliedCoupon(null);
+                  setCouponError(null);
+                }}
+              >
+                <Ionicons name="close" size={18} color={ink.primary} />
+              </Pressable>
+            </View>
+
+            <View
+              style={[
+                styles.confirmSummaryBox,
+                { backgroundColor: ink.surfaceAlt, borderColor: ink.border },
+              ]}
+            >
+              <Text style={[styles.confirmTitle, { color: ink.primary }]}>
+                {checkout.title}
+              </Text>
+              <Text style={[styles.comboPrice, { color: theme.accent }]}>
+                Total: {discountedTotalDisplay}
+                {appliedCoupon ? ` (${appliedCoupon.discountPercent}% off)` : ''}
+              </Text>
+              <Text style={styles.confirmMeta}>
+                {checkout.activatePlus
+                  ? `Includes Plus Membership + ${checkout.bonusTokens} Cosmic Tokens`
+                  : `Adds ${checkout.bonusTokens} Cosmic Tokens to your balance (${tokensBalance} → ${tokensBalance + checkout.bonusTokens})`}
+              </Text>
+            </View>
+
+            {appliedCoupon ? (
+              <View
+                style={[
+                  styles.appliedCouponRow,
+                  { backgroundColor: theme.accentSoft, borderColor: theme.accent },
+                ]}
+              >
+                <Text style={[styles.appliedCouponText, { color: theme.accent }]}>
+                  Coupon {appliedCoupon.code} applied (-{appliedCoupon.discountPercent}%)
+                  {appliedCoupon.replacesLoyalty ? ' · replaces 25% streak rate' : ''}
+                </Text>
+                <Pressable
+                  accessibilityRole="button"
+                  accessibilityLabel="Remove coupon"
+                  onPress={() => {
+                    setAppliedCoupon(null);
+                    setCouponCode('');
+                  }}
+                >
+                  <Text style={styles.removeCouponText}>Remove</Text>
+                </Pressable>
+              </View>
+            ) : (
+              <Pressable
+                accessibilityRole="button"
+                accessibilityLabel="Have a coupon?"
+                style={styles.couponToggle}
+                onPress={() => {
+                  setShowCouponInput((prev) => !prev);
+                  setCouponError(null);
+                }}
+              >
+                <Ionicons name="pricetag-outline" size={15} color={theme.accent} />
+                <Text style={[styles.couponToggleText, { color: theme.accent }]}>
+                  Have a coupon?
+                </Text>
+              </Pressable>
+            )}
+
+            {showCouponInput && !appliedCoupon ? (
+              <View style={styles.couponBox}>
+                <TextInput
+                  style={styles.couponInput}
+                  accessibilityLabel="Enter coupon code"
+                  placeholder="Enter coupon code"
+                  placeholderTextColor={ink.muted}
+                  autoCapitalize="characters"
+                  maxLength={32}
+                  value={couponCode}
+                  onChangeText={(text) => {
+                    setCouponCode(text);
+                    if (couponError) setCouponError(null);
+                  }}
+                />
+                {couponError ? <Text style={styles.errorText}>{couponError}</Text> : null}
+                <Pressable
+                  accessibilityRole="button"
+                  accessibilityLabel="Apply coupon code"
+                  style={[styles.primaryBtn, { backgroundColor: theme.accent }]}
+                  disabled={couponBusy}
+                  onPress={handleApplyCoupon}
+                >
+                  <Text style={[styles.primaryBtnText, { color: ink.btnInk }]}>
+                    {couponBusy ? 'Checking...' : 'Apply Coupon'}
+                  </Text>
+                </Pressable>
+              </View>
+            ) : null}
+
+            {!isSignedIn && onRequestAuth ? (
+              <>
+                <View
+                  style={[
+                    styles.noticeBox,
+                    { backgroundColor: theme.accentSoft, borderColor: theme.accent },
+                  ]}
+                >
+                  <Text style={styles.noticeText}>
+                    Sign in before payment so your Plus plan & Cosmic Tokens stay synced across devices.
+                  </Text>
+                </View>
+                <Pressable
+                  accessibilityRole="button"
+                  accessibilityLabel="Sign in to checkout"
+                  style={[styles.primaryBtn, { backgroundColor: theme.accent }]}
+                  onPress={onRequestAuth}
+                >
+                  <Ionicons name="log-in-outline" size={18} color={ink.btnInk} />
+                  <Text style={[styles.primaryBtnText, { color: ink.btnInk }]}>
+                    Sign In to Checkout
+                  </Text>
+                </Pressable>
+              </>
+            ) : (
+              <Pressable
+                accessibilityRole="button"
+                accessibilityLabel="Confirm and proceed to payment"
+                style={[styles.primaryBtn, { backgroundColor: theme.accent }]}
+                onPress={async () => {
+                  setGatewayNotice('Connecting to payment gateway...');
+                  try {
+                    const res = await startPaymentGatewayCheckout({
+                      productId: checkout.productId,
+                      currency,
+                      couponCode: appliedCoupon?.code,
+                      streakDays: currentStreak,
+                    });
+                    if (!res.gatewayConfigured) {
+                      setGatewayNotice(
+                        res.error ||
+                          `Payment gateway ready for ${checkout.title} (${discountedTotalDisplay}). Add STRIPE_SECRET_KEY in Vercel to enable live card/UPI checkout.`
+                      );
+                    } else if (res.error) {
+                      setGatewayNotice(res.error);
+                    }
+                  } catch {
+                    setGatewayNotice('Unable to reach payment gateway right now.');
+                  }
+                }}
+              >
+                <Ionicons name="card-outline" size={18} color={ink.btnInk} />
+                <Text style={[styles.primaryBtnText, { color: ink.btnInk }]}>
+                  Confirm & Pay ({discountedTotalDisplay})
+                </Text>
+              </Pressable>
+            )}
+
+            {gatewayNotice ? (
+              <View
+                style={[
+                  styles.noticeBox,
+                  { backgroundColor: theme.accentSoft, borderColor: theme.accent },
+                ]}
+              >
+                <Text style={styles.noticeText}>{gatewayNotice}</Text>
+              </View>
+            ) : null}
+
+            {isDevMode() ? (
+              <Pressable
+                accessibilityRole="button"
+                accessibilityLabel="Claim directly in development mode"
+                style={[
+                  styles.devClaimBtn,
+                  { backgroundColor: theme.accentSoft, borderColor: theme.accent },
+                ]}
+                onPress={async () => {
+                  await onRedeemSuccess({
+                    activatePlus: checkout.activatePlus,
+                    bonusTokens: checkout.bonusTokens,
+                  });
+                  setCheckout(null);
+                  setGatewayNotice(null);
+                  onClose();
+                }}
+              >
+                <Text style={[styles.devClaimText, { color: theme.accent }]}>
+                  Claim Directly (Dev Mode)
+                </Text>
+              </Pressable>
+            ) : null}
+
+            <Pressable
+              accessibilityRole="button"
+              accessibilityLabel="Cancel checkout"
+              style={styles.secondaryBtn}
+              onPress={() => {
+                setCheckout(null);
+                setGatewayNotice(null);
+                setAppliedCoupon(null);
+                setCouponError(null);
+              }}
+            >
+              <Text style={styles.secondaryBtnText}>Cancel</Text>
+            </Pressable>
+          </View>
+        </View>
+      </Modal>
+    );
+  };
+
+  if (viewMode === 'tokens' && visible) {
+    return (
+      <>
+        <Modal
+          visible={visible}
+          transparent
+          animationType="fade"
+          onRequestClose={handleClose}
+        >
+          <View style={[styles.popupBackdrop, { backgroundColor: ink.backdrop }]}>
+            <View
+              style={[
+                styles.popupCard,
+                {
+                  backgroundColor: ink.modalBg,
+                  borderColor: theme.accentBorder,
+                },
+              ]}
+            >
+              <View style={styles.rowBetween}>
+                <View style={styles.tokenPopupHeader}>
+                  <CosmicTokenIcon size={20} color={theme.accent} />
+                  <Text style={[styles.plusTitle, { color: ink.primary }]}>
+                    Buy Cosmic Tokens
+                  </Text>
+                </View>
+                <Pressable
+                  accessibilityRole="button"
+                  accessibilityLabel="Close buy tokens popup"
+                  style={[
+                    styles.popupCloseBtn,
+                    { backgroundColor: ink.surfaceAlt, borderColor: ink.border },
+                  ]}
+                  onPress={handleClose}
+                >
+                  <Ionicons name="close" size={18} color={ink.primary} />
+                </Pressable>
+              </View>
+
+              <View
+                style={[
+                  styles.balanceBanner,
+                  { backgroundColor: theme.accentSoft, borderColor: theme.accentBorder },
+                ]}
+              >
+                <Text style={[styles.balanceBannerText, { color: theme.accent }]}>
+                  Current balance: {tokensBalance} Cosmic Tokens
+                </Text>
+              </View>
+
+              <View style={styles.packsRow}>
+                {TOKEN_PACKS.map((pack) => {
+                  const active = selectedPack === pack.id;
+                  const packPrice = formatMinorPrice(
+                    getProductMinorAmount(pack.id, currency),
+                    currency
+                  );
+                  return (
+                    <Pressable
+                      key={pack.id}
+                      accessibilityRole="button"
+                      accessibilityLabel={`Select ${pack.tokens} tokens for ${packPrice}`}
+                      style={[
+                        styles.packTile,
+                        active && { borderColor: theme.accent, backgroundColor: theme.accentSoft },
+                      ]}
+                      onPress={() => setSelectedPack(pack.id)}
+                    >
+                      <Text style={[styles.packTag, { color: theme.accent }]}>{pack.tag}</Text>
+                      <Text style={styles.packCount}>{pack.tokens}</Text>
+                      <Text style={styles.packLabel}>Tokens</Text>
+                      <Text style={[styles.packPrice, { color: theme.accent }]}>{packPrice}</Text>
+                    </Pressable>
+                  );
+                })}
+              </View>
+
+              <Pressable
+                accessibilityRole="button"
+                accessibilityLabel="Review selected token pack"
+                style={[styles.primaryBtn, { backgroundColor: theme.accent }]}
+                onPress={startTokenCheckout}
+              >
+                <CosmicTokenIcon size={16} color={ink.btnInk} />
+                <Text style={[styles.primaryBtnText, { color: ink.btnInk }]}>
+                  Buy {activePack.tokens} Tokens ({activePackDisplayPrice})
+                </Text>
+              </Pressable>
+
+              <Pressable
+                accessibilityRole="button"
+                accessibilityLabel="View Plus bundles instead"
+                style={styles.switchStoreLink}
+                onPress={() => setViewMode('store')}
+              >
+                <Text style={[styles.switchStoreText, { color: theme.accent }]}>
+                  Need unlimited access? View Plus bundles
+                </Text>
+                <Ionicons name="chevron-forward" size={14} color={theme.accent} />
+              </Pressable>
+            </View>
+          </View>
+        </Modal>
+        {renderConfirmPopup()}
+      </>
+    );
+  }
+
   return (
     <Modal visible={visible} animationType="slide" onRequestClose={handleClose}>
       <CosmicBackdrop>
@@ -287,7 +654,7 @@ export function PaywallModal({
           <View style={styles.shell}>
             <View style={styles.topBar}>
               <Text style={[styles.topTitle, { color: ink.primary }]}>
-                {checkout ? t.paywall.checkoutTitle : t.paywall.title}
+                {t.paywall.title}
               </Text>
               <Pressable
                 accessibilityRole="button"
@@ -307,176 +674,7 @@ export function PaywallModal({
               keyboardShouldPersistTaps="handled"
               showsVerticalScrollIndicator={false}
             >
-              {checkout ? (
-                <View style={styles.plusCard}>
-                  <Text style={styles.plusTitle}>{checkout.title}</Text>
-                  <Text style={[styles.comboPrice, { color: theme.accent }]}>
-                    Total: {discountedTotalDisplay}
-                    {appliedCoupon ? `  (${appliedCoupon.discountPercent}% off)` : ''}
-                  </Text>
-                  {appliedCoupon ? (
-                    <View style={[styles.appliedCouponRow, { backgroundColor: theme.accentSoft, borderColor: theme.accent }]}>
-                      <Text style={[styles.appliedCouponText, { color: theme.accent }]}>
-                        Coupon {appliedCoupon.code} applied (-{appliedCoupon.discountPercent}%)
-                        {appliedCoupon.replacesLoyalty ? ' · replaces 25% streak rate' : ''}
-                      </Text>
-                      <Pressable
-                        accessibilityRole="button"
-                        accessibilityLabel="Remove coupon"
-                        onPress={() => {
-                          setAppliedCoupon(null);
-                          setCouponCode('');
-                        }}
-                      >
-                        <Text style={styles.removeCouponText}>Remove</Text>
-                      </Pressable>
-                    </View>
-                  ) : null}
-                  <Text style={styles.currentMeta}>
-                    {checkout.activatePlus
-                      ? `Includes Plus Membership + ${checkout.bonusTokens} Cosmic Tokens`
-                      : `Includes ${checkout.bonusTokens} Cosmic Tokens`}
-                  </Text>
-
-                  {!appliedCoupon ? (
-                    <Pressable
-                      accessibilityRole="button"
-                      accessibilityLabel="Have a coupon?"
-                      style={styles.couponToggle}
-                      onPress={() => {
-                        setShowCouponInput((prev) => !prev);
-                        setCouponError(null);
-                      }}
-                    >
-                      <Ionicons name="pricetag-outline" size={16} color={theme.accent} />
-                      <Text style={[styles.couponToggleText, { color: theme.accent }]}>Have a coupon?</Text>
-                    </Pressable>
-                  ) : null}
-
-                  {showCouponInput && !appliedCoupon ? (
-                    <View style={styles.couponBox}>
-                      <TextInput
-                        style={styles.couponInput}
-                        accessibilityLabel="Enter coupon code"
-                        placeholder="Enter coupon code"
-                        placeholderTextColor={ink.muted}
-                        autoCapitalize="characters"
-                        maxLength={32}
-                        value={couponCode}
-                        onChangeText={(text) => {
-                          setCouponCode(text);
-                          if (couponError) setCouponError(null);
-                        }}
-                      />
-                      {couponError ? <Text style={styles.errorText}>{couponError}</Text> : null}
-                      <Pressable
-                        accessibilityRole="button"
-                        accessibilityLabel="Apply coupon code"
-                        style={[styles.primaryBtn, { backgroundColor: theme.accent }]}
-                        disabled={couponBusy}
-                        onPress={handleApplyCoupon}
-                      >
-                        <Text style={[styles.primaryBtnText, { color: ink.btnInk }]}>
-                          {couponBusy ? 'Checking...' : 'Apply Coupon'}
-                        </Text>
-                      </Pressable>
-                    </View>
-                  ) : null}
-
-                  {!isSignedIn && onRequestAuth ? (
-                    <>
-                      <View style={[styles.noticeBox, { backgroundColor: theme.accentSoft, borderColor: theme.accent }]}>
-                        <Text style={styles.noticeText}>
-                          Sign in before payment so your Plus plan & Cosmic Tokens stay synced to your account across devices.
-                        </Text>
-                      </View>
-                      <Pressable
-                        accessibilityRole="button"
-                        accessibilityLabel="Sign in to checkout"
-                        style={[styles.primaryBtn, { backgroundColor: theme.accent }]}
-                        onPress={onRequestAuth}
-                      >
-                        <Ionicons name="log-in-outline" size={18} color={theme.bg} />
-                        <Text style={[styles.primaryBtnText, { color: ink.btnInk }]}>
-                          Sign In to Checkout
-                        </Text>
-                      </Pressable>
-                    </>
-                  ) : (
-                    <Pressable
-                      accessibilityRole="button"
-                      accessibilityLabel="Proceed to payment gateway"
-                      style={[styles.primaryBtn, { backgroundColor: theme.accent }]}
-                      onPress={async () => {
-                        setGatewayNotice('Connecting to payment gateway...');
-                        try {
-                          const res = await startPaymentGatewayCheckout({
-                            productId: checkout.productId,
-                            currency,
-                            couponCode: appliedCoupon?.code,
-                            streakDays: currentStreak,
-                          });
-                          if (!res.gatewayConfigured) {
-                            setGatewayNotice(
-                              res.error ||
-                                `Payment gateway ready for ${checkout.title} (${checkout.price}). Add STRIPE_SECRET_KEY in Vercel to enable live card/UPI checkout.`
-                            );
-                          } else if (res.error) {
-                            setGatewayNotice(res.error);
-                          }
-                        } catch {
-                          setGatewayNotice('Unable to reach payment gateway right now.');
-                        }
-                      }}
-                    >
-                      <Ionicons name="card-outline" size={18} color={theme.bg} />
-                      <Text style={[styles.primaryBtnText, { color: ink.btnInk }]}>
-                        {t.paywall.continuePayment}
-                      </Text>
-                    </Pressable>
-                  )}
-
-                  {gatewayNotice ? (
-                    <View style={[styles.noticeBox, { backgroundColor: theme.accentSoft, borderColor: theme.accent }]}>
-                      <Text style={styles.noticeText}>{gatewayNotice}</Text>
-                    </View>
-                  ) : null}
-
-                  {isDevMode() ? (
-                    <Pressable
-                      accessibilityRole="button"
-                      accessibilityLabel="Claim directly in development mode"
-                      style={[styles.devClaimBtn, { backgroundColor: theme.accentSoft, borderColor: theme.accent }]}
-                      onPress={async () => {
-                        await onRedeemSuccess({
-                          activatePlus: checkout.activatePlus,
-                          bonusTokens: checkout.bonusTokens,
-                        });
-                        setCheckout(null);
-                        setGatewayNotice(null);
-                        onClose();
-                      }}
-                    >
-                      <Text style={[styles.devClaimText, { color: theme.accent }]}>Claim Directly (Dev Mode)</Text>
-                    </Pressable>
-                  ) : null}
-
-                  <Pressable
-                    accessibilityRole="button"
-                    accessibilityLabel="Back to plans"
-                    style={styles.secondaryBtn}
-                    onPress={() => {
-                      setCheckout(null);
-                      setGatewayNotice(null);
-                      setAppliedCoupon(null);
-                      setCouponError(null);
-                    }}
-                  >
-                    <Text style={styles.secondaryBtnText}>{t.paywall.backToPlans}</Text>
-                  </Pressable>
-                </View>
-              ) : (
-                <>
+              <>
                   <View style={styles.currentCard}>
                     <View style={styles.rowBetween}>
                       <Text style={styles.currentLabel}>{t.paywall.currentPlan}</Text>
@@ -583,11 +781,24 @@ export function PaywallModal({
                             ]}
                             onPress={() => setSelectedCombo(bundle.id)}
                           >
+                            <View
+                              style={[
+                                styles.comboBadgePill,
+                                { backgroundColor: theme.accent },
+                              ]}
+                            >
+                              <Text
+                                numberOfLines={1}
+                                style={[
+                                  styles.comboBadgeText,
+                                  { color: theme.isLight ? '#FFFFFF' : theme.bg },
+                                ]}
+                              >
+                                {bundle.badge}
+                              </Text>
+                            </View>
                             <View style={styles.rowBetween}>
-                              <View style={styles.comboLeft}>
-                                <Text style={[styles.comboBadge, { backgroundColor: theme.accent, color: theme.isLight ? '#FFFFFF' : theme.bg }]}>{bundle.badge}</Text>
-                                <Text style={styles.comboName}>{bundle.title}</Text>
-                              </View>
+                              <Text style={styles.comboName}>{bundle.title}</Text>
                               <Text style={[styles.comboPrice, { color: theme.accent }]}>{displayPrice}</Text>
                             </View>
                             <Text style={styles.comboSub}>{bundle.subtitle}</Text>
@@ -598,13 +809,13 @@ export function PaywallModal({
 
                     <Pressable
                       accessibilityRole="button"
-                      accessibilityLabel="Proceed to combo checkout"
+                      accessibilityLabel="Review selected combo bundle"
                       style={[styles.primaryBtn, { backgroundColor: theme.accent }]}
                       onPress={startComboCheckout}
                     >
                       <Ionicons name="card-outline" size={18} color={theme.isLight ? '#FFFFFF' : theme.bg} />
                       <Text style={[styles.primaryBtnText, { color: theme.isLight ? '#FFFFFF' : theme.bg }]}>
-                        Proceed to Payment ({activeComboDisplayPrice})
+                        Continue ({activeComboDisplayPrice})
                       </Text>
                     </Pressable>
                   </View>
@@ -654,17 +865,16 @@ export function PaywallModal({
 
                     <Pressable
                       accessibilityRole="button"
-                      accessibilityLabel="Proceed to token payment"
+                      accessibilityLabel="Review selected token pack"
                       style={styles.secondaryBtn}
                       onPress={startTokenCheckout}
                     >
                       <Text style={styles.secondaryBtnText}>
-                        Proceed to Payment ({activePackDisplayPrice})
+                        Buy {activePack.tokens} Tokens ({activePackDisplayPrice})
                       </Text>
                     </Pressable>
                   </View>
                 </>
-              )}
 
               <View style={styles.legalFooter}>
                 <Text style={[styles.legalRenewalNote, { color: ink.muted }]}>
@@ -699,6 +909,7 @@ export function PaywallModal({
           currentStreak={currentStreak}
           onClose={() => setShowTokenGuide(false)}
         />
+        {renderConfirmPopup()}
       </CosmicBackdrop>
     </Modal>
   );
@@ -756,8 +967,6 @@ function makeStyles(theme: CosmicTheme, ink: ReturnType<typeof getThemeInk>) {
   },
   currentCard: {
     backgroundColor: ink.surface,
-    borderWidth: 1,
-    borderColor: ink.border,
     borderRadius: 16,
     padding: 14,
     gap: 6,
@@ -809,8 +1018,6 @@ function makeStyles(theme: CosmicTheme, ink: ReturnType<typeof getThemeInk>) {
   },
   plusCard: {
     backgroundColor: ink.surface,
-    borderWidth: 1,
-    borderColor: theme.accentBorder,
     borderRadius: 18,
     padding: 16,
     gap: 12,
@@ -822,8 +1029,6 @@ function makeStyles(theme: CosmicTheme, ink: ReturnType<typeof getThemeInk>) {
   },
   loyaltyBanner: {
     backgroundColor: theme.accentSoft,
-    borderWidth: 1,
-    borderColor: theme.accentBorder,
     borderRadius: 10,
     paddingHorizontal: 10,
     paddingVertical: 7,
@@ -868,25 +1073,37 @@ function makeStyles(theme: CosmicTheme, ink: ReturnType<typeof getThemeInk>) {
     gap: 8,
     flex: 1,
   },
-  comboBadge: {
-    fontSize: 10,
-    fontWeight: '800',
-    color: ink.btnInk,
+  comboBadgePill: {
+    alignSelf: 'flex-start',
     backgroundColor: theme.accent,
-    paddingHorizontal: 7,
-    paddingVertical: 2,
+    paddingHorizontal: 8,
+    paddingVertical: 3,
     borderRadius: 999,
+    alignItems: 'center',
+    justifyContent: 'center',
+    marginBottom: 2,
+  },
+  comboBadgeText: {
+    fontSize: 10,
+    lineHeight: 12,
+    fontWeight: '800',
+    letterSpacing: 0.4,
+    color: ink.btnInk,
+    textAlign: 'center',
+    includeFontPadding: false,
   },
   comboName: {
     fontSize: 14,
     fontWeight: '700',
     color: ink.primary,
-    flexShrink: 1,
+    flex: 1,
+    minWidth: 0,
   },
   comboPrice: {
     fontSize: 14,
     fontWeight: '700',
     color: theme.accent,
+    flexShrink: 0,
   },
   comboSub: {
     fontSize: 12,
@@ -1016,8 +1233,6 @@ function makeStyles(theme: CosmicTheme, ink: ReturnType<typeof getThemeInk>) {
   },
   noticeBox: {
     backgroundColor: theme.accentSoft,
-    borderWidth: 1,
-    borderColor: theme.accent,
     borderRadius: 12,
     padding: 12,
   },
@@ -1065,6 +1280,78 @@ function makeStyles(theme: CosmicTheme, ink: ReturnType<typeof getThemeInk>) {
   legalDot: {
     fontSize: 12,
     color: ink.muted,
+  },
+  popupBackdrop: {
+    flex: 1,
+    alignItems: 'center',
+    justifyContent: 'center',
+    padding: 20,
+  },
+  popupCard: {
+    width: '100%',
+    maxWidth: 420,
+    borderRadius: 20,
+    padding: 18,
+    gap: 12,
+    shadowColor: '#000',
+    shadowOpacity: 0.22,
+    shadowRadius: 24,
+    shadowOffset: { width: 0, height: 10 },
+    elevation: 8,
+  },
+  popupEyebrow: {
+    fontSize: 10.5,
+    fontWeight: '800',
+    letterSpacing: 0.7,
+  },
+  popupCloseBtn: {
+    width: 34,
+    height: 34,
+    borderRadius: 17,
+    borderWidth: 1,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  tokenPopupHeader: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 8,
+    flex: 1,
+  },
+  balanceBanner: {
+    borderRadius: 12,
+    paddingHorizontal: 12,
+    paddingVertical: 8,
+  },
+  balanceBannerText: {
+    fontSize: 12.5,
+    fontWeight: '700',
+    textAlign: 'center',
+  },
+  confirmSummaryBox: {
+    borderRadius: 14,
+    padding: 13,
+    gap: 4,
+  },
+  confirmTitle: {
+    fontSize: 15,
+    fontWeight: '700',
+  },
+  confirmMeta: {
+    fontSize: 12.5,
+    lineHeight: 18,
+    color: ink.secondary,
+  },
+  switchStoreLink: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: 4,
+    paddingVertical: 4,
+  },
+  switchStoreText: {
+    fontSize: 12.5,
+    fontWeight: '700',
   },
   });
 }

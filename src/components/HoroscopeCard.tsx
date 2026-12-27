@@ -141,22 +141,38 @@ export function HoroscopeCard({
     : undefined;
 
   const splitIdx = displayReadingText.indexOf('⚠️');
-  const mainReadingBody =
+  const rawMainBody =
     splitIdx >= 0 ? displayReadingText.slice(0, splitIdx).trim() : displayReadingText;
-  const cautionCallout =
+  let cautionCallout =
     splitIdx >= 0
       ? displayReadingText.slice(splitIdx).replace(/^⚠️\s*/, '').trim()
       : '';
-  const readingSentences = splitReadingIntoBullets(mainReadingBody);
+  const allMainSentences = splitReadingIntoBullets(rawMainBody);
+  let readingSentences = allMainSentences;
+  if (!cautionCallout && allMainSentences.length >= 3) {
+    const cautionIdx = allMainSentences.findIndex((line) => {
+      const m = getSentenceMoodStyle(line, ink.isLight).mood;
+      return m === 'tricky' || m === 'caution';
+    });
+    if (cautionIdx >= 0) {
+      cautionCallout = allMainSentences[cautionIdx];
+      readingSentences = allMainSentences.filter((_, i) => i !== cautionIdx);
+    }
+  }
+  const mainReadingBody = rawMainBody;
   const vibeSentences = displayVibeCheck ? splitReadingIntoBullets(displayVibeCheck) : [];
   const dailyPoints =
     reading.period === 'daily'
       ? parseDailyPoints(displayReadingText, language, ink.isLight)
       : [];
-  const luckyInfo =
+  const luckySeedDate =
     reading.period === 'daily'
-      ? getDailyLuckyInfo(signName || reading.sign || 'aries', reading.dateLabel || displayDate)
-      : null;
+      ? reading.dateLabel || displayDate
+      : `${reading.period}:${reading.dateLabel || displayDate}`;
+  const luckyInfo = getDailyLuckyInfo(
+    signName || reading.sign || 'aries',
+    luckySeedDate
+  );
   const moodBadge = getReadingMoodBadge(
     aiInsight?.aiConfigured && displayVibeCheck ? displayVibeCheck : mainReadingBody,
     Boolean(cautionCallout),
@@ -225,7 +241,11 @@ export function HoroscopeCard({
         style={[
           styles.card,
           {
-            backgroundColor: ink.isGlass ? 'rgba(255,255,255,0.22)' : ink.surface,
+            backgroundColor: ink.isGlass
+              ? ink.isLight
+                ? 'rgba(255,255,255,0.22)'
+                : 'rgba(16,18,44,0.34)'
+              : ink.surface,
             borderColor: ink.border,
           },
           !ink.isGlass &&
@@ -346,49 +366,41 @@ export function HoroscopeCard({
                 </View>
               ))}
             </View>
-          ) : reading.period === 'daily' ? (
-            <>
-              <View style={styles.plainBulletList}>
-                {readingSentences.map((line, idx) => {
-                  const moodStyle = getSentenceMoodStyle(line, ink.isLight);
-                  return (
-                    <View key={idx} style={styles.plainBulletRow}>
-                      <Text
-                        style={[
-                          styles.plainBulletDot,
-                          { color: moodStyle.color ?? theme.accent },
-                        ]}
-                      >
-                        •
-                      </Text>
-                      <Text style={[styles.plainBulletText, { color: ink.primary }]}>
-                        {moodStyle.mood === 'neutral' ? (
-                          line
-                        ) : (
-                          <Text
-                            style={{
-                              color: moodStyle.color,
-                              backgroundColor: moodStyle.bg,
-                            }}
-                          >
-                            {line}
-                          </Text>
-                        )}
-                      </Text>
-                    </View>
-                  );
-                })}
-              </View>
-              {cautionCallout ? (
-                <View style={[styles.cautionBox, { backgroundColor: ink.cautionBg }]}>
-                  <Text style={styles.bulletEmoji}>⚠️</Text>
-                  <Text style={[styles.cautionText, { color: ink.cautionInk }]}>{cautionCallout}</Text>
-                </View>
-              ) : null}
-            </>
           ) : (
             <>
-              {renderMoodParagraph(readingSentences, mainReadingBody)}
+              <View style={styles.plainBulletList}>
+                {(readingSentences.length > 0 ? readingSentences : [mainReadingBody]).map(
+                  (line, idx) => {
+                    const moodStyle = getSentenceMoodStyle(line, ink.isLight);
+                    return (
+                      <View key={idx} style={styles.plainBulletRow}>
+                        <Text
+                          style={[
+                            styles.plainBulletDot,
+                            { color: moodStyle.color ?? theme.accent },
+                          ]}
+                        >
+                          •
+                        </Text>
+                        <Text style={[styles.plainBulletText, { color: ink.primary }]}>
+                          {moodStyle.mood === 'neutral' ? (
+                            line
+                          ) : (
+                            <Text
+                              style={{
+                                color: moodStyle.color,
+                                backgroundColor: moodStyle.bg,
+                              }}
+                            >
+                              {line}
+                            </Text>
+                          )}
+                        </Text>
+                      </View>
+                    );
+                  }
+                )}
+              </View>
               {cautionCallout ? (
                 <View style={[styles.cautionBox, { backgroundColor: ink.cautionBg }]}>
                   <Text style={styles.bulletEmoji}>⚠️</Text>
@@ -398,36 +410,6 @@ export function HoroscopeCard({
             </>
           )}
 
-          {reading.period === 'daily' && luckyInfo ? (
-            <View style={styles.luckyGrid}>
-              <View style={[styles.luckyTile, { backgroundColor: ink.surfaceAlt, borderColor: ink.border }]}>
-                <Text style={[styles.luckyTileLabel, { color: ink.muted }]}>Lucky Color</Text>
-                <View style={styles.luckyChip}>
-                  <View
-                    style={[
-                      styles.luckySwatch,
-                      { backgroundColor: luckyInfo.colorSwatch, borderColor: ink.border },
-                    ]}
-                  />
-                  <Text style={[styles.luckyTileValue, { color: ink.primary }]}>
-                    {luckyInfo.colorName}
-                  </Text>
-                </View>
-              </View>
-              <View style={[styles.luckyTile, { backgroundColor: ink.surfaceAlt, borderColor: ink.border }]}>
-                <Text style={[styles.luckyTileLabel, { color: ink.muted }]}>Lucky Number</Text>
-                <Text style={[styles.luckyTileValue, { color: theme.accent }]}>
-                  {luckyInfo.number}
-                </Text>
-              </View>
-              <View style={[styles.luckyTile, { backgroundColor: ink.surfaceAlt, borderColor: ink.border }]}>
-                <Text style={[styles.luckyTileLabel, { color: ink.muted }]}>Best Time</Text>
-                <Text style={[styles.luckyTileValue, { color: ink.primary }]}>
-                  {luckyInfo.bestTime}
-                </Text>
-              </View>
-            </View>
-          ) : null}
           {aiLoading ? (
             <View style={styles.aiPendingRow}>
               <SkeletonBar widthPct="70%" color={ink.surfaceAlt} />
@@ -435,6 +417,37 @@ export function HoroscopeCard({
           ) : null}
         </View>
       )}
+
+      {luckyInfo ? (
+        <View style={styles.luckyGrid}>
+          <View style={[styles.luckyTile, { backgroundColor: ink.surfaceAlt, borderColor: ink.border }]}>
+            <Text style={[styles.luckyTileLabel, { color: ink.muted }]}>Lucky Color</Text>
+            <View style={styles.luckyChip}>
+              <View
+                style={[
+                  styles.luckySwatch,
+                  { backgroundColor: luckyInfo.colorSwatch, borderColor: ink.border },
+                ]}
+              />
+              <Text style={[styles.luckyTileValue, { color: ink.primary }]}>
+                {luckyInfo.colorName}
+              </Text>
+            </View>
+          </View>
+          <View style={[styles.luckyTile, { backgroundColor: ink.surfaceAlt, borderColor: ink.border }]}>
+            <Text style={[styles.luckyTileLabel, { color: ink.muted }]}>Lucky Number</Text>
+            <Text style={[styles.luckyTileValue, { color: theme.accent }]}>
+              {luckyInfo.number}
+            </Text>
+          </View>
+          <View style={[styles.luckyTile, { backgroundColor: ink.surfaceAlt, borderColor: ink.border }]}>
+            <Text style={[styles.luckyTileLabel, { color: ink.muted }]}>Best Time</Text>
+            <Text style={[styles.luckyTileValue, { color: ink.primary }]}>
+              {luckyInfo.bestTime}
+            </Text>
+          </View>
+        </View>
+      ) : null}
       </LiquidGlassSurface>
     </Animated.View>
   );
@@ -501,8 +514,6 @@ function AreaRow({
 const styles = StyleSheet.create({
   card: {
     backgroundColor: COLORS.surface,
-    borderWidth: 1,
-    borderColor: COLORS.border,
     borderRadius: 18,
     padding: 18,
     gap: 14,
@@ -672,7 +683,6 @@ const styles = StyleSheet.create({
   },
   luckyTile: {
     flex: 1,
-    borderWidth: 1,
     borderRadius: 12,
     paddingHorizontal: 10,
     paddingVertical: 10,
@@ -724,8 +734,6 @@ const styles = StyleSheet.create({
   },
   punBox: {
     backgroundColor: COLORS.accentSoft,
-    borderWidth: 1,
-    borderColor: 'rgba(245, 196, 81, 0.35)',
     borderRadius: 12,
     padding: 12,
     gap: 4,

@@ -192,7 +192,7 @@ $$;
 create table if not exists public.token_unlocks (
   id uuid primary key default gen_random_uuid(),
   user_id uuid not null references auth.users (id) on delete cascade,
-  feature text not null check (feature in ('ai_question', 'compatibility_match', 'dosha_reveal', 'theme')),
+  feature text not null check (feature in ('ai_question', 'compatibility_match', 'dosha_reveal', 'dob_change', 'theme')),
   target_key text not null,
   cost integer not null check (cost > 0),
   created_at timestamptz not null default now()
@@ -266,7 +266,7 @@ begin
       );
     end if;
     p_cost := 5;
-  elsif p_feature in ('ai_question', 'compatibility_match') then
+  elsif p_feature in ('ai_question', 'compatibility_match', 'dob_change') then
     p_cost := 5;
   else
     return jsonb_build_object('ok', false, 'error', 'Invalid feature.');
@@ -328,6 +328,11 @@ begin
       new.last_checkin_date := old.last_checkin_date;
       new.referrals_count := old.referrals_count;
       new.referred_by := old.referred_by;
+      -- Prevent free DOB cycling to share horoscopes for others; initial setup (null -> date) is free,
+      -- subsequent changes must go through public.change_profile_dob() which charges 5 Cosmic Tokens.
+      if old.dob is not null then
+        new.dob := old.dob;
+      end if;
       if old.referral_code is not null then
         new.referral_code := old.referral_code;
       elsif new.referral_code is not null and new.referral_code !~ '^COSMIC-[A-Z0-9]{6}$' then
@@ -635,6 +640,71 @@ revoke all on function public.record_daily_checkin() from public, anon;
 grant execute on function public.record_daily_checkin() to authenticated;
 revoke all on function public.redeem_referral_code(text) from public, anon;
 grant execute on function public.redeem_referral_code(text) to authenticated;
+create or replace function public.change_profile_dob(p_new_dob date)
+returns jsonb
+language plpgsql
+security definer
+set search_path = public
+as $$
+declare
+  v_me uuid := auth.uid();
+  v_old_dob date;
+  v_remaining integer;
+  v_cost integer := 5;
+begin
+  if v_me is null then
+    return jsonb_build_object('ok', false, 'error', 'Sign in required.');
+  end if;
+  if p_new_dob is null or p_new_dob > (current_date - interval '13 years')::date then
+    return jsonb_build_object('ok', false, 'error', 'You must be at least 13 years old to use AstroDrop.');
+  end if;
+
+  select dob, tokens_balance
+  into v_old_dob, v_remaining
+  from public.profiles
+  where id = v_me
+  for update;
+
+  if not found then
+    return jsonb_build_object('ok', false, 'error', 'Profile not found.');
+  end if;
+
+  -- First-time setup or unchanged DOB is free
+  if v_old_dob is null or v_old_dob = p_new_dob then
+    update public.profiles
+    set dob = p_new_dob,
+        updated_at = now()
+    where id = v_me;
+    return jsonb_build_object('ok', true, 'remaining', coalesce(v_remaining, 0), 'charged', 0);
+  end if;
+
+  update public.profiles
+  set dob = p_new_dob,
+      tokens_balance = tokens_balance - v_cost,
+      updated_at = now()
+  where id = v_me
+    and tokens_balance >= v_cost
+  returning tokens_balance into v_remaining;
+
+  if v_remaining is null then
+    select tokens_balance into v_remaining from public.profiles where id = v_me;
+    return jsonb_build_object(
+      'ok', false,
+      'remaining', coalesce(v_remaining, 0),
+      'error', 'Changing your birthday requires 5 Cosmic Tokens.'
+    );
+  end if;
+
+  insert into public.token_unlocks (user_id, feature, target_key, cost)
+  values (v_me, 'dob_change', p_new_dob::text, v_cost);
+
+  return jsonb_build_object('ok', true, 'remaining', v_remaining, 'charged', v_cost);
+end;
+$$;
+
+revoke all on function public.change_profile_dob(date) from public, anon;
+grant execute on function public.change_profile_dob(date) to authenticated;
+
 revoke all on function public.spend_cosmic_tokens(integer, text, text) from public, anon;
 grant execute on function public.spend_cosmic_tokens(integer, text, text) to authenticated;
 

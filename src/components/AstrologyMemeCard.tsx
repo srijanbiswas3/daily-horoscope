@@ -163,7 +163,7 @@ export function AstrologyMemeCard({
       setSharingImage(false);
     }
 
-    const message = `${meme.title}\n\n${meme.postLink}\n\n(via r/${meme.subreddit} · u/${meme.author})`;
+    const message = `${meme.title}\n\n${meme.postLink}\n\n(Source: r/${meme.subreddit} · u/${meme.author})`;
 
     if (
       Platform.OS === 'web' &&
@@ -187,7 +187,11 @@ export function AstrologyMemeCard({
       style={[
         styles.card,
         {
-          backgroundColor: ink.isGlass ? 'rgba(255,255,255,0.22)' : ink.surface,
+          backgroundColor: ink.isGlass
+            ? ink.isLight
+              ? 'rgba(255,255,255,0.22)'
+              : 'rgba(16,18,44,0.34)'
+            : ink.surface,
           borderColor: ink.border,
         },
         !ink.isGlass &&
@@ -294,7 +298,7 @@ export function AstrologyMemeCard({
               onPress={() => void Linking.openURL(meme.postLink).catch(() => {})}
             >
               <Text style={[styles.creditText, { color: ink.muted }]} numberOfLines={1}>
-                via r/{meme.subreddit} · u/{meme.author}
+                Source: r/{meme.subreddit} · u/{meme.author}
               </Text>
             </Pressable>
 
@@ -329,8 +333,6 @@ export function AstrologyMemeCard({
 const styles = StyleSheet.create({
   card: {
     backgroundColor: COLORS.surface,
-    borderWidth: 1,
-    borderColor: COLORS.border,
     borderRadius: 18,
     padding: 16,
     gap: 12,
@@ -411,8 +413,6 @@ const styles = StyleSheet.create({
     borderRadius: 14,
     overflow: 'hidden',
     backgroundColor: '#0B0820',
-    borderWidth: 1,
-    borderColor: 'rgba(255,255,255,0.08)',
   },
   memeImage: {
     width: '100%',

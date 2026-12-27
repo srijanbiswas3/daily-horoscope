@@ -1,5 +1,5 @@
 import AsyncStorage from '@react-native-async-storage/async-storage';
-import React, { createContext, useContext, useEffect, useState } from 'react';
+import React, { createContext, useContext, useEffect, useMemo, useState } from 'react';
 import { useColorScheme } from 'react-native';
 import {
   COSMIC_THEME_LIST,
@@ -12,6 +12,7 @@ import {
 const THEME_STORAGE_KEY = 'daily_horoscope_theme_v1';
 const UNLOCKED_THEMES_KEY = 'daily_horoscope_unlocked_themes_v1';
 const FOLLOW_SYSTEM_KEY = 'daily_horoscope_follow_system_theme_v1';
+const GLASS_MODE_KEY = 'daily_horoscope_glass_mode_v1';
 
 const DEFAULT_DARK_THEME_ID: CosmicThemeId = 'nebula_aurora';
 const DEFAULT_LIGHT_THEME_ID: CosmicThemeId = 'ivory_dawn';
@@ -23,9 +24,12 @@ interface ThemeContextValue {
   setThemeId: (nextId: CosmicThemeId) => void;
   followSystemTheme: boolean;
   setFollowSystemTheme: (follow: boolean) => void;
+  glassMode: boolean;
+  setGlassMode: (enabled: boolean) => void;
   unlockedThemes: CosmicThemeId[];
   unlockTheme: (id: CosmicThemeId) => void;
   themes: CosmicTheme[];
+  availableThemes: CosmicTheme[];
 }
 
 const ThemeContext = createContext<ThemeContextValue>({
@@ -34,15 +38,25 @@ const ThemeContext = createContext<ThemeContextValue>({
   setThemeId: () => {},
   followSystemTheme: false,
   setFollowSystemTheme: () => {},
+  glassMode: false,
+  setGlassMode: () => {},
   unlockedThemes: FREE_THEME_IDS,
   unlockTheme: () => {},
   themes: COSMIC_THEME_LIST,
+  availableThemes: COSMIC_THEME_LIST.filter((t) => t.isFree),
 });
 
-export function ThemeProvider({ children }: { children: React.ReactNode }) {
+export function ThemeProvider({
+  isPremium = false,
+  children,
+}: {
+  isPremium?: boolean;
+  children: React.ReactNode;
+}) {
   const systemScheme = useColorScheme();
   const [manualThemeId, setManualThemeId] = useState<CosmicThemeId>(DEFAULT_DARK_THEME_ID);
   const [followSystemTheme, setFollowSystemThemeState] = useState<boolean>(false);
+  const [glassMode, setGlassModeState] = useState<boolean>(false);
   const [unlockedThemes, setUnlockedThemes] = useState<CosmicThemeId[]>(FREE_THEME_IDS);
 
   useEffect(() => {
@@ -50,7 +64,8 @@ export function ThemeProvider({ children }: { children: React.ReactNode }) {
       .then((saved) => {
         if (saved && saved in COSMIC_THEMES) {
           if (saved === 'liquid_glass' && !ENABLE_EXPERIMENTAL_LIQUID_GLASS) {
-            setManualThemeId(DEFAULT_DARK_THEME_ID);
+            setManualThemeId(DEFAULT_LIGHT_THEME_ID);
+            setGlassModeState(true);
             return;
           }
           setManualThemeId(saved as CosmicThemeId);
@@ -62,6 +77,14 @@ export function ThemeProvider({ children }: { children: React.ReactNode }) {
       .then((val) => {
         if (val === '1') {
           setFollowSystemThemeState(true);
+        }
+      })
+      .catch(() => {});
+
+    AsyncStorage.getItem(GLASS_MODE_KEY)
+      .then((val) => {
+        if (val === '1') {
+          setGlassModeState(true);
         }
       })
       .catch(() => {});
@@ -100,6 +123,25 @@ export function ThemeProvider({ children }: { children: React.ReactNode }) {
     AsyncStorage.setItem(FOLLOW_SYSTEM_KEY, follow ? '1' : '0').catch(() => {});
   };
 
+  const setGlassMode = (enabled: boolean) => {
+    setGlassModeState(enabled);
+    AsyncStorage.setItem(GLASS_MODE_KEY, enabled ? '1' : '0').catch(() => {});
+  };
+
+  const resolvedTheme = useMemo<CosmicTheme>(() => {
+    const base = COSMIC_THEMES[themeId];
+    if (!glassMode) return base;
+    const isLight = Boolean(base.isLight);
+    return {
+      ...base,
+      isGlass: true,
+      surface: isLight ? 'rgba(255, 255, 255, 0.34)' : 'rgba(16, 18, 44, 0.38)',
+      surfaceAlt: isLight ? 'rgba(255, 255, 255, 0.24)' : 'rgba(255, 255, 255, 0.08)',
+      fieldBg: isLight ? 'rgba(255, 255, 255, 0.44)' : 'rgba(255, 255, 255, 0.09)',
+      fieldActiveBg: isLight ? 'rgba(255, 255, 255, 0.62)' : 'rgba(255, 255, 255, 0.14)',
+    };
+  }, [themeId, glassMode]);
+
   const unlockTheme = (id: CosmicThemeId) => {
     setUnlockedThemes((prev) => {
       const next = prev.includes(id) ? prev : [...prev, id];
@@ -108,17 +150,28 @@ export function ThemeProvider({ children }: { children: React.ReactNode }) {
     });
   };
 
+  const availableThemes = useMemo(
+    () =>
+      COSMIC_THEME_LIST.filter(
+        (item) => isPremium || item.isFree || unlockedThemes.includes(item.id)
+      ),
+    [isPremium, unlockedThemes]
+  );
+
   return (
     <ThemeContext.Provider
       value={{
-        theme: COSMIC_THEMES[themeId],
+        theme: resolvedTheme,
         themeId,
         setThemeId,
         followSystemTheme,
         setFollowSystemTheme,
+        glassMode,
+        setGlassMode,
         unlockedThemes,
         unlockTheme,
         themes: COSMIC_THEME_LIST,
+        availableThemes,
       }}
     >
       {children}

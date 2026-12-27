@@ -46,13 +46,15 @@ export function LiquidGlassSurface({
     );
   }
 
+  const isLight = Boolean(theme.isLight);
+
   if (canUseNativeGlass()) {
     return (
       <GlassView
         accessibilityRole={accessibilityRole}
         glassEffectStyle={{ style: glassStyle, animate: true }}
-        tintColor="rgba(255, 255, 255, 0.22)"
-        colorScheme="light"
+        tintColor={isLight ? 'rgba(255, 255, 255, 0.22)' : 'rgba(16, 18, 44, 0.28)'}
+        colorScheme={isLight ? 'light' : 'dark'}
         isInteractive={interactive}
         style={[styles.glassRim, style]}
       >
@@ -65,7 +67,7 @@ export function LiquidGlassSurface({
     <BlurView
       accessibilityRole={accessibilityRole}
       intensity={intensity}
-      tint="systemUltraThinMaterialLight"
+      tint={isLight ? 'systemUltraThinMaterialLight' : 'systemUltraThinMaterialDark'}
       blurMethod="dimezisBlurViewSdk31Plus"
       blurReductionFactor={3}
       style={[
@@ -73,14 +75,19 @@ export function LiquidGlassSurface({
         styles.glassRim,
         Platform.OS === 'web'
           ? ({
-              backgroundColor: 'rgba(255, 255, 255, 0.26)',
-              boxShadow:
-                'inset 0 1px 0 rgba(255,255,255,0.95), inset 0 -1px 0 rgba(255,255,255,0.28), 0 14px 36px rgba(15, 30, 68, 0.14)',
+              backgroundColor: isLight
+                ? 'rgba(255, 255, 255, 0.26)'
+                : 'rgba(16, 18, 44, 0.34)',
+              boxShadow: isLight
+                ? 'inset 0 1px 0 rgba(255,255,255,0.65), 0 14px 36px rgba(15, 30, 68, 0.14)'
+                : 'inset 0 1px 0 rgba(255,255,255,0.16), 0 14px 36px rgba(0, 0, 0, 0.34)',
             } as object)
           : {
-              backgroundColor: 'rgba(255, 255, 255, 0.30)',
-              shadowColor: '#0A3B8C',
-              shadowOpacity: 0.14,
+              backgroundColor: isLight
+                ? 'rgba(255, 255, 255, 0.30)'
+                : 'rgba(16, 18, 44, 0.40)',
+              shadowColor: isLight ? '#0A3B8C' : '#000000',
+              shadowOpacity: isLight ? 0.14 : 0.32,
               shadowRadius: 18,
               shadowOffset: { width: 0, height: 8 },
               elevation: 4,
@@ -98,9 +105,6 @@ const styles = StyleSheet.create({
     overflow: 'hidden',
   },
   glassRim: {
-    borderWidth: 1,
-    borderColor: 'rgba(255, 255, 255, 0.72)',
-    borderTopColor: 'rgba(255, 255, 255, 0.96)',
-    borderLeftColor: 'rgba(255, 255, 255, 0.88)',
+    borderWidth: 0,
   },
 });

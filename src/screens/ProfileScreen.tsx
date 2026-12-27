@@ -38,6 +38,7 @@ import {
 } from '../services/referralService';
 import { loadUserStats, UserStats } from '../services/retentionService';
 import {
+  DOB_CHANGE_TOKEN_COST,
   loadUnlockedTargets,
   PlanTier,
   TokenUnlockFeature,
@@ -71,6 +72,7 @@ interface ProfileScreenProps {
   ) => Promise<boolean>;
   onTokensUpdated: () => void;
   onOpenStore: () => void;
+  onOpenBuyTokens?: () => void;
   onJumpToToday: () => void;
   onSaveProfile: (name: string, dob: string, extra?: ProfileExtraFields) => Promise<void>;
   onAuthChanged: () => void;
@@ -89,6 +91,7 @@ export function ProfileScreen({
   onSpendToken,
   onTokensUpdated,
   onOpenStore,
+  onOpenBuyTokens,
   onJumpToToday,
   onSaveProfile,
   onAuthChanged,
@@ -103,6 +106,8 @@ export function ProfileScreen({
     setThemeId,
     followSystemTheme,
     setFollowSystemTheme,
+    glassMode,
+    setGlassMode,
     unlockedThemes,
     unlockTheme,
     themes,
@@ -124,7 +129,7 @@ export function ProfileScreen({
   );
   const [saving, setSaving] = useState(false);
 
-  const [notifEnabled, setNotifEnabled] = useState(false);
+  const [notifEnabled, setNotifEnabled] = useState(true);
   const [reminderTime, setReminderTime] = useState('08:00 AM');
   const [myReferralCode, setMyReferralCode] = useState<string>('');
   const [friendCodeInput, setFriendCodeInput] = useState<string>('');
@@ -233,6 +238,69 @@ export function ProfileScreen({
 
   const canSubmit = Boolean(name.trim()) && hasValidDob && !saving;
 
+  const commitProfileSave = async (trimmed: string, chargeDobChange: boolean) => {
+    setSaving(true);
+    setStatusMessage(null);
+    try {
+      if (chargeDobChange) {
+        if (!userId) {
+          if (!onSpendToken || tokensBalance < DOB_CHANGE_TOKEN_COST) {
+            (onOpenBuyTokens ?? onOpenStore)();
+            return;
+          }
+          const ok = await onSpendToken(DOB_CHANGE_TOKEN_COST, 'dob_change', dob);
+          if (!ok) {
+            (onOpenBuyTokens ?? onOpenStore)();
+            return;
+          }
+        } else {
+          const client = getSupabaseClient();
+          if (client) {
+            const { data, error } = await client.rpc('change_profile_dob', {
+              p_new_dob: dob,
+            });
+            const res = data as { ok?: boolean; error?: string } | null;
+            if (error || !res?.ok) {
+              const msg = error?.message || res?.error || 'Could not update birthday.';
+              if (msg.toLowerCase().includes('token')) {
+                setStatusMessage(msg);
+                (onOpenBuyTokens ?? onOpenStore)();
+                return;
+              }
+              setStatusMessage(msg);
+              return;
+            }
+            onTokensUpdated();
+          } else if (onSpendToken) {
+            const ok = await onSpendToken(DOB_CHANGE_TOKEN_COST, 'dob_change', dob);
+            if (!ok) {
+              (onOpenBuyTokens ?? onOpenStore)();
+              return;
+            }
+          }
+        }
+      }
+
+      await onSaveProfile(trimmed, dob, {
+        birthTime: birthTime.trim(),
+        birthPlace: birthPlace.trim(),
+        birthLat,
+        birthLng,
+        birthTimezone,
+      });
+      setStatusMessage(
+        chargeDobChange
+          ? `Birthday updated (-${DOB_CHANGE_TOKEN_COST} Cosmic Tokens).`
+          : 'Profile updated.'
+      );
+      onJumpToToday();
+    } catch (err) {
+      setStatusMessage(err instanceof Error ? err.message : 'Failed to save.');
+    } finally {
+      setSaving(false);
+    }
+  };
+
   const handleSave = async () => {
     if (!hasChanges && profile) {
       onJumpToToday();
@@ -253,23 +321,31 @@ export function ProfileScreen({
       return;
     }
 
-    setSaving(true);
-    setStatusMessage(null);
-    try {
-      await onSaveProfile(trimmed, dob, {
-        birthTime: birthTime.trim(),
-        birthPlace: birthPlace.trim(),
-        birthLat,
-        birthLng,
-        birthTimezone,
-      });
-      setStatusMessage('Profile updated.');
-      onJumpToToday();
-    } catch (err) {
-      setStatusMessage(err instanceof Error ? err.message : 'Failed to save.');
-    } finally {
-      setSaving(false);
+    const isDobChange = Boolean(profile?.dob && dob !== profile.dob);
+    if (isDobChange) {
+      if (tokensBalance < DOB_CHANGE_TOKEN_COST) {
+        setStatusMessage(`Changing your birthday requires ${DOB_CHANGE_TOKEN_COST} Cosmic Tokens.`);
+        (onOpenBuyTokens ?? onOpenStore)();
+        return;
+      }
+      const confirmMsg = `Changing your birthday (${profile?.dob} → ${dob}) costs ${DOB_CHANGE_TOKEN_COST} Cosmic Tokens. Name & birth location are always free to edit.`;
+      if (Platform.OS === 'web' && typeof window !== 'undefined' && typeof window.confirm === 'function') {
+        if (window.confirm(confirmMsg)) {
+          await commitProfileSave(trimmed, true);
+        }
+        return;
+      }
+      Alert.alert('Change Birthday?', confirmMsg, [
+        { text: 'Cancel', style: 'cancel' },
+        {
+          text: `Use ${DOB_CHANGE_TOKEN_COST} Tokens`,
+          onPress: () => void commitProfileSave(trimmed, true),
+        },
+      ]);
+      return;
     }
+
+    await commitProfileSave(trimmed, false);
   };
 
   const handleSignOut = async () => {
@@ -407,7 +483,7 @@ export function ProfileScreen({
               ? styles.secondaryBtn
               : [styles.saveBtn, { backgroundColor: theme.accent }]
           }
-          onPress={onOpenStore}
+          onPress={planTier === 'premium' && onOpenBuyTokens ? onOpenBuyTokens : onOpenStore}
         >
           <Text
             style={
@@ -437,6 +513,14 @@ export function ProfileScreen({
         </View>
 
         <DobField valueIso={dob} onChangeIso={setDob} />
+        {profile?.dob ? (
+          <View style={styles.dobFeeNoteRow}>
+            <CosmicTokenIcon size={12} color={theme.accent} />
+            <Text style={[styles.dobFeeNoteText, { color: ink.muted }]}>
+              Name & birth location are free · Changing birthday costs {DOB_CHANGE_TOKEN_COST} Cosmic Tokens
+            </Text>
+          </View>
+        ) : null}
 
         <BirthTimeField
           value={birthTime}
@@ -652,10 +736,10 @@ export function ProfileScreen({
           <Text style={styles.sectionHeading}>{t.profile.themeTitle}</Text>
           <InfoTooltipButton
             title="Cosmic Nebula Themes"
-            message="1 Dark (Cosmic Nebula) & 1 Light (Ivory Dawn) are free. All other themes — including Liquid Glass & Sky Opal — unlock permanently for 25 Cosmic Tokens each, or free with Plus."
+            message="1 Dark (Cosmic Nebula) & 1 Light (Ivory Dawn) are free. Toggle Liquid Glass to turn any theme into frosted glass with drifting orbs."
           />
         </View>
-        <View style={[styles.planRow, styles.systemThemeRow, { borderColor: ink.border, backgroundColor: ink.surfaceAlt }]}>
+        <View style={[styles.planRow, styles.systemThemeRow, { backgroundColor: ink.surfaceAlt }]}>
           <View style={styles.notifTextBlock}>
             <Text style={styles.themeName}>Adapt to System</Text>
             <Text style={styles.themeTagline}>
@@ -671,6 +755,21 @@ export function ProfileScreen({
             }}
             trackColor={{ false: ink.border, true: theme.accentSoft }}
             thumbColor={followSystemTheme ? theme.accent : ink.muted}
+          />
+        </View>
+        <View style={[styles.planRow, styles.systemThemeRow, { backgroundColor: ink.surfaceAlt }]}>
+          <View style={styles.notifTextBlock}>
+            <Text style={styles.themeName}>Liquid Glass</Text>
+            <Text style={styles.themeTagline}>
+              Apply frosted blur, soft orbs & floating pill tab bar to any theme
+            </Text>
+          </View>
+          <Switch
+            accessibilityLabel="Toggle Liquid Glass effect on current theme"
+            value={glassMode}
+            onValueChange={(val) => setGlassMode(val)}
+            trackColor={{ false: ink.border, true: theme.accentSoft }}
+            thumbColor={glassMode ? theme.accent : ink.muted}
           />
         </View>
         <View style={styles.themeGrid}>
@@ -753,7 +852,7 @@ export function ProfileScreen({
                   style={[styles.themeUnlockTokenBtn, { backgroundColor: theme.accent }]}
                   onPress={async () => {
                     if (!onSpendToken || tokensBalance < 25) {
-                      onOpenStore();
+                      (onOpenBuyTokens ?? onOpenStore)();
                       return;
                     }
                     const ok = await onSpendToken(25, 'theme', targetTheme.id);
@@ -763,7 +862,7 @@ export function ProfileScreen({
                       setPendingThemeId(null);
                       setStatusMessage(`${targetTheme.name} theme unlocked!`);
                     } else {
-                      onOpenStore();
+                      (onOpenBuyTokens ?? onOpenStore)();
                     }
                   }}
                 >
@@ -1095,7 +1194,7 @@ function makeStyles(theme: CosmicTheme, ink: ReturnType<typeof getThemeInk>) {
   },
   container: {
     padding: 20,
-    paddingBottom: 36,
+    paddingBottom: 104,
     gap: 18,
   },
   header: {
@@ -1116,12 +1215,21 @@ function makeStyles(theme: CosmicTheme, ink: ReturnType<typeof getThemeInk>) {
   },
   card: {
     backgroundColor: ink.surface,
-    borderWidth: 1,
-    borderColor: ink.border,
     borderRadius: 18,
     padding: 18,
     gap: 14,
     ...(ink.isGlass ? (getGlassCardStyle(theme, Platform.OS === 'web') as object) : null),
+  },
+  dobFeeNoteRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 5,
+    marginTop: -6,
+  },
+  dobFeeNoteText: {
+    flex: 1,
+    fontSize: 11.5,
+    lineHeight: 16,
   },
   fieldGroup: {
     gap: 8,
@@ -1280,8 +1388,6 @@ function makeStyles(theme: CosmicTheme, ink: ReturnType<typeof getThemeInk>) {
   },
   widgetPreview: {
     backgroundColor: ink.surfaceAlt,
-    borderWidth: 1,
-    borderColor: theme.accentBorder,
     borderRadius: 14,
     padding: 14,
     gap: 4,
@@ -1301,7 +1407,6 @@ function makeStyles(theme: CosmicTheme, ink: ReturnType<typeof getThemeInk>) {
     alignItems: 'center',
     justifyContent: 'space-between',
     backgroundColor: ink.surfaceAlt,
-    borderWidth: 1,
     borderColor: ink.border,
     borderRadius: 12,
     paddingHorizontal: 14,
@@ -1502,7 +1607,6 @@ function makeStyles(theme: CosmicTheme, ink: ReturnType<typeof getThemeInk>) {
     fontWeight: '500',
   },
   systemThemeRow: {
-    borderWidth: 1,
     borderRadius: 14,
     paddingHorizontal: 12,
     paddingVertical: 10,
@@ -1563,7 +1667,6 @@ function makeStyles(theme: CosmicTheme, ink: ReturnType<typeof getThemeInk>) {
     color: ink.muted,
   },
   themeUnlockBar: {
-    borderWidth: 1,
     borderRadius: 14,
     padding: 12,
     gap: 10,

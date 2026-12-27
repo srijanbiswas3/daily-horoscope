@@ -265,6 +265,7 @@ function FloatingConstellation({
   delay,
   width,
   color,
+  isLight = false,
 }: {
   signId: ZodiacSignId;
   top: `${number}%`;
@@ -272,6 +273,7 @@ function FloatingConstellation({
   delay: number;
   width: number;
   color: string;
+  isLight?: boolean;
 }) {
   const drift = useRef(new Animated.Value(0)).current;
   const data = ZODIAC_CONSTELLATIONS[signId];
@@ -305,7 +307,7 @@ function FloatingConstellation({
   });
   const opacity = drift.interpolate({
     inputRange: [0, 0.5, 1],
-    outputRange: [0.14, 0.34, 0.14],
+    outputRange: isLight ? [0.28, 0.55, 0.28] : [0.14, 0.34, 0.14],
   });
 
   return (
@@ -326,8 +328,8 @@ function FloatingConstellation({
               x2={to.x}
               y2={to.y}
               stroke={color}
-              strokeWidth={1.6}
-              strokeOpacity={0.55}
+              strokeWidth={isLight ? 2.1 : 1.6}
+              strokeOpacity={isLight ? 0.78 : 0.55}
               strokeLinecap="round"
             />
           );
@@ -337,7 +339,7 @@ function FloatingConstellation({
             key={`cstar-${idx}`}
             cx={star.x}
             cy={star.y}
-            r={star.r * 1.15}
+            r={isLight ? star.r * 1.3 : star.r * 1.15}
             fill={color}
           />
         ))}
@@ -413,7 +415,14 @@ function ShootingStar({
   );
 }
 
-function LiquidGlassBackdropLayer() {
+function LiquidGlassBackdropLayer({
+  glows,
+  isLight,
+}: {
+  glows: readonly [string, string, string];
+  isLight: boolean;
+}) {
+  const [glowA, glowB, glowC] = glows;
   const driftA = useRef(new Animated.Value(0)).current;
   const driftB = useRef(new Animated.Value(0)).current;
   const sheen = useRef(new Animated.Value(0)).current;
@@ -489,10 +498,12 @@ function LiquidGlassBackdropLayer() {
   });
 
   const orbBlurStyle =
-    Platform.OS === 'web' ? ({ filter: 'blur(54px)' } as object) : undefined;
+    Platform.OS === 'web'
+      ? ({ filter: isLight ? 'blur(76px)' : 'blur(54px)', willChange: 'transform' } as object)
+      : undefined;
 
   return (
-    <View pointerEvents="none" style={StyleSheet.absoluteFill}>
+    <View pointerEvents="none" style={[StyleSheet.absoluteFill, styles.backdropClip]}>
       <Svg
         width="100%"
         height="100%"
@@ -502,24 +513,24 @@ function LiquidGlassBackdropLayer() {
       >
         <Defs>
           <RadialGradient id="lgA" cx="50%" cy="50%" r="50%">
-            <Stop offset="0%" stopColor="#0EA5E9" stopOpacity="0.62" />
-            <Stop offset="55%" stopColor="#38BDF8" stopOpacity="0.22" />
-            <Stop offset="100%" stopColor="#38BDF8" stopOpacity="0" />
+            <Stop offset="0%" stopColor={glowA} stopOpacity={isLight ? '0.58' : '0.48'} />
+            <Stop offset="55%" stopColor={glowA} stopOpacity={isLight ? '0.2' : '0.18'} />
+            <Stop offset="100%" stopColor={glowA} stopOpacity="0" />
           </RadialGradient>
           <RadialGradient id="lgB" cx="50%" cy="50%" r="50%">
-            <Stop offset="0%" stopColor="#8B5CF6" stopOpacity="0.58" />
-            <Stop offset="55%" stopColor="#A78BFA" stopOpacity="0.22" />
-            <Stop offset="100%" stopColor="#A78BFA" stopOpacity="0" />
+            <Stop offset="0%" stopColor={glowB} stopOpacity={isLight ? '0.54' : '0.46'} />
+            <Stop offset="55%" stopColor={glowB} stopOpacity={isLight ? '0.18' : '0.16'} />
+            <Stop offset="100%" stopColor={glowB} stopOpacity="0" />
           </RadialGradient>
           <RadialGradient id="lgC" cx="50%" cy="50%" r="50%">
-            <Stop offset="0%" stopColor="#EC4899" stopOpacity="0.48" />
-            <Stop offset="55%" stopColor="#F472B6" stopOpacity="0.18" />
-            <Stop offset="100%" stopColor="#F472B6" stopOpacity="0" />
+            <Stop offset="0%" stopColor={glowC} stopOpacity={isLight ? '0.48' : '0.42'} />
+            <Stop offset="55%" stopColor={glowC} stopOpacity={isLight ? '0.16' : '0.15'} />
+            <Stop offset="100%" stopColor={glowC} stopOpacity="0" />
           </RadialGradient>
           <RadialGradient id="lgD" cx="50%" cy="50%" r="50%">
-            <Stop offset="0%" stopColor="#14B8A6" stopOpacity="0.5" />
-            <Stop offset="60%" stopColor="#5EEAD4" stopOpacity="0.16" />
-            <Stop offset="100%" stopColor="#5EEAD4" stopOpacity="0" />
+            <Stop offset="0%" stopColor={glowA} stopOpacity={isLight ? '0.44' : '0.36'} />
+            <Stop offset="60%" stopColor={glowB} stopOpacity={isLight ? '0.14' : '0.12'} />
+            <Stop offset="100%" stopColor={glowB} stopOpacity="0" />
           </RadialGradient>
         </Defs>
         <Circle cx="16" cy="18" r="46" fill="url(#lgA)" />
@@ -528,67 +539,78 @@ function LiquidGlassBackdropLayer() {
         <Circle cx="82" cy="84" r="40" fill="url(#lgD)" />
       </Svg>
 
-      <Animated.View
-        style={[
-          styles.liquidOrb,
-          {
-            top: '2%',
-            left: '-12%',
-            width: 320,
-            height: 320,
-            backgroundColor: 'rgba(14, 165, 233, 0.55)',
-            transform: [{ translateX: orb1X }, { translateY: orb1Y }],
-          },
-          orbBlurStyle,
-        ]}
-      />
-      <Animated.View
-        style={[
-          styles.liquidOrb,
-          {
-            top: '24%',
-            right: '-14%',
-            width: 340,
-            height: 340,
-            backgroundColor: 'rgba(139, 92, 246, 0.52)',
-            transform: [{ translateX: orb2X }, { translateY: orb2Y }],
-          },
-          orbBlurStyle,
-        ]}
-      />
-      <Animated.View
-        style={[
-          styles.liquidOrb,
-          {
-            bottom: '8%',
-            left: '4%',
-            width: 280,
-            height: 280,
-            backgroundColor: 'rgba(236, 72, 153, 0.44)',
-            transform: [{ scale: orb3Scale }],
-          },
-          orbBlurStyle,
-        ]}
-      />
-      <Animated.View
-        style={[
-          styles.liquidOrb,
-          {
-            bottom: '0%',
-            right: '-4%',
-            width: 240,
-            height: 240,
-            backgroundColor: 'rgba(20, 184, 166, 0.46)',
-            transform: [{ translateX: orb2X }],
-          },
-          orbBlurStyle,
-        ]}
-      />
+      {Platform.OS === 'web' || !isLight ? (
+        <>
+          <Animated.View
+            style={[
+              styles.liquidOrb,
+              {
+                top: '2%',
+                left: '-12%',
+                width: 320,
+                height: 320,
+                backgroundColor: glowA,
+                opacity: isLight ? 0.24 : 0.36,
+                transform: [{ translateX: orb1X }, { translateY: orb1Y }],
+              },
+              orbBlurStyle,
+            ]}
+          />
+          <Animated.View
+            style={[
+              styles.liquidOrb,
+              {
+                top: '24%',
+                right: '-14%',
+                width: 340,
+                height: 340,
+                backgroundColor: glowB,
+                opacity: isLight ? 0.22 : 0.34,
+                transform: [{ translateX: orb2X }, { translateY: orb2Y }],
+              },
+              orbBlurStyle,
+            ]}
+          />
+          <Animated.View
+            style={[
+              styles.liquidOrb,
+              {
+                bottom: '8%',
+                left: '4%',
+                width: 280,
+                height: 280,
+                backgroundColor: glowC,
+                opacity: isLight ? 0.2 : 0.3,
+                transform: [{ scale: orb3Scale }],
+              },
+              orbBlurStyle,
+            ]}
+          />
+          <Animated.View
+            style={[
+              styles.liquidOrb,
+              {
+                bottom: '0%',
+                right: '-4%',
+                width: 240,
+                height: 240,
+                backgroundColor: glowA,
+                opacity: isLight ? 0.18 : 0.28,
+                transform: [{ translateX: orb2X }],
+              },
+              orbBlurStyle,
+            ]}
+          />
+        </>
+      ) : null}
       <Animated.View
         style={[
           styles.glassSheen,
-          Platform.OS === 'web' && ({ filter: 'blur(22px)' } as object),
+          Platform.OS === 'web' && ({ filter: 'blur(22px)', willChange: 'transform, opacity' } as object),
           {
+            backgroundColor: isLight
+              ? 'rgba(255, 255, 255, 0.42)'
+              : 'rgba(255, 255, 255, 0.14)',
             opacity: sheenOpacity,
             transform: [{ translateX: sheenX }, { rotate: '22deg' }],
           },
@@ -606,21 +628,6 @@ export const CosmicBackdrop = React.memo(function CosmicBackdrop({
   const { theme } = useCosmicTheme();
   const [glowA, glowB, glowC] = theme.nebulaGlows;
 
-  if (theme.isGlass) {
-    return (
-      <LinearGradient
-        colors={theme.gradientColors}
-        locations={[0, 0.35, 0.72, 1]}
-        start={{ x: 0, y: 0 }}
-        end={{ x: 1, y: 1 }}
-        style={styles.gradient}
-      >
-        <LiquidGlassBackdropLayer />
-        {children}
-      </LinearGradient>
-    );
-  }
-
   return (
     <LinearGradient
       colors={theme.gradientColors}
@@ -629,7 +636,16 @@ export const CosmicBackdrop = React.memo(function CosmicBackdrop({
       end={{ x: 0.95, y: 1 }}
       style={styles.gradient}
     >
-      <View pointerEvents="none" style={[StyleSheet.absoluteFill, theme.isLight && { opacity: 0.85 }]}>
+      {theme.isGlass ? (
+        <LiquidGlassBackdropLayer
+          glows={theme.nebulaGlows}
+          isLight={Boolean(theme.isLight)}
+        />
+      ) : null}
+      <View
+        pointerEvents="none"
+        style={[StyleSheet.absoluteFill, styles.backdropClip, theme.isLight && { opacity: 0.85 }]}
+      >
         <Svg
           width="100%"
           height="100%"
@@ -657,12 +673,6 @@ export const CosmicBackdrop = React.memo(function CosmicBackdrop({
           <Circle cx="18" cy="18" r="42" fill="url(#nebulaA)" />
           <Circle cx="86" cy="46" r="44" fill="url(#nebulaB)" />
           <Circle cx="28" cy="84" r="46" fill="url(#nebulaC)" />
-          {theme.isLight ? (
-            <>
-              <Circle cx="76" cy="16" r="24" fill="#FFFFFF" fillOpacity="0.45" />
-              <Circle cx="48" cy="52" r="28" fill="#FFFFFF" fillOpacity="0.3" />
-            </>
-          ) : null}
         </Svg>
 
         {STAR_FIELD.map((spec, idx) => (
@@ -699,7 +709,8 @@ export const CosmicBackdrop = React.memo(function CosmicBackdrop({
             left={item.left}
             delay={item.delay}
             width={item.width}
-            color={theme.starColors[idx % theme.starColors.length]}
+            color={theme.isLight ? theme.accent : theme.starColors[idx % theme.starColors.length]}
+            isLight={Boolean(theme.isLight)}
           />
         ))}
         {SHOOTING_STARS.map((meteor, idx) => (
@@ -721,6 +732,10 @@ export const CosmicBackdrop = React.memo(function CosmicBackdrop({
 const styles = StyleSheet.create({
   gradient: {
     flex: 1,
+    overflow: 'hidden',
+  },
+  backdropClip: {
+    overflow: 'hidden',
   },
   starPos: {
     position: 'absolute',

@@ -48,6 +48,7 @@ import {
   RelationshipType,
 } from '../utils/relationshipContext';
 import { getContextDetails, getContextScore } from '../utils/relationshipDetails';
+import { animateLayoutTransition } from '../utils/motion';
 import { ORDERED_ZODIAC_SIGNS, ZodiacSignId } from '../utils/zodiac';
 
 // Keep the 6-card cross-bond grid dormant in UI while keeping `compatibility.bondScores`
@@ -302,12 +303,22 @@ export function ExploreScreen({
                     accessibilityState={{ selected: active }}
                     style={[
                       styles.relTile,
+                      {
+                        flex: active ? 2.15 : 1,
+                        paddingHorizontal: active ? 10 : 3,
+                      },
+                      Platform.OS === 'web' &&
+                        ({
+                          transition:
+                            'flex 220ms cubic-bezier(0.22, 1, 0.36, 1), background-color 200ms ease, border-color 200ms ease',
+                        } as object),
                       active && {
                         backgroundColor: theme.accentSoft,
                         borderColor: theme.accent,
                       },
                     ]}
                     onPress={() => {
+                      animateLayoutTransition();
                       setRelType(rt.id);
                       setRelStatus(DEFAULT_STATUS_BY_TYPE[rt.id]);
                     }}
@@ -320,7 +331,9 @@ export function ExploreScreen({
                     <Text
                       style={[
                         styles.relTileText,
-                        active && { color: theme.accent, fontWeight: '800' },
+                        active
+                          ? { color: theme.accent, fontWeight: '800', fontSize: 12 }
+                          : { fontSize: 10.5 },
                       ]}
                       numberOfLines={1}
                       adjustsFontSizeToFit
@@ -351,20 +364,36 @@ export function ExploreScreen({
                       accessibilityState={{ selected: active }}
                       style={[
                         styles.segmentedItem,
+                        {
+                          flex: active ? (subOptions.length >= 4 ? 2.2 : subOptions.length === 3 ? 1.8 : 1.4) : 1,
+                          paddingHorizontal: active ? 10 : 4,
+                        },
+                        Platform.OS === 'web' &&
+                          ({
+                            transition:
+                              'flex 220ms cubic-bezier(0.22, 1, 0.36, 1), background-color 200ms ease',
+                          } as object),
                         idx > 0 && { borderLeftWidth: 1, borderLeftColor: COLORS.border },
                         active && { backgroundColor: theme.accent },
                       ]}
-                      onPress={() => setRelStatus(statusId)}
+                      onPress={() => {
+                        animateLayoutTransition();
+                        setRelStatus(statusId);
+                      }}
                     >
                       <Text
                         style={[
                           styles.segmentedText,
-                          active && {
-                            color: theme.isLight ? '#FFFFFF' : theme.bg,
-                            fontWeight: '800',
-                          },
+                          active
+                            ? {
+                                color: theme.isLight ? '#FFFFFF' : theme.bg,
+                                fontWeight: '800',
+                                fontSize: 12,
+                              }
+                            : { fontSize: 11 },
                         ]}
-                        numberOfLines={2}
+                        numberOfLines={active ? 2 : 1}
+                        ellipsizeMode="tail"
                       >
                         {relStrings.statusLabels[statusId]}
                       </Text>
@@ -463,48 +492,66 @@ export function ExploreScreen({
             </View>
           ) : compatMode === 'kundli' ? (
             <View style={styles.mulankDobWrap}>
-              <DobField
-                label={
-                  kundliMatch
-                    ? `${personALabel} → ${kundliMatch.personA.rashi} · ${kundliMatch.personA.nakshatra} (P${kundliMatch.personA.pada})`
-                    : `${personALabel}`
-                }
-                valueIso={dobA}
-                onChangeIso={setDobA}
-              />
-              <DobField
-                label={
-                  kundliMatch
-                    ? `${personBLabel} → ${kundliMatch.personB.rashi} · ${kundliMatch.personB.nakshatra} (P${kundliMatch.personB.pada})`
-                    : `${personBLabel}`
-                }
-                valueIso={dobB}
-                onChangeIso={setDobB}
-              />
+              <View style={styles.compatPickers}>
+                <DobField
+                  compact
+                  label={personALabel}
+                  valueIso={dobA}
+                  onChangeIso={setDobA}
+                />
+                <Text style={styles.plusSign}>×</Text>
+                <DobField
+                  compact
+                  label={personBLabel}
+                  valueIso={dobB}
+                  onChangeIso={setDobB}
+                />
+              </View>
+              {kundliMatch ? (
+                <View style={styles.pairMetaRow}>
+                  <Text style={styles.pairMetaText} numberOfLines={2}>
+                    {`${kundliMatch.personA.rashi} · ${kundliMatch.personA.nakshatra} (P${kundliMatch.personA.pada})`}
+                  </Text>
+                  <View style={styles.pairMetaSpacer} />
+                  <Text style={styles.pairMetaText} numberOfLines={2}>
+                    {`${kundliMatch.personB.rashi} · ${kundliMatch.personB.nakshatra} (P${kundliMatch.personB.pada})`}
+                  </Text>
+                </View>
+              ) : null}
               <Text style={styles.kundliNoteText}>
                 Uses sidereal Lahiri Moon (approx. noon). For exact Nakshatra boundaries, verify with birth time.
               </Text>
             </View>
           ) : (
             <View style={styles.mulankDobWrap}>
-              <DobField
-                label={
-                  system === 'western'
-                    ? `${language === 'hi' ? 'व्यक्ति 1 जन्म तिथि' : language === 'bn' ? 'ব্যক্তি ১ জন্মতারিখ' : language === 'mr' ? 'व्यक्ती १ जन्मतारीख' : language === 'ta' ? 'நபர் 1 பிறந்த தேதி' : language === 'gu' ? 'વ્યક્તિ 1 જન્મતારીખ' : 'Person 1 Birthdate'} → Birth No. ${mulankAInfo.number} (${mulankAInfo.title})`
-                    : `${language === 'hi' ? 'व्यक्ति 1 जन्म तिथि' : language === 'bn' ? 'ব্যক্তি ১ জন্মতারিখ' : language === 'mr' ? 'व्यक्ती १ जन्मतारीख' : language === 'ta' ? 'நபர் 1 பிறந்த தேதி' : language === 'gu' ? 'વ્યક્તિ 1 જન્મતારીખ' : 'Person 1 Birthdate'} → Mulank ${mulankAInfo.number} (${mulankAInfo.planet})`
-                }
-                valueIso={dobA}
-                onChangeIso={setDobA}
-              />
-              <DobField
-                label={
-                  system === 'western'
-                    ? `${language === 'hi' ? 'व्यक्ति 2 जन्म तिथि' : language === 'bn' ? 'ব্যক্তি ২ জন্মতারিখ' : language === 'mr' ? 'व्यक्ती २ जन्मतारीख' : language === 'ta' ? 'நபர் 2 பிறந்த தேதி' : language === 'gu' ? 'વ્યક્તિ 2 જન્મતારીખ' : 'Person 2 Birthdate'} → Birth No. ${mulankBInfo.number} (${mulankBInfo.title})`
-                    : `${language === 'hi' ? 'व्यक्ति 2 जन्म तिथि' : language === 'bn' ? 'ব্যক্তি ২ জন্মতারিখ' : language === 'mr' ? 'व्यक्ती २ जन्मतारीख' : language === 'ta' ? 'நபர் 2 பிறந்த தேதி' : language === 'gu' ? 'વ્યક્તિ 2 જન્મતારીખ' : 'Person 2 Birthdate'} → Mulank ${mulankBInfo.number} (${mulankBInfo.planet})`
-                }
-                valueIso={dobB}
-                onChangeIso={setDobB}
-              />
+              <View style={styles.compatPickers}>
+                <DobField
+                  compact
+                  label={personALabel}
+                  valueIso={dobA}
+                  onChangeIso={setDobA}
+                />
+                <Text style={styles.plusSign}>×</Text>
+                <DobField
+                  compact
+                  label={personBLabel}
+                  valueIso={dobB}
+                  onChangeIso={setDobB}
+                />
+              </View>
+              <View style={styles.pairMetaRow}>
+                <Text style={styles.pairMetaText} numberOfLines={1}>
+                  {system === 'western'
+                    ? `Birth No. ${mulankAInfo.number} (${mulankAInfo.title})`
+                    : `Mulank ${mulankAInfo.number} (${mulankAInfo.planet})`}
+                </Text>
+                <View style={styles.pairMetaSpacer} />
+                <Text style={styles.pairMetaText} numberOfLines={1}>
+                  {system === 'western'
+                    ? `Birth No. ${mulankBInfo.number} (${mulankBInfo.title})`
+                    : `Mulank ${mulankBInfo.number} (${mulankBInfo.planet})`}
+                </Text>
+              </View>
             </View>
           )}
 
@@ -512,6 +559,9 @@ export function ExploreScreen({
             <View style={styles.genderGroup}>
               {(['male', 'female', 'nonbinary'] as const).map((g) => {
                 const active = genderA === g;
+                const iconName: keyof typeof Ionicons.glyphMap =
+                  g === 'male' ? 'male' : g === 'female' ? 'female' : 'transgender';
+                const fg = active ? (theme.isLight ? '#FFFFFF' : theme.bg) : ink.secondary;
                 return (
                   <Pressable
                     key={`ga-${g}`}
@@ -523,11 +573,14 @@ export function ExploreScreen({
                     ]}
                     onPress={() => setGenderA(g)}
                   >
+                    <Ionicons name={iconName} size={13} color={fg} />
                     <Text
                       style={[
                         styles.genderPillText,
-                        active && { color: theme.isLight ? '#FFFFFF' : theme.bg, fontWeight: '800' },
+                        { color: fg },
+                        active && { fontWeight: '800' },
                       ]}
+                      numberOfLines={1}
                     >
                       {g === 'male' ? 'M' : g === 'female' ? 'F' : 'NB'}
                     </Text>
@@ -541,6 +594,9 @@ export function ExploreScreen({
             <View style={styles.genderGroup}>
               {(['male', 'female', 'nonbinary'] as const).map((g) => {
                 const active = genderB === g;
+                const iconName: keyof typeof Ionicons.glyphMap =
+                  g === 'male' ? 'male' : g === 'female' ? 'female' : 'transgender';
+                const fg = active ? (theme.isLight ? '#FFFFFF' : theme.bg) : ink.secondary;
                 return (
                   <Pressable
                     key={`gb-${g}`}
@@ -552,11 +608,14 @@ export function ExploreScreen({
                     ]}
                     onPress={() => setGenderB(g)}
                   >
+                    <Ionicons name={iconName} size={13} color={fg} />
                     <Text
                       style={[
                         styles.genderPillText,
-                        active && { color: theme.isLight ? '#FFFFFF' : theme.bg, fontWeight: '800' },
+                        { color: fg },
+                        active && { fontWeight: '800' },
                       ]}
+                      numberOfLines={1}
                     >
                       {g === 'male' ? 'M' : g === 'female' ? 'F' : 'NB'}
                     </Text>
@@ -1097,7 +1156,7 @@ function makeStyles(theme: CosmicTheme, ink: ReturnType<typeof getThemeInk>) {
   },
   scrollContent: {
     padding: 20,
-    paddingBottom: 36,
+    paddingBottom: 104,
     gap: 18,
   },
   header: {
@@ -1116,8 +1175,6 @@ function makeStyles(theme: CosmicTheme, ink: ReturnType<typeof getThemeInk>) {
   },
   compatCard: {
     backgroundColor: ink.surface,
-    borderWidth: 1,
-    borderColor: ink.border,
     borderRadius: 18,
     padding: 18,
     gap: 14,
@@ -1206,8 +1263,6 @@ function makeStyles(theme: CosmicTheme, ink: ReturnType<typeof getThemeInk>) {
   },
   signDropdownGrid: {
     backgroundColor: ink.surfaceAlt,
-    borderWidth: 1,
-    borderColor: ink.border,
     borderRadius: 14,
     padding: 12,
     gap: 8,
@@ -1286,24 +1341,28 @@ function makeStyles(theme: CosmicTheme, ink: ReturnType<typeof getThemeInk>) {
   genderGroup: {
     flex: 1,
     flexDirection: 'row',
-    gap: 6,
+    gap: 5,
   },
   genderSpacer: {
-    width: 14,
+    width: 10,
   },
   genderPill: {
     flex: 1,
+    minWidth: 0,
     minHeight: 36,
     borderRadius: 8,
     backgroundColor: ink.surfaceAlt,
     borderWidth: 1,
     borderColor: ink.border,
+    flexDirection: 'row',
+    gap: 2,
+    paddingHorizontal: 3,
     alignItems: 'center',
     justifyContent: 'center',
   },
   genderPillText: {
     fontFamily: FONTS.bodySemiBold,
-    fontSize: 12,
+    fontSize: 11.5,
     fontWeight: '600',
     color: ink.secondary,
   },
@@ -1351,7 +1410,23 @@ function makeStyles(theme: CosmicTheme, ink: ReturnType<typeof getThemeInk>) {
     color: ink.secondary,
   },
   mulankDobWrap: {
-    gap: 10,
+    gap: 8,
+  },
+  pairMetaRow: {
+    flexDirection: 'row',
+    alignItems: 'flex-start',
+  },
+  pairMetaText: {
+    flex: 1,
+    minWidth: 0,
+    fontSize: 11,
+    lineHeight: 15,
+    color: theme.accent,
+    fontWeight: '600',
+    textAlign: 'center',
+  },
+  pairMetaSpacer: {
+    width: 18,
   },
   compatHeadline: {
     fontSize: 14,
@@ -1457,6 +1532,7 @@ function makeStyles(theme: CosmicTheme, ink: ReturnType<typeof getThemeInk>) {
   },
   relTile: {
     flex: 1,
+    minWidth: 0,
     minHeight: 56,
     borderRadius: 12,
     borderWidth: 1,
@@ -1467,6 +1543,7 @@ function makeStyles(theme: CosmicTheme, ink: ReturnType<typeof getThemeInk>) {
     gap: 4,
     paddingHorizontal: 3,
     paddingVertical: 8,
+    overflow: 'hidden',
   },
   relTileText: {
     fontSize: 11.5,
@@ -1483,11 +1560,13 @@ function makeStyles(theme: CosmicTheme, ink: ReturnType<typeof getThemeInk>) {
   },
   segmentedItem: {
     flex: 1,
+    minWidth: 0,
     minHeight: 44,
     alignItems: 'center',
     justifyContent: 'center',
     paddingHorizontal: 4,
     paddingVertical: 6,
+    overflow: 'hidden',
   },
   segmentedText: {
     fontSize: 11.5,
@@ -1703,8 +1782,6 @@ function makeStyles(theme: CosmicTheme, ink: ReturnType<typeof getThemeInk>) {
     flexGrow: 1,
     minHeight: 112,
     backgroundColor: ink.surface,
-    borderWidth: 1,
-    borderColor: ink.border,
     borderRadius: 16,
     padding: 16,
     alignItems: 'center',
@@ -1741,8 +1818,6 @@ function makeStyles(theme: CosmicTheme, ink: ReturnType<typeof getThemeInk>) {
     maxHeight: '85%',
     backgroundColor: ink.modalBg,
     borderRadius: 22,
-    borderWidth: 1,
-    borderColor: ink.border,
     padding: 20,
     gap: 14,
   },

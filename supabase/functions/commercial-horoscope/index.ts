@@ -126,10 +126,10 @@ async function generateWithAi(params: {
 
   const periodStructure =
     params.period === "weekly"
-      ? "FOCUS: 7-day social, teamwork, and pacing arc ONLY. Contrast early week momentum, a mid-week shift (Wed-Thu), and a concrete weekend recharge/relationship moment. Do NOT give today-only tips or broad month-long career prophecies."
+      ? "FOCUS: General 7-day mood, teamwork, and pacing arc ONLY. Describe broad energy shifts between early week, mid-week, and the weekend without predicting specific events. Do NOT give today-only tips or broad month-long prophecies."
       : params.period === "monthly"
-      ? "FOCUS: Big-picture 30-day chapter ONLY. Contrast the first half vs. second half of the month, highlight one growth area (ambition, boundaries, or creative direction), and warn of one monthly pacing trap (like overcommitting). Do NOT mention 'today', 'this week', or daily habits/errands."
-      : "FOCUS: Match the clean, natural, easy-to-read tone of a great weekly horoscope, shrunk to TODAY only: what the day feels like, one smooth moment or opportunity, one tricky thing to avoid or stay calm about, and one short caution.";
+      ? "FOCUS: Broad 30-day mindset and pacing theme ONLY. Contrast the general tone of the first half vs. second half of the month, highlight one growth theme (ambition, boundaries, or creativity), and note one general pacing habit to watch (like overcommitting). Do NOT mention 'today', 'this week', or specific predicted events."
+      : "FOCUS: Keep it generalized, warm, and easy to relate to — describe the general mood of the day, the kind of energy around people/work, what mindset works best, and one short caution.";
 
   const antiRepeatBlock =
     params.siblingReadings && params.siblingReadings.length > 0
@@ -140,6 +140,9 @@ async function generateWithAi(params: {
 
   const bannedPhrases =
     'AVOID CLICHÉS: Do NOT use generic filler phrases like "mindful timing", "streamline communication", "align your actions", "lunar hour", "karmic rhythm", "double-check messages", "positive energy", or "embrace the journey".';
+
+  const noPredictionRule =
+    'NO SPECIFIC FUTURE PREDICTIONS (CRITICAL): Never predict concrete upcoming events, exact times of day, or guaranteed outcomes. Never write things like "around lunch a coworker will ping you", "someone will text you tonight", "you will receive a call", or "this will tilt the room in your favor". Frame everything softly as general mood, tendency, or mindset (e.g. "you may feel...", "things may move smoother when...", "if work feels busy..."). Never assign weird timed homework or literal tasks (no "set a timer for 2 minutes", "stare at the screen", or "type out a phrase").';
 
   const moodVibe = pickMoodVibe(params.sign, params.readingDate, params.period);
 
@@ -160,10 +163,10 @@ async function generateWithAi(params: {
 
   const lengthRule =
     params.period === "daily"
-      ? "Write 3 short, crystal-clear sentences (plain everyday words, one simple idea per sentence) covering what to expect, people/mood, and what works best today — then the single ⚠️ line."
+      ? "Write 3 short, crystal-clear generalized sentences (plain everyday words, one simple idea per sentence) covering general mood, people/work vibe, and a helpful mindset — then the single ⚠️ line."
       : "Keep it 3-4 punchy sentences (65-100 words). End with one crisp, screenshot-worthy closing line.";
 
-  const prompt = `Write a simple, practical ${params.period} horoscope for ${params.sign.toUpperCase()} covering ${params.promptWindow} using a ${systemTone}. TODAY'S MOOD LANE: ${moodVibe}. ${periodStructure}${antiRepeatBlock} ${bannedPhrases} PERSONAL VOICE: Write like a calm, honest, easy-to-understand friend — zero stiff textbook jargon, zero confusing metaphors, zero hype overload. Speak directly in second-person ("you" / "your"). Do NOT address the reader by their zodiac sign name or Sanskrit Rashi name (never write "Aries, today...", "Aquarius,...", "Kumbha Rashi", or "dear Leo"). Anchor it in everyday life (texts, work, friends, rest, patience, spending). ${lengthRule}${cautionRule} ${langRule} STRICT GUARDRAILS: No medical, legal, financial, death, self-harm, or fear-based predictions. No markdown headers, no hashtags, no extra emojis beyond the single ⚠️ line.`;
+  const prompt = `Write a simple, practical, generalized ${params.period} horoscope for ${params.sign.toUpperCase()} covering ${params.promptWindow} using a ${systemTone}. TODAY'S MOOD LANE: ${moodVibe}. ${periodStructure}${antiRepeatBlock} ${noPredictionRule} ${bannedPhrases} PERSONAL VOICE: Write like a calm, honest, easy-to-understand friend — zero stiff textbook jargon, zero confusing metaphors, zero hype overload. Speak directly in second-person ("you" / "your"). Do NOT address the reader by their zodiac sign name or Sanskrit Rashi name (never write "Aries, today...", "Aquarius,...", "Kumbha Rashi", or "dear Leo"). Anchor it in broad everyday themes (focus, patience, rest, spending, boundaries, conversations). ${lengthRule}${cautionRule} ${langRule} STRICT GUARDRAILS: No medical, legal, financial, death, self-harm, or fear-based predictions. No markdown headers, no hashtags, no extra emojis beyond the single ⚠️ line.`;
 
   if (params.groqKey) {
     const models = [

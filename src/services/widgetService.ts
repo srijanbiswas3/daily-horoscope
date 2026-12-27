@@ -200,7 +200,7 @@ export async function updateDailyMemeWidget(params: {
   author: string;
   imageUrl: string;
 }): Promise<void> {
-  const credit = `via r/${params.subreddit} · u/${params.author}`;
+  const credit = `Source: r/${params.subreddit} · u/${params.author}`;
   const deepLinkUrl = 'astrodrop://today?from=meme_widget';
 
   if (Platform.OS === 'web') {

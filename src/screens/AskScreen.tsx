@@ -197,7 +197,7 @@ const styles = StyleSheet.create({
   },
   container: {
     padding: 20,
-    paddingBottom: 36,
+    paddingBottom: 104,
     gap: 18,
   },
   header: {
@@ -246,8 +246,6 @@ const styles = StyleSheet.create({
   },
   guestCard: {
     backgroundColor: COLORS.surface,
-    borderWidth: 1,
-    borderColor: COLORS.border,
     borderRadius: 18,
     padding: 22,
     alignItems: 'center',

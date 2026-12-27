@@ -3,43 +3,59 @@ import { Animated, Easing, StyleProp, ViewStyle } from 'react-native';
 
 interface PeacefulTabPaneProps {
   active: boolean;
+  /** -1 slides in from left, 1 slides in from right, 0 fades gently in place. */
+  direction?: -1 | 0 | 1;
   style?: StyleProp<ViewStyle>;
   children: React.ReactNode;
 }
 
 /**
- * Wraps each persistent bottom-tab pane so switching tabs glides smoothly
- * with a gentle fade and soft upward drift instead of a sudden jump.
+ * Wraps each persistent bottom-tab pane so switching or swiping tabs glides
+ * smoothly horizontally in the movement direction instead of snapping.
  */
-export function PeacefulTabPane({ active, style, children }: PeacefulTabPaneProps) {
+export function PeacefulTabPane({
+  active,
+  direction = 0,
+  style,
+  children,
+}: PeacefulTabPaneProps) {
   const opacity = useRef(new Animated.Value(active ? 1 : 0)).current;
-  const translateY = useRef(new Animated.Value(active ? 0 : 8)).current;
+  const translateX = useRef(new Animated.Value(0)).current;
+  const hasMountedRef = useRef(false);
 
   useEffect(() => {
     if (!active) return;
-    opacity.setValue(0);
-    translateY.setValue(8);
+    if (!hasMountedRef.current && direction === 0) {
+      hasMountedRef.current = true;
+      opacity.setValue(1);
+      translateX.setValue(0);
+      return;
+    }
+    hasMountedRef.current = true;
+    const startX = direction === 0 ? 0 : direction * 34;
+    opacity.setValue(0.12);
+    translateX.setValue(startX);
     Animated.parallel([
       Animated.timing(opacity, {
         toValue: 1,
+        duration: 240,
+        easing: Easing.out(Easing.cubic),
+        useNativeDriver: true,
+      }),
+      Animated.timing(translateX, {
+        toValue: 0,
         duration: 280,
         easing: Easing.out(Easing.cubic),
         useNativeDriver: true,
       }),
-      Animated.timing(translateY, {
-        toValue: 0,
-        duration: 300,
-        easing: Easing.out(Easing.cubic),
-        useNativeDriver: true,
-      }),
     ]).start();
-  }, [active, opacity, translateY]);
+  }, [active, direction, opacity, translateX]);
 
   return (
     <Animated.View
       style={[
         style,
-        active ? { opacity, transform: [{ translateY }] } : { display: 'none' },
+        active ? { opacity, transform: [{ translateX }] } : { display: 'none' },
       ]}
     >
       {children}

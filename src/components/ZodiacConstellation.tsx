@@ -3,7 +3,7 @@ import React, { useEffect, useRef } from 'react';
 import { Animated, Easing, StyleSheet, Text, View } from 'react-native';
 import Svg, { Circle, Line } from 'react-native-svg';
 import { ZODIAC_CONSTELLATIONS } from '../data/constellations';
-import { COLORS } from '../theme/colors';
+import { COLORS, getThemeInk } from '../theme/colors';
 import { useCosmicTheme } from '../theme/ThemeContext';
 import { ZodiacSignId } from '../utils/zodiac';
 
@@ -74,6 +74,8 @@ export function ZodiacConstellation({
   });
 
   if (compact) {
+    const isLight = Boolean(theme.isLight);
+    const lineColor = isLight ? theme.accent : '#F5C451';
     return (
       <Animated.View
         style={[
@@ -89,8 +91,10 @@ export function ZodiacConstellation({
               y1={data.stars[a].y}
               x2={data.stars[b].x}
               y2={data.stars[b].y}
-              stroke="rgba(245, 196, 81, 0.45)"
-              strokeWidth={2}
+              stroke={lineColor}
+              strokeOpacity={isLight ? 0.78 : 0.48}
+              strokeWidth={isLight ? 2.6 : 2}
+              strokeLinecap="round"
             />
           ))}
           {data.stars.map((star, idx) => (
@@ -98,10 +102,16 @@ export function ZodiacConstellation({
               <Circle
                 cx={star.x}
                 cy={star.y}
-                r={star.r * 2.1}
-                fill="rgba(245, 196, 81, 0.22)"
+                r={star.r * 2.2}
+                fill={lineColor}
+                fillOpacity={isLight ? 0.24 : 0.22}
               />
-              <Circle cx={star.x} cy={star.y} r={star.r} fill="#F5C451" />
+              <Circle
+                cx={star.x}
+                cy={star.y}
+                r={isLight ? star.r * 1.2 : star.r}
+                fill={lineColor}
+              />
             </React.Fragment>
           ))}
         </Svg>
@@ -109,12 +119,34 @@ export function ZodiacConstellation({
     );
   }
 
+  const isLight = Boolean(theme.isLight);
+  const ink = getThemeInk(theme);
+  const heroGradient: readonly [string, string, string] = theme.isGlass
+    ? isLight
+      ? ['rgba(255, 255, 255, 0.36)', 'rgba(255, 255, 255, 0.24)', 'rgba(255, 255, 255, 0.30)']
+      : ['rgba(16, 18, 44, 0.44)', 'rgba(22, 26, 58, 0.34)', 'rgba(16, 18, 44, 0.40)']
+    : isLight
+    ? theme.id === 'sky_opal'
+      ? ['#EEF5FF', '#E4EEFF', '#E8F7F4']
+      : ['#FFF8EE', '#FCEEE0', '#F7EBF2']
+    : ['#12193B', '#1B2552', '#101633'];
+
   return (
     <LinearGradient
-      colors={['#12193B', '#1B2552', '#101633']}
+      colors={heroGradient}
       start={{ x: 0, y: 0 }}
       end={{ x: 1, y: 1 }}
-      style={[styles.heroCard, { borderColor: theme.accentBorder }]}
+      style={[
+        styles.heroCard,
+        !theme.isGlass &&
+          isLight && {
+            shadowColor: '#1E1633',
+            shadowOpacity: 0.05,
+            shadowRadius: 10,
+            shadowOffset: { width: 0, height: 3 },
+            elevation: 2,
+          },
+      ]}
     >
       <Animated.View
         style={[
@@ -127,7 +159,8 @@ export function ZodiacConstellation({
             cx={110}
             cy={70}
             r={62}
-            stroke="rgba(160, 169, 209, 0.2)"
+            stroke={isLight ? theme.accent : 'rgba(160, 169, 209, 0.2)'}
+            strokeOpacity={isLight ? 0.22 : 1}
             strokeWidth={1.5}
             strokeDasharray="4 6"
             fill="none"
@@ -140,8 +173,9 @@ export function ZodiacConstellation({
               x2={data.stars[b].x}
               y2={data.stars[b].y}
               stroke={theme.accent}
-              strokeOpacity={0.68}
-              strokeWidth={2.4}
+              strokeOpacity={isLight ? 0.8 : 0.68}
+              strokeWidth={isLight ? 2.6 : 2.4}
+              strokeLinecap="round"
             />
           ))}
           {data.stars.map((star, idx) => (
@@ -151,9 +185,14 @@ export function ZodiacConstellation({
                 cy={star.y}
                 r={star.r * 2.5}
                 fill={theme.accent}
-                fillOpacity={0.24}
+                fillOpacity={isLight ? 0.2 : 0.24}
               />
-              <Circle cx={star.x} cy={star.y} r={star.r * 1.15} fill="#F7F8FC" />
+              <Circle
+                cx={star.x}
+                cy={star.y}
+                r={star.r * 1.15}
+                fill={isLight ? theme.accent : '#F7F8FC'}
+              />
             </React.Fragment>
           ))}
         </Svg>
@@ -164,7 +203,9 @@ export function ZodiacConstellation({
           <Text style={[styles.captionTitle, { color: theme.accent }]} numberOfLines={1}>
             {signName} Constellation
           </Text>
-          {dateRange ? <Text style={styles.captionDate}>{dateRange}</Text> : null}
+          {dateRange ? (
+            <Text style={[styles.captionDate, { color: ink.secondary }]}>{dateRange}</Text>
+          ) : null}
         </View>
       ) : null}
     </LinearGradient>
@@ -180,8 +221,6 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     borderRadius: 14,
-    borderWidth: 1,
-    borderColor: 'rgba(245, 196, 81, 0.25)',
     paddingHorizontal: 12,
     paddingVertical: 6,
     gap: 12,

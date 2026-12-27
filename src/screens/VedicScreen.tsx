@@ -233,7 +233,7 @@ const styles = StyleSheet.create({
   },
   container: {
     padding: 20,
-    paddingBottom: 36,
+    paddingBottom: 104,
     gap: 18,
   },
   header: {
@@ -254,8 +254,6 @@ const styles = StyleSheet.create({
   },
   guestCard: {
     backgroundColor: COLORS.surface,
-    borderWidth: 1,
-    borderColor: COLORS.border,
     borderRadius: 18,
     padding: 20,
     gap: 12,
@@ -274,8 +272,6 @@ const styles = StyleSheet.create({
   },
   centerBox: {
     backgroundColor: COLORS.surface,
-    borderWidth: 1,
-    borderColor: COLORS.border,
     borderRadius: 18,
     padding: 32,
     alignItems: 'center',
@@ -287,8 +283,6 @@ const styles = StyleSheet.create({
   },
   errorCard: {
     backgroundColor: COLORS.surface,
-    borderWidth: 1,
-    borderColor: 'rgba(248, 113, 113, 0.35)',
     borderRadius: 18,
     padding: 24,
     alignItems: 'center',

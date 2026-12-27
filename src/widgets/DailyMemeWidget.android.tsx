@@ -17,7 +17,7 @@ const DailyMemeWidget = createWidget<DailyMemeWidgetProps>(
     'widget';
     const title = props?.title || 'Loading today’s astrology meme...';
     const signName = props?.signName || 'AstroDrop';
-    const credit = props?.credit || 'via r/astrologymemes';
+    const credit = props?.credit || 'Source: r/astrologymemes';
     const imageUri = props?.imageUri || '';
 
     return (
@@ -119,7 +119,7 @@ const DailyMemeWidget = createWidget<DailyMemeWidgetProps>(
   {
     title: 'Loading today’s astrology meme...',
     signName: 'AstroDrop',
-    credit: 'via r/astrologymemes',
+    credit: 'Source: r/astrologymemes',
     imageUri: '',
     deepLinkUrl: 'astrodrop://today?from=meme_widget',
   }

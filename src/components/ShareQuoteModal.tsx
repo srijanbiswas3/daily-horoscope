@@ -17,7 +17,6 @@ import Svg, { Circle } from 'react-native-svg';
 import { trackEvent } from '../services/analyticsService';
 import {
   COLORS,
-  COSMIC_THEME_LIST,
   CosmicThemeId,
 } from '../theme/colors';
 import { FONTS } from '../theme/fonts';
@@ -72,13 +71,16 @@ export function ShareQuoteModal({
   quote,
   onClose,
 }: ShareQuoteModalProps) {
-  const { themeId: appThemeId } = useCosmicTheme();
+  const { themeId: appThemeId, availableThemes } = useCosmicTheme();
   const [selectedThemeId, setSelectedThemeId] = useState<CosmicThemeId>(appThemeId);
   useEffect(() => {
     if (visible) {
-      setSelectedThemeId(appThemeId);
+      const allowed = availableThemes.some((t) => t.id === appThemeId)
+        ? appThemeId
+        : availableThemes[0]?.id ?? 'nebula_aurora';
+      setSelectedThemeId(allowed);
     }
-  }, [visible, appThemeId]);
+  }, [visible, appThemeId, availableThemes]);
   const [showQuestion, setShowQuestion] = useState(true);
   const [showName, setShowName] = useState(true);
   const [cleanMode, setCleanMode] = useState(false);
@@ -88,9 +90,9 @@ export function ShareQuoteModal({
 
   const activeTheme = useMemo(
     () =>
-      COSMIC_THEME_LIST.find((t) => t.id === selectedThemeId) ??
-      COSMIC_THEME_LIST[0],
-    [selectedThemeId]
+      availableThemes.find((t) => t.id === selectedThemeId) ??
+      availableThemes[0],
+    [availableThemes, selectedThemeId]
   );
 
   if (!quote) return null;
@@ -386,7 +388,7 @@ export function ShareQuoteModal({
           ) : (
             <View style={styles.controls}>
               <View style={styles.styleRow}>
-                {COSMIC_THEME_LIST.map((item) => {
+                {availableThemes.map((item) => {
                   const active = item.id === selectedThemeId;
                   return (
                     <Pressable

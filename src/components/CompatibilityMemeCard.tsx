@@ -255,7 +255,7 @@ export function CompatibilityMemeCard({
               accessibilityLabel={`View source post on r/${meme.subreddit}`}
               onPress={() => Linking.openURL(meme.postLink).catch(() => {})}
             >
-              <Text style={[styles.creditText, { color: ink.muted }]}>{`r/${meme.subreddit} · u/${meme.author}`}</Text>
+              <Text style={[styles.creditText, { color: ink.muted }]}>{`Source: r/${meme.subreddit} · u/${meme.author}`}</Text>
             </Pressable>
             <Pressable
               accessibilityRole="button"

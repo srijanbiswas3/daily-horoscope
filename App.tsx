@@ -11,14 +11,18 @@ import {
 } from '@expo-google-fonts/plus-jakarta-sans';
 import { Ionicons } from '@expo/vector-icons';
 import { useFonts } from 'expo-font';
+import { LinearGradient } from 'expo-linear-gradient';
 import { StatusBar } from 'expo-status-bar';
 import React, { useCallback, useEffect, useRef, useState } from 'react';
 import {
   Animated,
   AppState,
   BackHandler,
+  Dimensions,
+  LayoutChangeEvent,
   Linking,
   Modal,
+  PanResponder,
   Platform,
   Pressable,
   StatusBar as RNStatusBar,
@@ -35,6 +39,7 @@ import { PeacefulTabPane } from './src/components/MotionPrimitives';
 import { CosmicBackdrop } from './src/components/CosmicBackdrop';
 import { PaywallModal } from './src/components/PaywallModal';
 import { syncNativeWidgetFromStorage } from './src/services/widgetService';
+import { ensureDefaultDailyReminder } from './src/services/notificationService';
 import { AstrologyProvider } from './src/context/AstrologyContext';
 import { LanguageProvider, useLanguage } from './src/context/LanguageContext';
 import { getSupabaseClient, isSupabaseConfigured } from './src/lib/supabase';
@@ -74,6 +79,8 @@ import { ThemeProvider, useCosmicTheme } from './src/theme/ThemeContext';
 
 type TabKey = 'today' | 'ask' | 'vedic' | 'explore' | 'profile';
 
+const TAB_ORDER: readonly TabKey[] = ['today', 'ask', 'vedic', 'explore', 'profile'];
+
 export default function App() {
   const [profile, setProfile] = useState<UserProfile | null>(null);
   const [userId, setUserId] = useState<string | null>(null);
@@ -82,6 +89,11 @@ export default function App() {
   const [tokensBalance, setTokensBalance] = useState<number>(0);
   const [currentStreak, setCurrentStreak] = useState<number>(0);
   const [showPaywallModal, setShowPaywallModal] = useState(false);
+  const [paywallMode, setPaywallMode] = useState<'store' | 'tokens'>('store');
+  const openPaywall = useCallback((mode: 'store' | 'tokens' = 'store') => {
+    setPaywallMode(mode);
+    setShowPaywallModal(true);
+  }, []);
   const [showOnboardingModal, setShowOnboardingModal] = useState(false);
   const [showAuthModal, setShowAuthModal] = useState(false);
   const [pendingPaywallAfterAuth, setPendingPaywallAfterAuth] = useState(false);
@@ -92,6 +104,9 @@ export default function App() {
   const autoTourCheckedRef = useRef(false);
   const [initializing, setInitializing] = useState(true);
   const [activeTab, setActiveTab] = useState<TabKey>('today');
+  const [tabDirection, setTabDirection] = useState<-1 | 0 | 1>(0);
+  const activeTabRef = useRef<TabKey>('today');
+  const dragX = useRef(new Animated.Value(0)).current;
   const [dailyReadingText, setDailyReadingText] = useState<string>('');
   const [statsRefreshNonce, setStatsRefreshNonce] = useState<number>(0);
   const [visitedTabs, setVisitedTabs] = useState<Record<TabKey, boolean>>({
@@ -101,6 +116,11 @@ export default function App() {
     explore: false,
     profile: false,
   });
+
+  useEffect(() => {
+    if (!profile?.dob) return;
+    ensureDefaultDailyReminder().catch(() => {});
+  }, [profile?.dob]);
 
   useEffect(() => {
     if (Platform.OS === 'web' && typeof document !== 'undefined') {
@@ -116,9 +136,74 @@ export default function App() {
   }, []);
 
   const handleSelectTab = useCallback((tab: TabKey) => {
+    const prevIdx = TAB_ORDER.indexOf(activeTabRef.current);
+    const nextIdx = TAB_ORDER.indexOf(tab);
+    if (nextIdx !== prevIdx) {
+      setTabDirection(nextIdx > prevIdx ? 1 : -1);
+    }
+    activeTabRef.current = tab;
     setActiveTab(tab);
     setVisitedTabs((prev) => (prev[tab] ? prev : { ...prev, [tab]: true }));
   }, []);
+
+  const handleSelectTabRef = useRef(handleSelectTab);
+  handleSelectTabRef.current = handleSelectTab;
+
+  const swipeBlockedRef = useRef(false);
+  swipeBlockedRef.current =
+    showPaywallModal || showOnboardingModal || showAuthModal || showAppTour;
+
+  // Reserve outer left/right edges so Android gesture back & iOS edge-swipe never conflict.
+  const EDGE_GUARD_PX = 38;
+
+  const swipePanResponder = useRef(
+    PanResponder.create({
+      onMoveShouldSetPanResponder: (_evt, g) => {
+        if (swipeBlockedRef.current) return false;
+        const winWidth = Dimensions.get('window').width;
+        if (g.x0 < EDGE_GUARD_PX || g.x0 > winWidth - EDGE_GUARD_PX) {
+          return false;
+        }
+        return Math.abs(g.dx) > 24 && Math.abs(g.dx) > Math.abs(g.dy) * 1.7;
+      },
+      onPanResponderTerminationRequest: () => true,
+      onPanResponderMove: (_evt, g) => {
+        const idx = TAB_ORDER.indexOf(activeTabRef.current);
+        const atEdge =
+          (idx === 0 && g.dx > 0) || (idx === TAB_ORDER.length - 1 && g.dx < 0);
+        const factor = atEdge ? 0.14 : 0.3;
+        const clamped = Math.max(-42, Math.min(42, g.dx * factor));
+        dragX.setValue(clamped);
+      },
+      onPanResponderRelease: (_evt, g) => {
+        const idx = TAB_ORDER.indexOf(activeTabRef.current);
+        if ((g.dx < -55 || g.vx < -0.45) && idx < TAB_ORDER.length - 1) {
+          dragX.setValue(0);
+          handleSelectTabRef.current(TAB_ORDER[idx + 1]);
+          return;
+        }
+        if ((g.dx > 55 || g.vx > 0.45) && idx > 0) {
+          dragX.setValue(0);
+          handleSelectTabRef.current(TAB_ORDER[idx - 1]);
+          return;
+        }
+        Animated.spring(dragX, {
+          toValue: 0,
+          damping: 22,
+          stiffness: 260,
+          useNativeDriver: true,
+        }).start();
+      },
+      onPanResponderTerminate: () => {
+        Animated.spring(dragX, {
+          toValue: 0,
+          damping: 22,
+          stiffness: 260,
+          useNativeDriver: true,
+        }).start();
+      },
+    })
+  ).current;
 
   const startAppTour = useCallback(() => {
     setTourStep(0);
@@ -370,7 +455,7 @@ export default function App() {
   return (
     <LanguageProvider>
     <AstrologyProvider>
-    <ThemeProvider>
+    <ThemeProvider isPremium={isPremium}>
       <SafeAreaProvider>
       <ThemedStatusBar />
       <CosmicBackdrop>
@@ -408,9 +493,16 @@ export default function App() {
               </View>
             ) : (
               <View style={styles.appShell}>
-                <View style={styles.screenArea}>
+                <Animated.View
+                  style={[styles.screenArea, { transform: [{ translateX: dragX }] }]}
+                  {...swipePanResponder.panHandlers}
+                >
                   {visitedTabs.today && (
-                    <PeacefulTabPane active={activeTab === 'today'} style={styles.tabPane}>
+                    <PeacefulTabPane
+                      active={activeTab === 'today'}
+                      direction={tabDirection}
+                      style={styles.tabPane}
+                    >
                       <TodayScreen
                         profile={profile}
                         userId={userId}
@@ -426,14 +518,18 @@ export default function App() {
                     </PeacefulTabPane>
                   )}
                   {visitedTabs.ask && (
-                    <PeacefulTabPane active={activeTab === 'ask'} style={styles.tabPane}>
+                    <PeacefulTabPane
+                      active={activeTab === 'ask'}
+                      direction={tabDirection}
+                      style={styles.tabPane}
+                    >
                       <AskScreen
                         profile={profile}
                         userId={userId}
                         tokensBalance={tokensBalance}
                         liveHoroscopeText={dailyReadingText}
                         onSpendToken={handleSpendToken}
-                        onOpenBuyTokens={() => setShowPaywallModal(true)}
+                        onOpenBuyTokens={() => openPaywall('tokens')}
                         onRequestPersonalize={() => setShowOnboardingModal(true)}
                         onRequestAuth={() => setShowAuthModal(true)}
                         onQuestionAsked={() => setStatsRefreshNonce((n) => n + 1)}
@@ -441,7 +537,11 @@ export default function App() {
                     </PeacefulTabPane>
                   )}
                   {visitedTabs.vedic && (
-                    <PeacefulTabPane active={activeTab === 'vedic'} style={styles.tabPane}>
+                    <PeacefulTabPane
+                      active={activeTab === 'vedic'}
+                      direction={tabDirection}
+                      style={styles.tabPane}
+                    >
                       <VedicScreen
                         profile={profile}
                         userId={userId}
@@ -454,7 +554,11 @@ export default function App() {
                     </PeacefulTabPane>
                   )}
                   {visitedTabs.explore && (
-                    <PeacefulTabPane active={activeTab === 'explore'} style={styles.tabPane}>
+                    <PeacefulTabPane
+                      active={activeTab === 'explore'}
+                      direction={tabDirection}
+                      style={styles.tabPane}
+                    >
                       <ExploreScreen
                         userId={userId}
                         userDob={profile?.dob}
@@ -466,7 +570,11 @@ export default function App() {
                     </PeacefulTabPane>
                   )}
                   {visitedTabs.profile && (
-                    <PeacefulTabPane active={activeTab === 'profile'} style={styles.tabPane}>
+                    <PeacefulTabPane
+                      active={activeTab === 'profile'}
+                      direction={tabDirection}
+                      style={styles.tabPane}
+                    >
                       <ProfileScreen
                         profile={profile}
                         userId={userId}
@@ -475,7 +583,8 @@ export default function App() {
                         tokensBalance={tokensBalance}
                         onSpendToken={handleSpendToken}
                         onTokensUpdated={() => loadTokenBalance(userId).then(setTokensBalance)}
-                        onOpenStore={() => setShowPaywallModal(true)}
+                        onOpenStore={() => openPaywall('store')}
+                        onOpenBuyTokens={() => openPaywall('tokens')}
                         onJumpToToday={() => handleSelectTab('today')}
                         onSaveProfile={handleSaveProfile}
                         onAuthChanged={syncSessionAndProfile}
@@ -486,9 +595,12 @@ export default function App() {
                       />
                     </PeacefulTabPane>
                   )}
-                </View>
+                </Animated.View>
 
-                <ThemedTabBar>
+                <ThemedTabBar
+                  activeIndex={Math.max(0, TAB_ORDER.indexOf(activeTab))}
+                  tabCount={TAB_ORDER.length}
+                >
                   <TabButton
                     tabKey="today"
                     label="Today"
@@ -547,6 +659,7 @@ export default function App() {
 
           <PaywallModal
             visible={showPaywallModal}
+            initialMode={paywallMode}
             currentPlan={planTier}
             tokensBalance={tokensBalance}
             currentStreak={currentStreak}
@@ -644,30 +757,125 @@ function ThemedSplashPun({ text }: { text: string }) {
   return <Text style={[styles.splashPunText, { color: ink.secondary }]}>{text}</Text>;
 }
 
-function ThemedTabBar({ children }: { children: React.ReactNode }) {
+function ThemedTabBar({
+  activeIndex,
+  tabCount,
+  children,
+}: {
+  activeIndex: number;
+  tabCount: number;
+  children: React.ReactNode;
+}) {
   const { theme } = useCosmicTheme();
   const ink = getThemeInk(theme);
+  const [barWidth, setBarWidth] = useState(0);
+  const slideAnim = useRef(new Animated.Value(activeIndex)).current;
+  const mountedRef = useRef(false);
+
+  useEffect(() => {
+    if (!mountedRef.current) {
+      mountedRef.current = true;
+      slideAnim.setValue(activeIndex);
+      return;
+    }
+    Animated.spring(slideAnim, {
+      toValue: activeIndex,
+      damping: 20,
+      stiffness: 260,
+      mass: 0.78,
+      useNativeDriver: true,
+    }).start();
+  }, [activeIndex, slideAnim]);
+
+  const padH = ink.isGlass ? 8 : 4;
+  const segWidth = barWidth / Math.max(1, tabCount);
+  const translateX = slideAnim.interpolate({
+    inputRange: Array.from({ length: tabCount }, (_, i) => i),
+    outputRange: Array.from({ length: tabCount }, (_, i) => i * segWidth),
+    extrapolate: 'clamp',
+  });
+
+  const handleLayout = (e: LayoutChangeEvent) => {
+    const w = e.nativeEvent.layout.width;
+    if (w > 0 && Math.abs(w - barWidth) > 0.5) {
+      setBarWidth(w);
+    }
+  };
+
   return (
-    <LiquidGlassSurface
-      interactive
-      intensity={75}
-      style={[
-        styles.tabBar,
-        { backgroundColor: ink.tabBarBg, borderTopColor: ink.tabBarBorder },
-        ink.isGlass && {
-          marginHorizontal: 14,
-          marginBottom: 10,
-          borderRadius: 999,
-          borderWidth: 1,
-          borderColor: 'rgba(255,255,255,0.85)',
-          paddingHorizontal: 8,
-          backgroundColor: 'rgba(255, 255, 255, 0.24)',
-        },
-      ]}
-      accessibilityRole="tablist"
-    >
-      {children}
-    </LiquidGlassSurface>
+    <View pointerEvents="box-none" style={styles.tabDock}>
+      {/* Soft progressive blur + fade scrim so scrolling content melts gently behind the tab bar */}
+      <View
+        pointerEvents="none"
+        style={[
+          styles.tabFadeScrim,
+          Platform.OS === 'web' &&
+            ({
+              backdropFilter: 'blur(14px)',
+              WebkitBackdropFilter: 'blur(14px)',
+              maskImage:
+                'linear-gradient(to bottom, rgba(0,0,0,0) 0%, rgba(0,0,0,0.72) 52%, rgba(0,0,0,1) 100%)',
+              WebkitMaskImage:
+                'linear-gradient(to bottom, rgba(0,0,0,0) 0%, rgba(0,0,0,0.72) 52%, rgba(0,0,0,1) 100%)',
+            } as object),
+        ]}
+      >
+        <LinearGradient
+          colors={[
+            'transparent',
+            ink.isLight ? 'rgba(255, 252, 248, 0.45)' : 'rgba(9, 7, 26, 0.45)',
+            ink.isLight ? 'rgba(255, 252, 248, 0.78)' : 'rgba(9, 7, 26, 0.78)',
+          ]}
+          locations={[0, 0.55, 1]}
+          style={StyleSheet.absoluteFill}
+        />
+      </View>
+
+      <LiquidGlassSurface
+        interactive
+        intensity={75}
+        style={[
+          styles.tabBar,
+          {
+            backgroundColor: ink.tabBarBg,
+            paddingHorizontal: padH,
+          },
+          ink.isGlass && {
+            marginHorizontal: 14,
+            marginBottom: 10,
+            borderRadius: 999,
+            borderWidth: 0,
+            borderTopWidth: 0,
+            paddingHorizontal: 8,
+            backgroundColor: ink.isLight
+              ? 'rgba(255, 255, 255, 0.24)'
+              : 'rgba(16, 18, 44, 0.42)',
+          },
+        ]}
+        accessibilityRole="tablist"
+      >
+        <View onLayout={handleLayout} style={styles.tabBarInner}>
+          {segWidth > 0 ? (
+            <Animated.View
+              pointerEvents="none"
+              style={[
+                styles.tabActivePill,
+                {
+                  width: segWidth,
+                  backgroundColor: ink.isGlass
+                    ? ink.isLight
+                      ? 'rgba(255, 255, 255, 0.56)'
+                      : 'rgba(255, 255, 255, 0.14)'
+                    : theme.accentSoft,
+                  transform: [{ translateX }],
+                },
+              ]}
+            />
+          ) : null}
+          {children}
+        </View>
+      </LiquidGlassSurface>
+    </View>
   );
 }
 
@@ -781,9 +989,11 @@ const styles = StyleSheet.create({
   },
   appShell: {
     flex: 1,
+    overflow: 'hidden',
   },
   screenArea: {
     flex: 1,
+    overflow: 'hidden',
   },
   tabPane: {
     flex: 1,
@@ -791,21 +1001,47 @@ const styles = StyleSheet.create({
   tabPaneHidden: {
     display: 'none',
   },
+  tabDock: {
+    position: 'absolute',
+    left: 0,
+    right: 0,
+    bottom: 0,
+    justifyContent: 'flex-end',
+  },
+  tabFadeScrim: {
+    position: 'absolute',
+    left: 0,
+    right: 0,
+    bottom: 0,
+    height: 112,
+  },
   tabBar: {
     flexDirection: 'row',
     backgroundColor: COLORS.surface,
-    borderTopWidth: 1,
-    borderTopColor: COLORS.border,
-    paddingTop: 6,
-    paddingBottom: 6,
-    minHeight: 56,
+    paddingTop: 5,
+    paddingBottom: 5,
+    minHeight: 58,
+  },
+  tabBarInner: {
+    flex: 1,
+    flexDirection: 'row',
+    alignItems: 'center',
+    position: 'relative',
+  },
+  tabActivePill: {
+    position: 'absolute',
+    top: 2,
+    bottom: 2,
+    left: 0,
+    borderRadius: 999,
   },
   tabBtn: {
     flex: 1,
     alignItems: 'center',
     justifyContent: 'center',
     gap: 3,
-    minHeight: 44,
+    minHeight: 46,
+    zIndex: 1,
   },
   tabLabel: {
     fontSize: 11,

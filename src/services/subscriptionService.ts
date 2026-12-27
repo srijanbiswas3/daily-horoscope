@@ -10,11 +10,13 @@ const SIGNUP_BONUS_CLAIMED_PREFIX = 'daily_horoscope_signup_bonus_claimed_v1:';
 const GUEST_STARTER_TOKENS = 0;
 const SIGNUP_BONUS_TOKENS = 15;
 export const TOKEN_COST_PER_QUESTION = 5;
+export const DOB_CHANGE_TOKEN_COST = 5;
 
 export type TokenUnlockFeature =
   | 'ai_question'
   | 'compatibility_match'
   | 'dosha_reveal'
+  | 'dob_change'
   | 'theme';
 
 export function isDevMode(): boolean {

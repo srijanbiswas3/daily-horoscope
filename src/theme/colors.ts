@@ -13,8 +13,8 @@ export const COLORS = {
   success: '#5AD19A',
 } as const;
 
-// Flip to `false` to disable the experimental Liquid Glass theme app-wide.
-export const ENABLE_EXPERIMENTAL_LIQUID_GLASS = true;
+// Glass is now a universal toggle (`glassMode`) in Profile -> Theme rather than a standalone theme slot.
+export const ENABLE_EXPERIMENTAL_LIQUID_GLASS = false;
 
 export type CosmicThemeId =
   | 'nebula_aurora'
@@ -187,24 +187,23 @@ export const COSMIC_THEME_LIST: CosmicTheme[] = [
 
 export function getGlassCardStyle(theme: CosmicTheme, isWeb: boolean): Record<string, unknown> {
   if (!theme.isGlass) return {};
+  const isLight = Boolean(theme.isLight);
   if (isWeb) {
     return {
-      backgroundColor: 'rgba(255, 255, 255, 0.30)',
-      borderColor: 'rgba(255, 255, 255, 0.78)',
-      borderTopColor: 'rgba(255, 255, 255, 0.96)',
-      borderLeftColor: 'rgba(255, 255, 255, 0.88)',
-      backdropFilter: 'blur(28px) saturate(210%)',
-      WebkitBackdropFilter: 'blur(28px) saturate(210%)',
-      boxShadow:
-        'inset 0 1px 0 rgba(255,255,255,0.95), inset 0 -1px 0 rgba(255,255,255,0.28), 0 14px 36px rgba(15, 30, 68, 0.12)',
+      backgroundColor: isLight ? 'rgba(255, 255, 255, 0.30)' : 'rgba(16, 18, 44, 0.36)',
+      borderWidth: 0,
+      backdropFilter: 'blur(26px) saturate(200%)',
+      WebkitBackdropFilter: 'blur(26px) saturate(200%)',
+      boxShadow: isLight
+        ? 'inset 0 1px 0 rgba(255,255,255,0.65), 0 14px 36px rgba(15, 30, 68, 0.12)'
+        : 'inset 0 1px 0 rgba(255,255,255,0.16), 0 14px 36px rgba(0, 0, 0, 0.34)',
     };
   }
   return {
-    backgroundColor: 'rgba(255, 255, 255, 0.38)',
-    borderColor: 'rgba(255, 255, 255, 0.82)',
-    borderTopColor: 'rgba(255, 255, 255, 0.96)',
-    shadowColor: '#0A3B8C',
-    shadowOpacity: 0.14,
+    backgroundColor: isLight ? 'rgba(255, 255, 255, 0.38)' : 'rgba(16, 18, 44, 0.42)',
+    borderWidth: 0,
+    shadowColor: isLight ? '#0A3B8C' : '#000000',
+    shadowOpacity: isLight ? 0.14 : 0.32,
     shadowRadius: 18,
     shadowOffset: { width: 0, height: 8 },
     elevation: 4,
@@ -212,7 +211,7 @@ export function getGlassCardStyle(theme: CosmicTheme, isWeb: boolean): Record<st
 }
 
 export function getThemeInk(theme: CosmicTheme) {
-  if (theme.isGlass) {
+  if (theme.isGlass && theme.isLight) {
     return {
       isLight: true,
       isGlass: true,
@@ -224,15 +223,44 @@ export function getThemeInk(theme: CosmicTheme) {
       surfaceAlt: theme.surfaceAlt,
       border: theme.border,
       subtleBg: 'rgba(255, 255, 255, 0.24)',
-      subtleBorder: 'rgba(255, 255, 255, 0.65)',
-      modalBg: '#D8E7FA',
+      subtleBorder: 'rgba(255, 255, 255, 0.55)',
+      modalBg: theme.id === 'sky_opal' ? '#E4F0FF' : '#F8EFE4',
       backdrop: 'rgba(11, 18, 36, 0.30)',
       cautionBg: 'rgba(245, 158, 11, 0.22)',
       cautionInk: '#78350F',
       chipBg: 'rgba(255, 255, 255, 0.42)',
-      chipBorder: 'rgba(255, 255, 255, 0.78)',
-      tabBarBg: 'rgba(255, 255, 255, 0.38)',
-      tabBarBorder: 'rgba(255, 255, 255, 0.85)',
+      chipBorder: 'rgba(255, 255, 255, 0.72)',
+      tabBarBg: 'rgba(255, 255, 255, 0.34)',
+      tabBarBorder: 'rgba(255, 255, 255, 0.65)',
+    };
+  }
+  if (theme.isGlass && !theme.isLight) {
+    const darkNeutrals: Partial<Record<CosmicThemeId, { secondary: string; muted: string }>> = {
+      aurora_borealis: { secondary: '#C9E7E5', muted: '#9EC5C6' },
+      solar_supernova: { secondary: '#ECD2DC', muted: '#C6A3B2' },
+      midnight_gold: { secondary: '#CFD6EE', muted: '#A3AED4' },
+    };
+    const matched = darkNeutrals[theme.id];
+    return {
+      isLight: false,
+      isGlass: true,
+      primary: COLORS.textPrimary,
+      secondary: matched?.secondary ?? COLORS.textSecondary,
+      muted: matched?.muted ?? COLORS.textMuted,
+      btnInk: theme.bg,
+      surface: theme.surface,
+      surfaceAlt: theme.surfaceAlt,
+      border: theme.border,
+      subtleBg: 'rgba(255, 255, 255, 0.08)',
+      subtleBorder: 'rgba(255, 255, 255, 0.16)',
+      modalBg: theme.bg,
+      backdrop: 'rgba(4, 3, 14, 0.68)',
+      cautionBg: 'rgba(251, 191, 36, 0.16)',
+      cautionInk: '#FDE68A',
+      chipBg: 'rgba(255, 255, 255, 0.12)',
+      chipBorder: 'rgba(255, 255, 255, 0.22)',
+      tabBarBg: 'rgba(16, 18, 44, 0.42)',
+      tabBarBorder: 'rgba(255, 255, 255, 0.18)',
     };
   }
   if (theme.isLight) {

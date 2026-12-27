@@ -1,7 +1,7 @@
 import DateTimePicker, { DateTimePickerEvent } from '@react-native-community/datetimepicker';
 import { Ionicons } from '@expo/vector-icons';
 import React, { useMemo, useState } from 'react';
-import { Platform, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { Modal, Platform, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { COLORS, CosmicTheme, getThemeInk } from '../theme/colors';
 import { useLanguage } from '../context/LanguageContext';
 import { useCosmicTheme } from '../theme/ThemeContext';
@@ -12,6 +12,7 @@ interface DobFieldProps {
   onChangeIso: (nextIso: string) => void;
   label?: string;
   placeholder?: string;
+  compact?: boolean;
 }
 
 const MONTHS = [
@@ -36,6 +37,7 @@ export function DobField({
   onChangeIso,
   label: customLabel,
   placeholder: customPlaceholder,
+  compact = false,
 }: DobFieldProps) {
   const { theme } = useCosmicTheme();
   const ink = getThemeInk(theme);
@@ -119,19 +121,183 @@ export function DobField({
     setShowPicker((prev) => !prev);
   };
 
+  const formatCompactDate = (date: Date) =>
+    date.toLocaleDateString('en-GB', {
+      day: '2-digit',
+      month: 'short',
+      year: 'numeric',
+    });
+
   if (Platform.OS === 'web') {
     const isLight = Boolean(theme.isLight);
     const fieldInk = isLight ? '#1E1633' : COLORS.textPrimary;
     const fieldMuted = isLight ? '#5B5272' : COLORS.textMuted;
     const btnInk = isLight ? '#FFFFFF' : theme.bg;
+    const calendarContent = (
+      <View
+        style={[
+          styles.webCalendarCard,
+          { backgroundColor: ink.modalBg, borderColor: theme.accentBorder },
+          compact && styles.webCalendarModalCard,
+        ]}
+      >
+        <View style={styles.calHeader}>
+          <Pressable
+            accessibilityRole="button"
+            accessibilityLabel="Previous month"
+            style={[styles.navIconBtn, { borderColor: theme.border }]}
+            onPress={() => stepMonth(-1)}
+          >
+            <Ionicons name="chevron-back" size={16} color={theme.accent} />
+          </Pressable>
+
+          <View style={styles.monthYearGroup}>
+            <Text style={[styles.monthLabel, { color: fieldInk }]}>{MONTHS[viewMonth]}</Text>
+            <Pressable
+              accessibilityRole="button"
+              accessibilityLabel="Choose birth year"
+              style={[
+                styles.yearPill,
+                { backgroundColor: theme.accentSoft, borderColor: theme.accentBorder },
+                pickingYear && { backgroundColor: theme.accent },
+              ]}
+              onPress={() => setPickingYear((prev) => !prev)}
+            >
+              <Text
+                style={[
+                  styles.yearPillText,
+                  { color: pickingYear ? btnInk : theme.accent },
+                ]}
+              >
+                {viewYear}
+              </Text>
+              <Ionicons
+                name={pickingYear ? 'chevron-up' : 'chevron-down'}
+                size={13}
+                color={pickingYear ? btnInk : theme.accent}
+              />
+            </Pressable>
+          </View>
+
+          <Pressable
+            accessibilityRole="button"
+            accessibilityLabel="Next month"
+            style={[styles.navIconBtn, { borderColor: theme.border }]}
+            onPress={() => stepMonth(1)}
+          >
+            <Ionicons name="chevron-forward" size={16} color={theme.accent} />
+          </Pressable>
+        </View>
+
+        {pickingYear ? (
+          <ScrollView
+            style={styles.yearScroll}
+            contentContainerStyle={styles.yearGrid}
+            nestedScrollEnabled
+          >
+            {years.map((yr) => {
+              const selected = yr === viewYear;
+              return (
+                <Pressable
+                  key={yr}
+                  accessibilityRole="button"
+                  accessibilityLabel={`Select year ${yr}`}
+                  style={[
+                    styles.yearCell,
+                    selected && { backgroundColor: theme.accent, borderColor: theme.accent },
+                  ]}
+                  onPress={() => {
+                    setViewYear(yr);
+                    setPickingYear(false);
+                  }}
+                >
+                  <Text
+                    style={[
+                      styles.yearCellText,
+                      isLight && !selected && { color: fieldInk },
+                      selected && { color: btnInk, fontWeight: '800' },
+                    ]}
+                  >
+                    {yr}
+                  </Text>
+                </Pressable>
+              );
+            })}
+          </ScrollView>
+        ) : (
+          <>
+            <View style={styles.weekdayRow}>
+              {WEEKDAYS.map((wd) => (
+                <Text key={wd} style={[styles.weekdayText, { color: theme.accent }]}>
+                  {wd}
+                </Text>
+              ))}
+            </View>
+
+            <View style={styles.daysGrid}>
+              {calendarCells.map((day, idx) => {
+                if (!day) {
+                  return <View key={`empty-${idx}`} style={styles.dayCellSpacer} />;
+                }
+                const candidate = new Date(viewYear, viewMonth, day);
+                const isFuture = candidate > maxDate;
+                const candidateIso = toLocalIsoDate(candidate);
+                const isSelected = hasValue && candidateIso === valueIso;
+
+                return (
+                  <Pressable
+                    key={candidateIso}
+                    disabled={isFuture}
+                    accessibilityRole="button"
+                    accessibilityLabel={`Select ${MONTHS[viewMonth]} ${day}, ${viewYear}`}
+                    style={[
+                      styles.dayCell,
+                      isSelected && { backgroundColor: theme.accent },
+                      isFuture && styles.dayCellDisabled,
+                    ]}
+                    onPress={() => {
+                      onChangeIso(candidateIso);
+                      setShowPicker(false);
+                    }}
+                  >
+                    <Text
+                      style={[
+                        styles.dayCellText,
+                        isLight && !isSelected && !isFuture && { color: fieldInk },
+                        isSelected && { color: btnInk, fontWeight: '800' },
+                        isFuture && styles.dayCellTextDisabled,
+                      ]}
+                    >
+                      {day}
+                    </Text>
+                  </Pressable>
+                );
+              })}
+            </View>
+          </>
+        )}
+
+        {compact ? (
+          <Pressable
+            accessibilityRole="button"
+            accessibilityLabel="Close calendar"
+            style={[styles.modalDoneBtn, { borderColor: theme.border, backgroundColor: theme.accentSoft }]}
+            onPress={() => setShowPicker(false)}
+          >
+            <Text style={[styles.modalDoneText, { color: theme.accent }]}>Close</Text>
+          </Pressable>
+        ) : null}
+      </View>
+    );
+
     return (
-      <View style={styles.container}>
-        <Text style={styles.label}>{label}</Text>
+      <View style={[styles.container, compact && styles.compactWrap]}>
+        {!compact ? <Text style={styles.label}>{label}</Text> : null}
         <Pressable
           accessibilityRole="button"
           accessibilityLabel={`${label}: ${hasValue ? formatDisplayDate(pickerDate) : placeholder}`}
           style={({ pressed }) => [
-            styles.button,
+            compact ? styles.compactButton : styles.button,
             {
               backgroundColor: hasValue ? theme.fieldActiveBg : theme.fieldBg,
               borderColor: hasValue ? theme.accentBorder : theme.border,
@@ -140,200 +306,162 @@ export function DobField({
           ]}
           onPress={openPicker}
         >
-          <View
-            style={[
-              styles.iconBadge,
-              { backgroundColor: theme.accentSoft, borderColor: theme.accentBorder },
-            ]}
-          >
-            <Ionicons name="calendar-outline" size={17} color={theme.accent} />
-          </View>
-          <Text
-            style={[
-              styles.valueText,
-              { color: hasValue ? fieldInk : fieldMuted },
-            ]}
-          >
-            {hasValue ? formatDisplayDate(pickerDate) : placeholder}
-          </Text>
-          <Ionicons
-            name={showPicker ? 'chevron-up' : 'chevron-down'}
-            size={16}
-            color={theme.accent}
-          />
+          {compact ? (
+            <>
+              <View style={styles.compactCol}>
+                <Text style={[styles.compactMiniLabel, { color: fieldMuted }]} numberOfLines={1}>
+                  {label}
+                </Text>
+                <View style={styles.compactValueRow}>
+                  <Ionicons name="calendar-outline" size={13} color={theme.accent} />
+                  <Text
+                    style={[
+                      styles.compactValueText,
+                      { color: hasValue ? fieldInk : fieldMuted },
+                    ]}
+                    numberOfLines={1}
+                  >
+                    {hasValue ? formatCompactDate(pickerDate) : 'Select DOB'}
+                  </Text>
+                </View>
+              </View>
+              <Ionicons
+                name={showPicker ? 'chevron-up' : 'chevron-down'}
+                size={14}
+                color={theme.accent}
+              />
+            </>
+          ) : (
+            <>
+              <View
+                style={[
+                  styles.iconBadge,
+                  { backgroundColor: theme.accentSoft, borderColor: theme.accentBorder },
+                ]}
+              >
+                <Ionicons name="calendar-outline" size={17} color={theme.accent} />
+              </View>
+              <Text
+                style={[
+                  styles.valueText,
+                  { color: hasValue ? fieldInk : fieldMuted },
+                ]}
+              >
+                {hasValue ? formatDisplayDate(pickerDate) : placeholder}
+              </Text>
+              <Ionicons
+                name={showPicker ? 'chevron-up' : 'chevron-down'}
+                size={16}
+                color={theme.accent}
+              />
+            </>
+          )}
         </Pressable>
 
         {showPicker ? (
-          <View
-            style={[
-              styles.webCalendarCard,
-              { backgroundColor: theme.fieldBg, borderColor: theme.accentBorder },
-            ]}
-          >
-            <View style={styles.calHeader}>
+          compact ? (
+            <Modal
+              visible
+              transparent
+              animationType="fade"
+              onRequestClose={() => setShowPicker(false)}
+            >
               <Pressable
-                accessibilityRole="button"
-                accessibilityLabel="Previous month"
-                style={[styles.navIconBtn, { borderColor: theme.border }]}
-                onPress={() => stepMonth(-1)}
+                style={[styles.calendarBackdrop, { backgroundColor: ink.backdrop }]}
+                onPress={() => setShowPicker(false)}
               >
-                <Ionicons name="chevron-back" size={16} color={theme.accent} />
-              </Pressable>
-
-              <View style={styles.monthYearGroup}>
-                <Text style={[styles.monthLabel, { color: fieldInk }]}>{MONTHS[viewMonth]}</Text>
-                <Pressable
-                  accessibilityRole="button"
-                  accessibilityLabel="Choose birth year"
-                  style={[
-                    styles.yearPill,
-                    { backgroundColor: theme.accentSoft, borderColor: theme.accentBorder },
-                    pickingYear && { backgroundColor: theme.accent },
-                  ]}
-                  onPress={() => setPickingYear((prev) => !prev)}
-                >
-                  <Text
-                    style={[
-                      styles.yearPillText,
-                      { color: pickingYear ? btnInk : theme.accent },
-                    ]}
-                  >
-                    {viewYear}
-                  </Text>
-                  <Ionicons
-                    name={pickingYear ? 'chevron-up' : 'chevron-down'}
-                    size={13}
-                    color={pickingYear ? btnInk : theme.accent}
-                  />
+                <Pressable style={styles.calendarModalShell} onPress={() => {}}>
+                  {calendarContent}
                 </Pressable>
-              </View>
-
-              <Pressable
-                accessibilityRole="button"
-                accessibilityLabel="Next month"
-                style={[styles.navIconBtn, { borderColor: theme.border }]}
-                onPress={() => stepMonth(1)}
-              >
-                <Ionicons name="chevron-forward" size={16} color={theme.accent} />
               </Pressable>
-            </View>
-
-            {pickingYear ? (
-              <ScrollView
-                style={styles.yearScroll}
-                contentContainerStyle={styles.yearGrid}
-                nestedScrollEnabled
-              >
-                {years.map((yr) => {
-                  const selected = yr === viewYear;
-                  return (
-                    <Pressable
-                      key={yr}
-                      accessibilityRole="button"
-                      accessibilityLabel={`Select year ${yr}`}
-                      style={[
-                        styles.yearCell,
-                        selected && { backgroundColor: theme.accent, borderColor: theme.accent },
-                      ]}
-                      onPress={() => {
-                        setViewYear(yr);
-                        setPickingYear(false);
-                      }}
-                    >
-                      <Text
-                        style={[
-                          styles.yearCellText,
-                          isLight && !selected && { color: fieldInk },
-                          selected && { color: btnInk, fontWeight: '800' },
-                        ]}
-                      >
-                        {yr}
-                      </Text>
-                    </Pressable>
-                  );
-                })}
-              </ScrollView>
-            ) : (
-              <>
-                <View style={styles.weekdayRow}>
-                  {WEEKDAYS.map((wd) => (
-                    <Text key={wd} style={[styles.weekdayText, { color: theme.accent }]}>
-                      {wd}
-                    </Text>
-                  ))}
-                </View>
-
-                <View style={styles.daysGrid}>
-                  {calendarCells.map((day, idx) => {
-                    if (!day) {
-                      return <View key={`empty-${idx}`} style={styles.dayCellSpacer} />;
-                    }
-                    const candidate = new Date(viewYear, viewMonth, day);
-                    const isFuture = candidate > maxDate;
-                    const candidateIso = toLocalIsoDate(candidate);
-                    const isSelected = hasValue && candidateIso === valueIso;
-
-                    return (
-                      <Pressable
-                        key={candidateIso}
-                        disabled={isFuture}
-                        accessibilityRole="button"
-                        accessibilityLabel={`Select ${MONTHS[viewMonth]} ${day}, ${viewYear}`}
-                        style={[
-                          styles.dayCell,
-                          isSelected && { backgroundColor: theme.accent },
-                          isFuture && styles.dayCellDisabled,
-                        ]}
-                        onPress={() => {
-                          onChangeIso(candidateIso);
-                          setShowPicker(false);
-                        }}
-                      >
-                        <Text
-                          style={[
-                            styles.dayCellText,
-                            isLight && !isSelected && !isFuture && { color: fieldInk },
-                            isSelected && { color: btnInk, fontWeight: '800' },
-                            isFuture && styles.dayCellTextDisabled,
-                          ]}
-                        >
-                          {day}
-                        </Text>
-                      </Pressable>
-                    );
-                  })}
-                </View>
-              </>
-            )}
-          </View>
+            </Modal>
+          ) : (
+            calendarContent
+          )
         ) : null}
       </View>
     );
   }
 
   return (
-    <View style={styles.container}>
-      <Text style={styles.label}>{label}</Text>
+    <View style={[styles.container, compact && styles.compactWrap]}>
+      {!compact ? <Text style={styles.label}>{label}</Text> : null}
       <Pressable
         accessibilityRole="button"
         accessibilityLabel={`${label}: ${hasValue ? formatDisplayDate(pickerDate) : placeholder}`}
         style={({ pressed }) => [
-          styles.button,
+          compact ? styles.compactButton : styles.button,
           hasValue && styles.fieldActive,
           pressed && styles.buttonPressed,
         ]}
         onPress={() => setShowPicker((prev) => !prev)}
       >
-        <View style={[styles.iconBadge, { backgroundColor: theme.accentSoft, borderColor: theme.accentBorder }]}>
-          <Ionicons name="calendar-outline" size={17} color={theme.accent} />
-        </View>
-        <Text style={[styles.valueText, !hasValue && styles.placeholderText]}>
-          {hasValue ? formatDisplayDate(pickerDate) : placeholder}
-        </Text>
-        <Ionicons name="chevron-down" size={16} color={theme.accent} />
+        {compact ? (
+          <>
+            <View style={styles.compactCol}>
+              <Text style={styles.compactMiniLabel} numberOfLines={1}>
+                {label}
+              </Text>
+              <View style={styles.compactValueRow}>
+                <Ionicons name="calendar-outline" size={13} color={theme.accent} />
+                <Text
+                  style={[styles.compactValueText, !hasValue && styles.placeholderText]}
+                  numberOfLines={1}
+                >
+                  {hasValue ? formatCompactDate(pickerDate) : 'Select DOB'}
+                </Text>
+              </View>
+            </View>
+            <Ionicons name="chevron-down" size={14} color={theme.accent} />
+          </>
+        ) : (
+          <>
+            <View style={[styles.iconBadge, { backgroundColor: theme.accentSoft, borderColor: theme.accentBorder }]}>
+              <Ionicons name="calendar-outline" size={17} color={theme.accent} />
+            </View>
+            <Text style={[styles.valueText, !hasValue && styles.placeholderText]}>
+              {hasValue ? formatDisplayDate(pickerDate) : placeholder}
+            </Text>
+            <Ionicons name="chevron-down" size={16} color={theme.accent} />
+          </>
+        )}
       </Pressable>
 
-      {showPicker && (
+      {showPicker && compact && Platform.OS === 'ios' ? (
+        <Modal
+          visible
+          transparent
+          animationType="fade"
+          onRequestClose={() => setShowPicker(false)}
+        >
+          <Pressable
+            style={[styles.calendarBackdrop, { backgroundColor: ink.backdrop }]}
+            onPress={() => setShowPicker(false)}
+          >
+            <View style={[styles.pickerContainer, styles.webCalendarModalCard]}>
+              <DateTimePicker
+                value={pickerDate}
+                mode="date"
+                display="spinner"
+                maximumDate={maxDate}
+                minimumDate={minDate}
+                themeVariant={theme.isLight ? 'light' : 'dark'}
+                onChange={handleNativeChange}
+              />
+              <Pressable
+                accessibilityRole="button"
+                accessibilityLabel="Confirm birth date"
+                style={[styles.iosDoneBtn, { backgroundColor: theme.accent }]}
+                onPress={() => setShowPicker(false)}
+              >
+                <Text style={[styles.iosDoneText, { color: theme.isLight ? '#FFFFFF' : theme.bg }]}>
+                  Done
+                </Text>
+              </Pressable>
+            </View>
+          </Pressable>
+        </Modal>
+      ) : showPicker ? (
         <View style={styles.pickerContainer}>
           <DateTimePicker
             value={pickerDate}
@@ -341,7 +469,7 @@ export function DobField({
             display={Platform.OS === 'ios' ? 'spinner' : 'default'}
             maximumDate={maxDate}
             minimumDate={minDate}
-            themeVariant="dark"
+            themeVariant={theme.isLight ? 'light' : 'dark'}
             onChange={handleNativeChange}
           />
           {Platform.OS === 'ios' && (
@@ -355,7 +483,7 @@ export function DobField({
             </Pressable>
           )}
         </View>
-      )}
+      ) : null}
     </View>
   );
 }
@@ -559,6 +687,76 @@ function makeStyles(theme: CosmicTheme, ink: ReturnType<typeof getThemeInk>) {
     color: theme.accent,
     fontWeight: '600',
     fontSize: 15,
+  },
+  compactWrap: {
+    flex: 1,
+    minWidth: 0,
+    gap: 0,
+  },
+  compactButton: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    gap: 4,
+    minHeight: 54,
+    backgroundColor: theme.fieldBg,
+    borderWidth: 1,
+    borderColor: theme.accentBorder,
+    borderRadius: 12,
+    paddingHorizontal: 10,
+    paddingVertical: 8,
+  },
+  compactCol: {
+    flex: 1,
+    minWidth: 0,
+    gap: 2,
+  },
+  compactMiniLabel: {
+    fontSize: 10.5,
+    fontWeight: '600',
+    color: ink.muted,
+    letterSpacing: 0.2,
+  },
+  compactValueRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 4,
+  },
+  compactValueText: {
+    fontSize: 12.5,
+    fontWeight: '700',
+    color: ink.primary,
+    flexShrink: 1,
+  },
+  calendarBackdrop: {
+    flex: 1,
+    alignItems: 'center',
+    justifyContent: 'center',
+    padding: 20,
+  },
+  calendarModalShell: {
+    width: '100%',
+    maxWidth: 360,
+  },
+  webCalendarModalCard: {
+    width: '100%',
+    maxWidth: 360,
+    shadowColor: '#000',
+    shadowOpacity: 0.24,
+    shadowRadius: 20,
+    shadowOffset: { width: 0, height: 10 },
+    elevation: 8,
+  },
+  modalDoneBtn: {
+    minHeight: 38,
+    borderRadius: 10,
+    borderWidth: 1,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  modalDoneText: {
+    fontSize: 13,
+    fontWeight: '700',
   },
   });
 }

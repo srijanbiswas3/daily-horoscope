@@ -1,5 +1,5 @@
 import { Ionicons } from '@expo/vector-icons';
-import React, { useCallback, useEffect, useMemo, useState } from 'react';
+import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
   Platform,
   Pressable,
@@ -14,6 +14,7 @@ import { useLanguage } from '../context/LanguageContext';
 import { getSupabaseClient } from '../lib/supabase';
 import { TOKEN_COST_PER_QUESTION } from '../services/subscriptionService';
 import { getCosmicLoadingPun } from '../utils/loadingPuns';
+import { animateLayoutTransition } from '../utils/motion';
 import { COLORS, getThemeInk } from '../theme/colors';
 import { FONTS } from '../theme/fonts';
 import { useCosmicTheme } from '../theme/ThemeContext';
@@ -137,6 +138,83 @@ const SIGN_PROMPT_POOLS: Record<ZodiacSignId, readonly string[]> = {
   ],
 };
 
+interface ThreadTurn {
+  question: string;
+  answer: string;
+  pun?: string | null;
+}
+
+const FOLLOW_UP_COPY: Record<
+  string,
+  {
+    badge: string;
+    placeholder: string;
+    newTopic: string;
+    suggestions: readonly string[];
+  }
+> = {
+  en: {
+    badge: 'Follow up',
+    placeholder: 'Ask a follow-up question...',
+    newTopic: 'New question',
+    suggestions: [
+      'What should I do next?',
+      'What should I avoid here?',
+      'When is the best timing?',
+    ],
+  },
+  hi: {
+    badge: 'आगे पूछें',
+    placeholder: 'इसी विषय पर अगला सवाल पूछें...',
+    newTopic: 'नया सवाल',
+    suggestions: [
+      'अब अगला कदम क्या हो?',
+      'यहाँ किस बात से बचें?',
+      'सबसे सही समय कब है?',
+    ],
+  },
+  bn: {
+    badge: 'আরও জিজ্ঞাসা',
+    placeholder: 'এই বিষয়ে পরের প্রশ্ন লিখুন...',
+    newTopic: 'নতুন প্রশ্ন',
+    suggestions: [
+      'এখন পরের পদক্ষেপ কী?',
+      'কী এড়িয়ে চলা উচিত?',
+      'সেরা সময় কখন?',
+    ],
+  },
+  mr: {
+    badge: 'पुढे विचारा',
+    placeholder: 'याच विषयावर पुढचा प्रश्न विचारा...',
+    newTopic: 'नवीन प्रश्न',
+    suggestions: [
+      'पुढचे पाऊल काय असावे?',
+      'इथे काय टाळावे?',
+      'योग्य वेळ कधी आहे?',
+    ],
+  },
+  ta: {
+    badge: 'தொடர் கேள்வி',
+    placeholder: 'இதைத் தொடர்ந்து கேளுங்கள்...',
+    newTopic: 'புதிய கேள்வி',
+    suggestions: [
+      'அடுத்து என்ன செய்யலாம்?',
+      'எதைத் தவிர்க்க வேண்டும்?',
+      'சிறந்த நேரம் எப்போது?',
+    ],
+  },
+  gu: {
+    badge: 'વધુ પૂછો',
+    placeholder: 'આ જ વિષય પર આગળનો પ્રશ્ન પૂછો...',
+    newTopic: 'નવો પ્રશ્ન',
+    suggestions: [
+      'હવે આગળનું પગલું શું?',
+      'અહીં શું ટાળવું જોઈએ?',
+      'શ્રેષ્ઠ સમય ક્યારે છે?',
+    ],
+  },
+};
+
 function pickLaunchPrompts(signId: ZodiacSignId): string[] {
   const pool = [...SIGN_PROMPT_POOLS[signId]];
   for (let i = pool.length - 1; i > 0; i -= 1) {
@@ -169,10 +247,13 @@ export function AskStarsCard({
   const [loading, setLoading] = useState(false);
   const [reply, setReply] = useState<AiHoroscopeInsight | null>(null);
   const [activeQuestion, setActiveQuestion] = useState('');
+  const [thread, setThread] = useState<ThreadTurn[]>([]);
   const [error, setError] = useState<string | null>(null);
   const [history, setHistory] = useState<SavedQuestionItem[]>([]);
   const [showHistory, setShowHistory] = useState(false);
   const [shareQuote, setShareQuote] = useState<ShareQuoteData | null>(null);
+  const inputRef = useRef<React.ComponentRef<typeof TextInput> | null>(null);
+  const followUpCopy = FOLLOW_UP_COPY[language] ?? FOLLOW_UP_COPY.en;
   const quickPrompts = useMemo(() => pickLaunchPrompts(sign.id), [sign.id]);
 
   const loadHistory = useCallback(async () => {
@@ -214,25 +295,48 @@ export function AskStarsCard({
     ? (reply.answer || reply.vibeCheck || '').trim()
     : '';
   const displayedHistory = useMemo(() => {
-    if (!activeAnswerText) return history.slice(0, 5);
+    const threadQuestions = new Set(thread.map((tItem) => tItem.question.trim().toLowerCase()));
+    if (!activeAnswerText && threadQuestions.size === 0) return history.slice(0, 5);
     const activeQ = activeQuestion.trim().toLowerCase();
-    let skipped = false;
     return history
       .filter((item) => {
-        if (
-          !skipped &&
-          item.answer.trim() === activeAnswerText &&
-          (!activeQ || item.question.trim().toLowerCase() === activeQ)
-        ) {
-          skipped = true;
+        const qNorm = item.question.trim().toLowerCase();
+        if (threadQuestions.has(qNorm)) return false;
+        if (activeAnswerText && item.answer.trim() === activeAnswerText && (!activeQ || qNorm === activeQ)) {
           return false;
         }
         return true;
       })
       .slice(0, 5);
-  }, [history, activeAnswerText, activeQuestion]);
+  }, [history, thread, activeAnswerText, activeQuestion]);
 
-  const submitQuestion = async (promptText: string) => {
+  const startNewTopic = () => {
+    animateLayoutTransition();
+    setThread([]);
+    setReply(null);
+    setActiveQuestion('');
+    setQuestion('');
+    setError(null);
+  };
+
+  const continueFromHistory = (item: SavedQuestionItem) => {
+    animateLayoutTransition();
+    setThread([
+      {
+        question: item.question,
+        answer: item.answer,
+        pun: item.pun ?? null,
+      },
+    ]);
+    setReply({ aiConfigured: true, answer: item.answer, pun: item.pun ?? undefined });
+    setActiveQuestion(item.question);
+    setQuestion('');
+    setShowHistory(false);
+    setError(null);
+    setTimeout(() => inputRef.current?.focus(), 60);
+  };
+
+  const submitQuestion = async (promptText: string, asNewTopic = false) => {
     const trimmed = promptText.trim();
     if (!trimmed || loading) return;
 
@@ -247,6 +351,15 @@ export function AskStarsCard({
       onOpenBuyTokens();
       return;
     }
+
+    const baseThread = asNewTopic ? [] : thread;
+    const followUpContext =
+      baseThread.length > 0
+        ? baseThread.slice(-3).map((turn) => ({
+            question: turn.question,
+            answer: turn.answer,
+          }))
+        : undefined;
 
     setQuestion(trimmed);
     setLoading(true);
@@ -267,6 +380,7 @@ export function AskStarsCard({
         destinyNumber: destiny.number,
         liveHoroscopeText,
         question: trimmed,
+        followUpContext,
       });
       if (res.aiConfigured) {
         if (typeof res.tokensRemaining !== 'number') {
@@ -277,7 +391,14 @@ export function AskStarsCard({
             return;
           }
         }
+        const answerText = (res.answer || res.vibeCheck || '').trim();
+        animateLayoutTransition();
+        setThread([
+          ...baseThread,
+          { question: trimmed, answer: answerText, pun: res.pun ?? null },
+        ]);
         setActiveQuestion(trimmed);
+        setQuestion('');
         setReply(res);
         onQuestionAsked();
         void loadHistory();
@@ -319,7 +440,11 @@ export function AskStarsCard({
       style={[
         styles.card,
         {
-          backgroundColor: ink.isGlass ? 'rgba(255,255,255,0.22)' : ink.surface,
+          backgroundColor: ink.isGlass
+            ? ink.isLight
+              ? 'rgba(255,255,255,0.22)'
+              : 'rgba(16,18,44,0.34)'
+            : ink.surface,
           borderColor: ink.border,
         },
       ]}
@@ -373,22 +498,45 @@ export function AskStarsCard({
             : `${questionsRemaining} question${questionsRemaining === 1 ? '' : 's'} remaining · ${tokensBalance} tokens (5 per question)`}
       </Text>
 
-      <View style={styles.chipsRow}>
-        {t.askStars.chips.map((chip) => (
+      {thread.length === 0 ? (
+        <View style={styles.chipsRow}>
+          {t.askStars.chips.map((chip) => (
+            <Pressable
+              key={chip}
+              accessibilityRole="button"
+              accessibilityLabel={`Ask: ${chip}`}
+              style={[styles.chip, { backgroundColor: ink.surfaceAlt, borderColor: ink.border }]}
+              onPress={() => submitQuestion(chip, true)}
+            >
+              <Text style={[styles.chipText, { color: ink.secondary }]}>{chip}</Text>
+            </Pressable>
+          ))}
+        </View>
+      ) : (
+        <View style={styles.threadHeaderRow}>
+          <View style={[styles.followUpBadge, { backgroundColor: theme.accentSoft, borderColor: theme.accentBorder }]}>
+            <Ionicons name="return-down-forward-outline" size={13} color={theme.accent} />
+            <Text style={[styles.followUpBadgeText, { color: theme.accent }]}>
+              {followUpCopy.badge} · {thread.length}
+            </Text>
+          </View>
           <Pressable
-            key={chip}
             accessibilityRole="button"
-            accessibilityLabel={`Ask: ${chip}`}
-            style={[styles.chip, { backgroundColor: ink.surfaceAlt, borderColor: ink.border }]}
-            onPress={() => submitQuestion(chip)}
+            accessibilityLabel="Start a new question topic"
+            style={[styles.newTopicBtn, { borderColor: ink.border, backgroundColor: ink.surfaceAlt }]}
+            onPress={startNewTopic}
           >
-            <Text style={[styles.chipText, { color: ink.secondary }]}>{chip}</Text>
+            <Ionicons name="add-circle-outline" size={14} color={ink.secondary} />
+            <Text style={[styles.newTopicText, { color: ink.secondary }]}>
+              {followUpCopy.newTopic}
+            </Text>
           </Pressable>
-        ))}
-      </View>
+        </View>
+      )}
 
       <View style={styles.inputRow}>
         <TextInput
+          ref={inputRef}
           style={[
             styles.input,
             {
@@ -397,8 +545,10 @@ export function AskStarsCard({
               color: ink.primary,
             },
           ]}
-          accessibilityLabel="Ask a question about your day"
-          placeholder={t.askStars.placeholder}
+          accessibilityLabel={
+            thread.length > 0 ? 'Ask a follow-up question' : 'Ask a question about your day'
+          }
+          placeholder={thread.length > 0 ? followUpCopy.placeholder : t.askStars.placeholder}
           placeholderTextColor={ink.muted}
           maxLength={280}
           value={question}
@@ -439,34 +589,72 @@ export function AskStarsCard({
         </View>
       ) : null}
 
-      {reply && reply.aiConfigured && (reply.answer || reply.vibeCheck) ? (
-        <View style={[styles.replyBox, { backgroundColor: ink.surfaceAlt }]}>
-          <Text style={[styles.replyText, { color: ink.primary }]}>{reply.answer || reply.vibeCheck}</Text>
-          {reply.pun ? <Text style={[styles.punText, { color: theme.accent }]}>✨ {reply.pun}</Text> : null}
-          <Pressable
-            accessibilityRole="button"
-            accessibilityLabel="Share this quote as a social card"
-            style={[
-              styles.shareQuoteBtn,
-              {
-                borderColor: theme.accentBorder,
-                backgroundColor: theme.accentSoft,
-              },
-            ]}
-            onPress={() =>
-              setShareQuote({
-                question: activeQuestion || question.trim(),
-                answer: (reply.answer || reply.vibeCheck || '').trim(),
-                pun: reply.pun ?? null,
-                signId: sign.id,
-                signName: sign.name,
-                signSymbol: sign.symbol,
-                userName: name,
-              })
-            }
-          >
-            <Ionicons name="share-social-outline" size={16} color={theme.accent} />
-          </Pressable>
+      {thread.length > 0 ? (
+        <View style={styles.threadList}>
+          {thread.map((turn, idx) => (
+            <View
+              key={`${turn.question}-${idx}`}
+              style={[
+                styles.replyBox,
+                { backgroundColor: ink.surfaceAlt },
+              ]}
+            >
+              <Text style={[styles.threadQuestionLabel, { color: theme.accent }]}>
+                {idx === 0 ? 'Q' : `Follow-up ${idx}`}: {turn.question}
+              </Text>
+              <Text style={[styles.replyText, { color: ink.primary }]}>{turn.answer}</Text>
+              {turn.pun ? (
+                <Text style={[styles.punText, { color: theme.accent }]}>✨ {turn.pun}</Text>
+              ) : null}
+              <Pressable
+                accessibilityRole="button"
+                accessibilityLabel="Share this quote as a social card"
+                style={[
+                  styles.shareQuoteBtn,
+                  {
+                    borderColor: theme.accentBorder,
+                    backgroundColor: theme.accentSoft,
+                  },
+                ]}
+                onPress={() =>
+                  setShareQuote({
+                    question: turn.question,
+                    answer: turn.answer,
+                    pun: turn.pun ?? null,
+                    signId: sign.id,
+                    signName: sign.name,
+                    signSymbol: sign.symbol,
+                    userName: name,
+                  })
+                }
+              >
+                <Ionicons name="share-social-outline" size={16} color={theme.accent} />
+              </Pressable>
+            </View>
+          ))}
+
+          <View style={styles.chipsRow}>
+            {followUpCopy.suggestions.map((chip) => (
+              <Pressable
+                key={chip}
+                accessibilityRole="button"
+                accessibilityLabel={`Follow up: ${chip}`}
+                style={[
+                  styles.chip,
+                  {
+                    backgroundColor: theme.accentSoft,
+                    borderColor: theme.accentBorder,
+                  },
+                ]}
+                disabled={loading}
+                onPress={() => submitQuestion(chip)}
+              >
+                <Text style={[styles.chipText, { color: theme.accent, fontWeight: '600' }]}>
+                  {chip}
+                </Text>
+              </Pressable>
+            ))}
+          </View>
         </View>
       ) : null}
 
@@ -495,6 +683,14 @@ export function AskStarsCard({
                     {item.question}
                   </Text>
                   <View style={styles.historyActions}>
+                    <Pressable
+                      accessibilityRole="button"
+                      accessibilityLabel="Follow up on this saved answer"
+                      onPress={() => continueFromHistory(item)}
+                      hitSlop={8}
+                    >
+                      <Ionicons name="return-down-forward-outline" size={15} color={theme.accent} />
+                    </Pressable>
                     <Pressable
                       accessibilityRole="button"
                       accessibilityLabel="Share saved answer as a card"
@@ -548,8 +744,6 @@ export function AskStarsCard({
 const styles = StyleSheet.create({
   card: {
     backgroundColor: COLORS.surface,
-    borderWidth: 1,
-    borderColor: COLORS.border,
     borderRadius: 18,
     padding: 16,
     gap: 12,
@@ -645,6 +839,46 @@ const styles = StyleSheet.create({
     borderRadius: 12,
     padding: 12,
     gap: 6,
+  },
+  threadHeaderRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    gap: 8,
+  },
+  followUpBadge: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 5,
+    borderWidth: 1,
+    borderRadius: 999,
+    paddingHorizontal: 10,
+    paddingVertical: 5,
+  },
+  followUpBadgeText: {
+    fontSize: 11.5,
+    fontWeight: '700',
+  },
+  newTopicBtn: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 4,
+    borderWidth: 1,
+    borderRadius: 999,
+    paddingHorizontal: 10,
+    paddingVertical: 5,
+  },
+  newTopicText: {
+    fontSize: 11.5,
+    fontWeight: '600',
+  },
+  threadList: {
+    gap: 10,
+  },
+  threadQuestionLabel: {
+    fontSize: 12,
+    fontWeight: '700',
+    lineHeight: 17,
   },
   replyText: {
     fontSize: 14,

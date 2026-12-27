@@ -34,16 +34,43 @@ export function RetentionBar({
       {showStats ? (
         <View style={styles.statsRow}>
           <View style={[styles.statPill, { backgroundColor: ink.surface, borderColor: ink.border }]}>
-            <Text style={[styles.statNumber, { color: theme.accent }]}>🔥 {stats.currentStreak}d</Text>
-            <Text style={[styles.statLabel, { color: ink.muted }]}>{t.retention.streak}</Text>
+            <Text style={[styles.statNumber, { color: theme.accent }]} numberOfLines={1}>
+              🔥 {stats.currentStreak}d
+            </Text>
+            <Text
+              style={[styles.statLabel, { color: ink.muted }]}
+              numberOfLines={1}
+              adjustsFontSizeToFit
+              minimumFontScale={0.8}
+            >
+              {t.retention.streak}
+            </Text>
           </View>
           <View style={[styles.statPill, { backgroundColor: ink.surface, borderColor: ink.border }]}>
-            <Text style={[styles.statNumber, { color: theme.accent }]}>{stats.totalReadingsCount}</Text>
-            <Text style={[styles.statLabel, { color: ink.muted }]}>{t.retention.readings}</Text>
+            <Text style={[styles.statNumber, { color: theme.accent }]} numberOfLines={1}>
+              {stats.totalReadingsCount}
+            </Text>
+            <Text
+              style={[styles.statLabel, { color: ink.muted }]}
+              numberOfLines={1}
+              adjustsFontSizeToFit
+              minimumFontScale={0.8}
+            >
+              {t.retention.readings}
+            </Text>
           </View>
           <View style={[styles.statPill, { backgroundColor: ink.surface, borderColor: ink.border }]}>
-            <Text style={[styles.statNumber, { color: theme.accent }]}>{stats.aiQuestionsCount}</Text>
-            <Text style={[styles.statLabel, { color: ink.muted }]}>{t.retention.questions}</Text>
+            <Text style={[styles.statNumber, { color: theme.accent }]} numberOfLines={1}>
+              {stats.aiQuestionsCount}
+            </Text>
+            <Text
+              style={[styles.statLabel, { color: ink.muted }]}
+              numberOfLines={1}
+              adjustsFontSizeToFit
+              minimumFontScale={0.8}
+            >
+              {t.retention.questions}
+            </Text>
           </View>
         </View>
       ) : null}
@@ -91,33 +118,38 @@ const styles = StyleSheet.create({
   },
   statsRow: {
     flexDirection: 'row',
-    gap: 10,
+    alignItems: 'stretch',
+    gap: 8,
   },
   statPill: {
     flex: 1,
+    minWidth: 0,
     backgroundColor: COLORS.surface,
-    borderWidth: 1,
-    borderColor: COLORS.border,
     borderRadius: 14,
     paddingVertical: 12,
-    paddingHorizontal: 10,
+    paddingHorizontal: 6,
     alignItems: 'center',
-    gap: 2,
+    justifyContent: 'center',
+    gap: 3,
   },
   statNumber: {
     fontSize: 16,
+    lineHeight: 22,
     fontWeight: '700',
     color: COLORS.accent,
+    textAlign: 'center',
+    includeFontPadding: false,
   },
   statLabel: {
-    fontSize: 12,
+    fontSize: 11.5,
+    lineHeight: 16,
     color: COLORS.textMuted,
     fontWeight: '500',
+    textAlign: 'center',
+    includeFontPadding: false,
   },
   feedbackCard: {
     backgroundColor: COLORS.surface,
-    borderWidth: 1,
-    borderColor: COLORS.border,
     borderRadius: 14,
     padding: 14,
     gap: 10,
