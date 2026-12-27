@@ -17,6 +17,7 @@ import { BirthPlaceField } from '../components/BirthPlaceField';
 import { BirthTimeField } from '../components/BirthTimeField';
 import { CosmicTokenIcon } from '../components/CosmicIcons';
 import { DobField } from '../components/DobField';
+import { FeedbackModal } from '../components/FeedbackModal';
 import { InfoTooltipButton } from '../components/InfoTooltipButton';
 import { LegalModal, LegalTab } from '../components/LegalModal';
 import { TokenGuideModal } from '../components/TokenGuideModal';
@@ -123,6 +124,7 @@ export function ProfileScreen({
   const [previewMoon, setPreviewMoon] = useState<PlanetBody | null>(null);
   const [legalTab, setLegalTab] = useState<LegalTab | null>(null);
   const [showTokenGuide, setShowTokenGuide] = useState(false);
+  const [showFeedbackModal, setShowFeedbackModal] = useState(false);
   const [showLanguageDropdown, setShowLanguageDropdown] = useState(false);
   const [userStats, setUserStats] = useState<UserStats>({
     totalReadingsCount: 0,
@@ -307,21 +309,6 @@ export function ProfileScreen({
         ? `Cache cleared (${removedCount} saved item${removedCount === 1 ? '' : 's'} removed).`
         : 'Cache is already clean.'
     );
-  };
-
-  const handleSendFeedback = async () => {
-    const subject = encodeURIComponent('AstroDrop Feedback');
-    const url = `mailto:orbitworks.co@gmail.com?subject=${subject}`;
-    try {
-      const supported = await Linking.canOpenURL(url);
-      if (supported) {
-        await Linking.openURL(url);
-      } else {
-        setStatusMessage('Send feedback anytime to orbitworks.co@gmail.com');
-      }
-    } catch {
-      setStatusMessage('Send feedback anytime to orbitworks.co@gmail.com');
-    }
   };
 
   const handleRateUs = async () => {
@@ -830,6 +817,12 @@ export function ProfileScreen({
         onClose={() => setShowTokenGuide(false)}
         onOpenStore={onOpenStore}
       />
+      <FeedbackModal
+        visible={showFeedbackModal}
+        userId={userId}
+        signId={previewSign?.id ?? null}
+        onClose={() => setShowFeedbackModal(false)}
+      />
 
       <View style={styles.card}>
         <View style={styles.planRow}>
@@ -1000,7 +993,7 @@ export function ProfileScreen({
               <Ionicons name="compass-outline" size={18} color={theme.accent} />
               <View style={styles.menuTextWrap}>
                 <Text style={styles.menuTitle}>Replay Beginner Tutorial</Text>
-                <Text style={styles.menuSub}>Revisit the quick AstroDrop walkthrough</Text>
+                <Text style={styles.menuSub}>Walk through every tab & feature</Text>
               </View>
               <Ionicons name="chevron-forward" size={16} color={COLORS.textMuted} />
             </Pressable>
@@ -1010,12 +1003,12 @@ export function ProfileScreen({
             accessibilityRole="button"
             accessibilityLabel="Send feedback"
             style={[styles.menuRow, onReplayTutorial && styles.menuRowBorder]}
-            onPress={() => void handleSendFeedback()}
+            onPress={() => setShowFeedbackModal(true)}
           >
             <Ionicons name="chatbubble-ellipses-outline" size={18} color={theme.accent} />
             <View style={styles.menuTextWrap}>
               <Text style={styles.menuTitle}>Feedback</Text>
-              <Text style={styles.menuSub}>Report a bug or suggest a feature</Text>
+              <Text style={styles.menuSub}>Rate today’s reading or suggest a feature</Text>
             </View>
             <Ionicons name="chevron-forward" size={16} color={COLORS.textMuted} />
           </Pressable>

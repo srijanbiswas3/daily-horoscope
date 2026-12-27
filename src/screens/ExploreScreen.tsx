@@ -1,28 +1,21 @@
 import { Ionicons } from '@expo/vector-icons';
-import React, { useCallback, useEffect, useRef, useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import {
-  Modal,
   Pressable,
   ScrollView,
   StyleSheet,
   Text,
   View,
 } from 'react-native';
-import { getHoroscopeReading } from '../api/horoscopeService';
-import { HoroscopePeriod, HoroscopeReading } from '../api/types';
 import { CompatibilityMemeCard } from '../components/CompatibilityMemeCard';
 import { CosmicTokenIcon } from '../components/CosmicIcons';
 import { DobField } from '../components/DobField';
-import { HoroscopeCard } from '../components/HoroscopeCard';
 import { InfoTooltipButton } from '../components/InfoTooltipButton';
 import {
   ShareCompatibilityData,
   ShareCompatibilityModal,
 } from '../components/ShareCompatibilityModal';
-import { SignBadge } from '../components/SignBadge';
-import { ZodiacConstellation } from '../components/ZodiacConstellation';
 import { ZodiacGlyph } from '../components/ZodiacGlyph';
-import { trackEvent } from '../services/analyticsService';
 import {
   loadUnlockedTargets,
   TokenUnlockFeature,
@@ -52,7 +45,7 @@ import {
   RelationshipType,
 } from '../utils/relationshipContext';
 import { getContextDetails, getContextScore } from '../utils/relationshipDetails';
-import { ORDERED_ZODIAC_SIGNS, ZodiacSignId, ZodiacSignInfo } from '../utils/zodiac';
+import { ORDERED_ZODIAC_SIGNS, ZodiacSignId } from '../utils/zodiac';
 
 interface ExploreScreenProps {
   userId?: string | null;
@@ -82,11 +75,6 @@ export function ExploreScreen({
   const labels = getAstrologyLabels(language);
   const [unlockedPairs, setUnlockedPairs] = useState<string[]>([]);
   const [checkingMatch, setCheckingMatch] = useState(false);
-  const [selectedSign, setSelectedSign] = useState<ZodiacSignInfo | null>(null);
-  const [modalPeriod, setModalPeriod] = useState<HoroscopePeriod>('daily');
-  const [reading, setReading] = useState<HoroscopeReading | null>(null);
-  const [loading, setLoading] = useState(false);
-  const [error, setError] = useState<string | null>(null);
   const [compatMode, setCompatMode] = useState<'zodiac' | 'mulank' | 'kundli'>('zodiac');
   const [relType, setRelType] = useState<RelationshipType>('love');
   const [relStatus, setRelStatus] = useState<AnyRelationshipStatus>(DEFAULT_STATUS_BY_TYPE.love);
@@ -98,7 +86,6 @@ export function ExploreScreen({
   const [genderB, setGenderB] = useState<SignGender>('female');
   const [pickingSlot, setPickingSlot] = useState<'A' | 'B' | null>(null);
   const [shareCompat, setShareCompat] = useState<ShareCompatibilityData | null>(null);
-  const modalScrollRef = useRef<React.ComponentRef<typeof ScrollView>>(null);
 
   useEffect(() => {
     if (userDob) setDobA(userDob);
@@ -186,47 +173,6 @@ export function ExploreScreen({
       .then((list) => setUnlockedPairs(list))
       .catch(() => { });
   }, [userId, isPremium]);
-
-  const openSign = useCallback(
-    async (
-      sign: ZodiacSignInfo,
-      forceRefresh = false,
-      period: HoroscopePeriod = 'daily'
-    ) => {
-      trackEvent('sign_explored', { sign: sign.id, period });
-      setSelectedSign(sign);
-      setModalPeriod(period);
-      setReading(null);
-      setError(null);
-      setLoading(true);
-      setTimeout(() => modalScrollRef.current?.scrollTo({ y: 0, animated: false }), 0);
-
-      try {
-        const data = await getHoroscopeReading(
-          {
-            sign: sign.id,
-            period,
-            day: period === 'daily' ? 'today' : undefined,
-            system,
-            language,
-          },
-          { forceRefresh }
-        );
-        setReading(data);
-      } catch (err) {
-        const msg = err instanceof Error ? err.message : '';
-        const isOffline = /network|timed out|failed to fetch|enotfound|offline/i.test(msg);
-        setError(
-          isOffline
-            ? t.card.loadErrorBody
-            : msg || 'Unable to fetch horoscope.'
-        );
-      } finally {
-        setLoading(false);
-      }
-    },
-    [system, language, t.card.loadErrorBody]
-  );
 
   const activeSlotSign = pickingSlot === 'A' ? signA : signB;
 
@@ -872,10 +818,7 @@ export function ExploreScreen({
                     })
                   }
                 >
-                  <Ionicons name="share-social-outline" size={15} color={theme.accent} />
-                  <Text style={[styles.shareCompatText, { color: theme.accent }]}>
-                    Share Kundli card
-                  </Text>
+                  <Ionicons name="share-social-outline" size={17} color={theme.accent} />
                 </Pressable>
               </>
             ) : (
@@ -1021,12 +964,14 @@ export function ExploreScreen({
                     pairKey: currentPairKey,
                     labelA:
                       compatMode === 'zodiac'
-                        ? `${signObjA?.symbol ?? ''} ${signObjA?.name ?? signA}`.trim()
+                        ? signObjA?.name ?? signA
                         : `${labelPrefix} ${mulankAInfo.number}`,
                     labelB:
                       compatMode === 'zodiac'
-                        ? `${signObjB?.symbol ?? ''} ${signObjB?.name ?? signB}`.trim()
+                        ? signObjB?.name ?? signB
                         : `${labelPrefix} ${mulankBInfo.number}`,
+                    signIdA: compatMode === 'zodiac' ? signA : undefined,
+                    signIdB: compatMode === 'zodiac' ? signB : undefined,
                     score: activeScore,
                     headline: `${relStrings.types[relType]} · ${relStrings.statusLabels[relStatus]}`,
                     strengths: contextVerdict,
@@ -1037,10 +982,7 @@ export function ExploreScreen({
                   });
                 }}
               >
-                <Ionicons name="share-social-outline" size={15} color={theme.accent} />
-                <Text style={[styles.shareCompatText, { color: theme.accent }]}>
-                  Share match card
-                </Text>
+                <Ionicons name="share-social-outline" size={17} color={theme.accent} />
               </Pressable>
 
               <CompatibilityMemeCard
@@ -1155,133 +1097,7 @@ export function ExploreScreen({
             </View>
           )}
         </View>
-
-        <Text style={[styles.sectionHeading, { color: ink.primary }]}>{t.explore.allSignsTitle}</Text>
-        <View style={styles.grid}>
-          {ORDERED_ZODIAC_SIGNS.map((sign) => (
-            <Pressable
-              key={sign.id}
-              accessibilityRole="button"
-              accessibilityLabel={`Read today's horoscope for ${sign.name}`}
-              style={({ pressed }) => [styles.card, pressed && { opacity: 0.85, borderColor: theme.accent }]}
-              onPress={() => openSign(sign)}
-            >
-              <ZodiacConstellation signId={sign.id} compact />
-              <View style={styles.signNameRow}>
-                <ZodiacGlyph signId={sign.id} size={15} color={theme.accent} />
-                <Text style={styles.name}>{sign.name}</Text>
-              </View>
-              <Text style={styles.range}>{sign.dateRange}</Text>
-            </Pressable>
-          ))}
-        </View>
       </ScrollView>
-
-      <Modal
-        visible={selectedSign !== null}
-        animationType="slide"
-        transparent
-        onRequestClose={() => setSelectedSign(null)}
-      >
-        <View style={styles.modalBackdrop}>
-          <View style={styles.modalSheet}>
-            <View style={styles.modalHeader}>
-              {selectedSign ? <SignBadge sign={selectedSign} /> : null}
-              <Pressable
-                accessibilityRole="button"
-                accessibilityLabel="Close sign reading"
-                onPress={() => setSelectedSign(null)}
-                hitSlop={10}
-                style={styles.closeBtn}
-              >
-                <Ionicons name="close" size={22} color={COLORS.textPrimary} />
-              </Pressable>
-            </View>
-
-            <ScrollView
-              ref={modalScrollRef}
-              contentContainerStyle={styles.modalScrollContent}
-              showsVerticalScrollIndicator
-            >
-              {selectedSign ? (
-                <ZodiacConstellation
-                  signId={selectedSign.id}
-                  signName={selectedSign.name}
-                  dateRange={selectedSign.dateRange}
-                />
-              ) : null}
-
-              {selectedSign ? (
-                <Text style={styles.modalMeta}>
-                  {selectedSign.dateRange} · {selectedSign.element} ·{' '}
-                  {language === 'hi'
-                    ? 'स्वामी ग्रह '
-                    : language === 'bn'
-                    ? 'অধিপতি গ্রহ '
-                    : language === 'mr'
-                    ? 'स्वामी ग्रह '
-                    : language === 'ta'
-                    ? 'ஆளும் கிரகம் '
-                    : language === 'gu'
-                    ? 'સ્વામી ગ્રહ '
-                    : 'Ruled by '}
-                  {selectedSign.rulingPlanet}
-                </Text>
-              ) : null}
-
-              <View style={styles.modalTimeframeRow}>
-                {(
-                  [
-                    { period: 'daily', label: t.today.daily },
-                    { period: 'weekly', label: t.today.weekly },
-                    { period: 'monthly', label: t.today.monthly },
-                  ] as const
-                ).map((item) => {
-                  const active = modalPeriod === item.period;
-                  return (
-                    <Pressable
-                      key={item.period}
-                      accessibilityRole="button"
-                      accessibilityLabel={`Show ${item.label} horoscope`}
-                      accessibilityState={{ selected: active }}
-                      style={[
-                        styles.modalTimeframePill,
-                        active && {
-                          backgroundColor: theme.accentSoft,
-                          borderColor: theme.accent,
-                        },
-                      ]}
-                      onPress={() => {
-                        if (selectedSign && item.period !== modalPeriod) {
-                          openSign(selectedSign, false, item.period);
-                        }
-                      }}
-                    >
-                      <Text
-                        style={[
-                          styles.modalTimeframeText,
-                          active && { color: theme.accent, fontWeight: '700' },
-                        ]}
-                      >
-                        {item.label}
-                      </Text>
-                    </Pressable>
-                  );
-                })}
-              </View>
-
-              <HoroscopeCard
-                reading={reading}
-                loading={loading}
-                error={error}
-                onRetry={() => {
-                  if (selectedSign) openSign(selectedSign, true, modalPeriod);
-                }}
-              />
-            </ScrollView>
-          </View>
-        </View>
-      </Modal>
 
       <ShareCompatibilityModal
         visible={Boolean(shareCompat)}

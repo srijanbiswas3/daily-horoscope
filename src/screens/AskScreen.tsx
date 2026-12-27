@@ -7,6 +7,7 @@ import {
   Text,
   View,
 } from 'react-native';
+import { AllSignsSection } from '../components/AllSignsSection';
 import { AskStarsCard } from '../components/AskStarsCard';
 import { RetentionBar } from '../components/RetentionBar';
 import { SignBadge } from '../components/SignBadge';
@@ -218,6 +219,8 @@ export function AskScreen({
           <RetentionBar stats={stats} vote={vote} onVote={handleVote} showStats={false} />
         </>
       )}
+
+      <AllSignsSection />
     </ScrollView>
   );
 }

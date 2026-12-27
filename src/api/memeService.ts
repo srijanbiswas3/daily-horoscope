@@ -1,6 +1,7 @@
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { toLocalIsoDate } from '../utils/date';
 import { fetchWithTimeout } from '../utils/fetchWithTimeout';
+import { isSafeMemePost } from '../utils/memeSafety';
 
 export interface AstrologyMeme {
   postLink: string;
@@ -184,7 +185,12 @@ export async function getDailyAstrologyMeme(params: {
       const saved = await AsyncStorage.getItem(dailyKey);
       if (saved) {
         const parsed = JSON.parse(saved) as AstrologyMeme;
-        if (parsed && parsed.url && parsed.title) {
+        if (
+          parsed &&
+          parsed.url &&
+          parsed.title &&
+          isSafeMemePost({ title: parsed.title, subreddit: parsed.subreddit })
+        ) {
           return parsed;
         }
       }
@@ -225,7 +231,7 @@ export async function getDailyAstrologyMeme(params: {
   const fallbackCandidates: Array<{ meme: AstrologyMeme; priority: number }> = [];
 
   for (const item of raw) {
-    if (!item || item.nsfw || item.spoiler) continue;
+    if (!item || !isSafeMemePost(item)) continue;
     const url = item.url?.trim() ?? '';
     const title = item.title?.trim() ?? '';
     if (!url || !title || !IMAGE_URL_RE.test(url) || uniqueUrls.has(url)) continue;
@@ -321,7 +327,11 @@ export async function getCompatibilityMeme(params: {
       const cached = await AsyncStorage.getItem(cacheKey);
       if (cached) {
         const parsed = JSON.parse(cached) as AstrologyMeme;
-        if (parsed?.url && IMAGE_URL_RE.test(parsed.url)) {
+        if (
+          parsed?.url &&
+          IMAGE_URL_RE.test(parsed.url) &&
+          isSafeMemePost({ title: parsed.title, subreddit: parsed.subreddit })
+        ) {
           return parsed;
         }
       }
@@ -350,7 +360,7 @@ export async function getCompatibilityMeme(params: {
   const candidates: AstrologyMeme[] = [];
 
   for (const item of pool) {
-    if (item.nsfw || item.spoiler) continue;
+    if (!item || !isSafeMemePost(item)) continue;
     const url = item.url?.trim() ?? '';
     const title = item.title?.trim() ?? '';
     if (!url || !title || !IMAGE_URL_RE.test(url) || seenBatchUrls.has(url)) continue;

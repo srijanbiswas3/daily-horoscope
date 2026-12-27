@@ -447,10 +447,7 @@ export function AskStarsCard({
               })
             }
           >
-            <Ionicons name="share-social-outline" size={14} color={theme.accent} />
-            <Text style={[styles.shareQuoteText, { color: theme.accent }]}>
-              Share card
-            </Text>
+            <Ionicons name="share-social-outline" size={16} color={theme.accent} />
           </Pressable>
         </View>
       ) : null}

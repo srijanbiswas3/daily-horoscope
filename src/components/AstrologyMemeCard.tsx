@@ -238,8 +238,6 @@ export function AstrologyMemeCard({
             </Pressable>
 
             <View style={styles.footerActions}>
-              <Text style={styles.dailyMetaText}>New tomorrow</Text>
-
               <Pressable
                 accessibilityRole="button"
                 accessibilityLabel="Share or save today's astrology meme image"
@@ -253,10 +251,11 @@ export function AstrologyMemeCard({
                 disabled={sharingImage}
                 onPress={() => void handleShare()}
               >
-                <Ionicons name="image-outline" size={14} color={theme.accent} />
-                <Text style={[styles.shareText, { color: theme.accent }]}>
-                  {sharingImage ? 'Saving...' : copied ? 'Copied!' : 'Share image'}
-                </Text>
+                <Ionicons
+                  name={sharingImage ? 'hourglass-outline' : copied ? 'checkmark' : 'share-social-outline'}
+                  size={16}
+                  color={theme.accent}
+                />
               </Pressable>
             </View>
           </View>

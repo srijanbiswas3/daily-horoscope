@@ -1,7 +1,8 @@
 import { Ionicons } from '@expo/vector-icons';
 import { LinearGradient } from 'expo-linear-gradient';
-import React, { useMemo, useRef, useState } from 'react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
 import {
+  Image,
   Modal,
   Platform,
   Pressable,
@@ -22,6 +23,8 @@ import {
 import { FONTS } from '../theme/fonts';
 import { useCosmicTheme } from '../theme/ThemeContext';
 import { shareViewAsImage } from '../utils/shareImage';
+import { ZodiacSignId } from '../utils/zodiac';
+import { ZodiacGlyph } from './ZodiacGlyph';
 
 import type { BondScore } from '../utils/compatibility';
 
@@ -29,6 +32,8 @@ export interface ShareCompatibilityData {
   pairKey: string;
   labelA: string;
   labelB: string;
+  signIdA?: ZodiacSignId;
+  signIdB?: ZodiacSignId;
   score: number;
   headline: string;
   strengths: string;
@@ -73,6 +78,11 @@ export function ShareCompatibilityModal({
 }: ShareCompatibilityModalProps) {
   const { themeId: appThemeId } = useCosmicTheme();
   const [selectedThemeId, setSelectedThemeId] = useState<CosmicThemeId>(appThemeId);
+  useEffect(() => {
+    if (visible) {
+      setSelectedThemeId(appThemeId);
+    }
+  }, [visible, appThemeId]);
   const [cleanMode, setCleanMode] = useState(false);
   const [copied, setCopied] = useState(false);
   const [sharingImage, setSharingImage] = useState(false);
@@ -88,11 +98,24 @@ export function ShareCompatibilityModal({
   if (!data) return null;
 
   const isLightCard = Boolean(activeTheme.isLight);
-  const cardInk = isLightCard ? '#1E1633' : COLORS.textPrimary;
-  const cardInkSecondary = isLightCard ? '#493E66' : COLORS.textSecondary;
-  const cardInkMuted = isLightCard ? '#6E638C' : COLORS.textMuted;
-  const cardChipBg = isLightCard ? 'rgba(30,22,51,0.07)' : 'rgba(255,255,255,0.08)';
-  const cardDivider = isLightCard ? 'rgba(30,22,51,0.14)' : 'rgba(255,255,255,0.14)';
+  const cardInk = isLightCard ? '#140E26' : '#FFFFFF';
+  const cardInkSecondary = isLightCard ? '#2F254A' : '#E6E0F8';
+  const cardInkMuted = isLightCard ? '#4A3F68' : '#C9C0E8';
+  const cardAccentText = isLightCard
+    ? activeTheme.id === 'ivory_dawn'
+      ? '#92400E'
+      : '#312E81'
+    : activeTheme.accent;
+  const cardScrim = isLightCard ? 'rgba(255,255,255,0.44)' : 'rgba(6,4,18,0.34)';
+  const cardPillBg = isLightCard ? 'rgba(255,255,255,0.82)' : 'rgba(9,7,26,0.55)';
+  const cardChipBg = isLightCard ? 'rgba(255,255,255,0.78)' : 'rgba(9,7,26,0.5)';
+  const greenBoxBg = isLightCard ? 'rgba(236,253,245,0.9)' : 'rgba(16,185,129,0.18)';
+  const greenBoxBorder = isLightCard ? 'rgba(5,150,105,0.38)' : 'rgba(52,211,153,0.42)';
+  const greenTitleInk = isLightCard ? '#065F46' : '#6EE7B7';
+  const redBoxBg = isLightCard ? 'rgba(254,242,242,0.9)' : 'rgba(239,68,68,0.18)';
+  const redBoxBorder = isLightCard ? 'rgba(220,38,38,0.35)' : 'rgba(248,113,113,0.42)';
+  const redTitleInk = isLightCard ? '#991B1B' : '#FCA5A5';
+  const cardDivider = isLightCard ? 'rgba(20,14,38,0.2)' : 'rgba(255,255,255,0.22)';
   const btnInk = isLightCard ? '#FFFFFF' : '#09071A';
 
   const handleClose = () => {
@@ -221,14 +244,14 @@ export function ShareCompatibilityModal({
                   cy="18"
                   r="34"
                   fill={activeTheme.nebulaGlows[0]}
-                  opacity={0.14}
+                  opacity={isLightCard ? 0.08 : 0.1}
                 />
                 <Circle
                   cx="18"
                   cy="82"
                   r="36"
                   fill={activeTheme.nebulaGlows[1]}
-                  opacity={0.12}
+                  opacity={isLightCard ? 0.07 : 0.09}
                 />
                 {CARD_STARS.map((star, idx) => (
                   <Circle
@@ -237,15 +260,23 @@ export function ShareCompatibilityModal({
                     cy={star.cy}
                     r={star.r}
                     fill={activeTheme.starColors[idx % activeTheme.starColors.length]}
-                    opacity={star.o}
+                    opacity={star.o * (isLightCard ? 0.55 : 0.6)}
                   />
                 ))}
               </Svg>
+              <View
+                pointerEvents="none"
+                style={[styles.cardScrim, { backgroundColor: cardScrim }]}
+              />
 
               <View style={styles.cardHeader}>
                 <View style={styles.brandRow}>
-                  <Ionicons name="sparkles" size={14} color={activeTheme.accent} />
-                  <Text style={[styles.brandText, { color: activeTheme.accent }]}>
+                  <Image
+                    source={require('../../assets/icon.png')}
+                    style={[styles.brandLogo, { borderColor: activeTheme.accentBorder }]}
+                    resizeMode="cover"
+                  />
+                  <Text style={[styles.brandText, { color: cardAccentText }]}>
                     ASTRODROP
                   </Text>
                 </View>
@@ -253,19 +284,31 @@ export function ShareCompatibilityModal({
               </View>
 
               <View style={styles.scoreBlock}>
-                <Text style={[styles.pairTitle, { color: cardInk }]}>
-                  {data.labelA} × {data.labelB}
-                </Text>
+                <View style={styles.pairRow}>
+                  <View style={styles.pairSide}>
+                    {data.signIdA ? (
+                      <ZodiacGlyph signId={data.signIdA} size={18} color={cardAccentText} />
+                    ) : null}
+                    <Text style={[styles.pairTitle, { color: cardInk }]}>{data.labelA}</Text>
+                  </View>
+                  <Text style={[styles.pairTitle, { color: cardAccentText }]}>×</Text>
+                  <View style={styles.pairSide}>
+                    {data.signIdB ? (
+                      <ZodiacGlyph signId={data.signIdB} size={18} color={cardAccentText} />
+                    ) : null}
+                    <Text style={[styles.pairTitle, { color: cardInk }]}>{data.labelB}</Text>
+                  </View>
+                </View>
                 <View
                   style={[
                     styles.scorePill,
                     {
-                      backgroundColor: activeTheme.accentSoft,
+                      backgroundColor: cardPillBg,
                       borderColor: activeTheme.accentBorder,
                     },
                   ]}
                 >
-                  <Text style={[styles.scoreNumber, { color: activeTheme.accent }]}>
+                  <Text style={[styles.scoreNumber, { color: cardAccentText }]}>
                     {data.score}%
                   </Text>
                   <Text style={[styles.scoreSub, { color: cardInkSecondary }]}>Match</Text>
@@ -274,7 +317,13 @@ export function ShareCompatibilityModal({
                 {data.bondScores?.length ? (
                   <View style={styles.bondChipRow}>
                     {data.bondScores.map((bond) => (
-                      <View key={bond.key} style={[styles.bondChip, { backgroundColor: cardChipBg }]}>
+                      <View
+                        key={bond.key}
+                        style={[
+                          styles.bondChip,
+                          { backgroundColor: cardChipBg, borderWidth: 0.8, borderColor: cardDivider },
+                        ]}
+                      >
                         <Text style={[styles.bondChipText, { color: cardInk }]}>
                           {bond.emoji} {bond.label} {bond.score}%
                         </Text>
@@ -285,10 +334,15 @@ export function ShareCompatibilityModal({
               </View>
 
               <View style={styles.flagsWrap}>
-                <View style={styles.greenBox}>
+                <View
+                  style={[
+                    styles.greenBox,
+                    { backgroundColor: greenBoxBg, borderColor: greenBoxBorder },
+                  ]}
+                >
                   <View style={styles.flagTitleRow}>
-                    <Ionicons name="checkmark-circle" size={13} color={isLightCard ? '#059669' : '#34D399'} />
-                    <Text style={[styles.greenTitle, isLightCard && { color: '#059669' }]}>Green Flags</Text>
+                    <Ionicons name="checkmark-circle" size={13} color={greenTitleInk} />
+                    <Text style={[styles.greenTitle, { color: greenTitleInk }]}>Green Flags</Text>
                   </View>
                   {data.greenFlags.map((flag) => (
                     <Text key={flag} style={[styles.flagText, { color: cardInk }]}>
@@ -297,10 +351,15 @@ export function ShareCompatibilityModal({
                   ))}
                 </View>
 
-                <View style={styles.redBox}>
+                <View
+                  style={[
+                    styles.redBox,
+                    { backgroundColor: redBoxBg, borderColor: redBoxBorder },
+                  ]}
+                >
                   <View style={styles.flagTitleRow}>
-                    <Ionicons name="warning" size={13} color={isLightCard ? '#DC2626' : '#F87171'} />
-                    <Text style={[styles.redTitle, isLightCard && { color: '#DC2626' }]}>Red Flags</Text>
+                    <Ionicons name="warning" size={13} color={redTitleInk} />
+                    <Text style={[styles.redTitle, { color: redTitleInk }]}>Red Flags</Text>
                   </View>
                   {data.redFlags.map((flag) => (
                     <Text key={flag} style={[styles.flagText, { color: cardInk }]}>
@@ -368,7 +427,7 @@ export function ShareCompatibilityModal({
                   style={styles.secondaryBtn}
                   onPress={() => void handleShareText()}
                 >
-                  <Ionicons name="text-outline" size={18} color={COLORS.textPrimary} />
+                  <Ionicons name="copy-outline" size={18} color={COLORS.textPrimary} />
                   <Text style={styles.secondaryBtnText}>
                     {copied ? 'Copied!' : 'Copy text'}
                   </Text>
@@ -381,10 +440,11 @@ export function ShareCompatibilityModal({
                   disabled={sharingImage}
                   onPress={() => void handleShareImage()}
                 >
-                  <Ionicons name="image-outline" size={18} color={btnInk} />
-                  <Text style={[styles.primaryBtnText, { color: btnInk }]}>
-                    {sharingImage ? 'Saving...' : 'Share image'}
-                  </Text>
+                  <Ionicons
+                    name={sharingImage ? 'hourglass-outline' : 'share-social-outline'}
+                    size={20}
+                    color={btnInk}
+                  />
                 </Pressable>
               </View>
             </View>
@@ -456,6 +516,13 @@ const styles = StyleSheet.create({
     justifyContent: 'space-between',
     overflow: 'hidden',
   },
+  cardScrim: {
+    position: 'absolute',
+    top: 0,
+    right: 0,
+    bottom: 0,
+    left: 0,
+  },
   cardHeader: {
     flexDirection: 'row',
     alignItems: 'center',
@@ -464,7 +531,13 @@ const styles = StyleSheet.create({
   brandRow: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 6,
+    gap: 7,
+  },
+  brandLogo: {
+    width: 20,
+    height: 20,
+    borderRadius: 6,
+    borderWidth: 0.8,
   },
   brandText: {
     fontFamily: FONTS.display,
@@ -482,6 +555,18 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     gap: 8,
     marginVertical: 4,
+  },
+  pairRow: {
+    flexDirection: 'row',
+    flexWrap: 'wrap',
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: 8,
+  },
+  pairSide: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 5,
   },
   pairTitle: {
     fontFamily: FONTS.display,

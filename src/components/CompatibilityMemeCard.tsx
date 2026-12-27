@@ -237,10 +237,11 @@ export function CompatibilityMemeCard({
               onPress={() => void handleShare()}
               disabled={sharing}
             >
-              <Ionicons name="share-social-outline" size={13} color={theme.accent} />
-              <Text style={[styles.shareText, { color: theme.accent }]}>
-                {sharing ? '...' : t.share}
-              </Text>
+              <Ionicons
+                name={sharing ? 'hourglass-outline' : 'share-social-outline'}
+                size={15}
+                color={theme.accent}
+              />
             </Pressable>
           </View>
         </View>

@@ -4,6 +4,7 @@ import { getSupabaseClient } from '../lib/supabase';
 
 const PROFILE_STORAGE_KEY = 'daily_horoscope_user_profile_v1';
 const WELCOME_SEEN_KEY = 'daily_horoscope_welcome_seen_v1';
+const APP_TOUR_SEEN_KEY = 'daily_horoscope_app_tour_seen_v1';
 
 export interface UserProfile {
   name: string;
@@ -150,5 +151,22 @@ export async function markWelcomeSeen(): Promise<void> {
     await AsyncStorage.setItem(WELCOME_SEEN_KEY, 'true');
   } catch {
     // Ignore storage errors on non-critical onboarding flag
+  }
+}
+
+export async function hasSeenAppTour(): Promise<boolean> {
+  try {
+    const val = await AsyncStorage.getItem(APP_TOUR_SEEN_KEY);
+    return val === 'true';
+  } catch {
+    return false;
+  }
+}
+
+export async function markAppTourSeen(): Promise<void> {
+  try {
+    await AsyncStorage.setItem(APP_TOUR_SEEN_KEY, 'true');
+  } catch {
+    // Ignore storage errors on non-critical tutorial flag
   }
 }

@@ -12,7 +12,7 @@ import {
 import { Ionicons } from '@expo/vector-icons';
 import { useFonts } from 'expo-font';
 import { StatusBar } from 'expo-status-bar';
-import React, { useCallback, useEffect, useState } from 'react';
+import React, { useCallback, useEffect, useRef, useState } from 'react';
 import {
   AppState,
   BackHandler,
@@ -55,8 +55,10 @@ import {
   TokenUnlockFeature,
 } from './src/services/subscriptionService';
 import {
+  hasSeenAppTour,
   hasSeenWelcome,
   loadUserProfile,
+  markAppTourSeen,
   markWelcomeSeen,
   ProfileExtraFields,
   saveUserProfile,
@@ -83,6 +85,7 @@ export default function App() {
   const [showWelcome, setShowWelcome] = useState(false);
   const [showAppTour, setShowAppTour] = useState(false);
   const [tourStep, setTourStep] = useState(0);
+  const autoTourCheckedRef = useRef(false);
   const [initializing, setInitializing] = useState(true);
   const [activeTab, setActiveTab] = useState<TabKey>('today');
   const [dailyReadingText, setDailyReadingText] = useState<string>('');
@@ -112,6 +115,25 @@ export default function App() {
     setActiveTab(tab);
     setVisitedTabs((prev) => (prev[tab] ? prev : { ...prev, [tab]: true }));
   }, []);
+
+  const startAppTour = useCallback(() => {
+    setTourStep(0);
+    handleSelectTab(TOUR_TABS[0]);
+    setShowAppTour(true);
+  }, [handleSelectTab]);
+
+  const closeAppTour = useCallback(() => {
+    markAppTourSeen();
+    setShowAppTour(false);
+    handleSelectTab('today');
+  }, [handleSelectTab]);
+
+  const maybeStartFirstEntryTour = useCallback(async () => {
+    const seen = await hasSeenAppTour();
+    if (!seen) {
+      startAppTour();
+    }
+  }, [startAppTour]);
 
   const [fontsLoaded] = useFonts({
     Cinzel_600SemiBold,
@@ -147,21 +169,32 @@ export default function App() {
     setUserEmail(currentEmail);
     identifyAnalyticsUser(currentUserId);
 
-    const [loaded, verifiedTier, tokens, stats, welcomeSeen] = await Promise.all([
+    const [loaded, verifiedTier, tokens, stats, welcomeSeen, tourSeen] = await Promise.all([
       loadUserProfile(currentUserId),
       loadVerifiedPlanTier(currentUserId),
       loadTokenBalance(currentUserId),
       loadUserStats(currentUserId),
       hasSeenWelcome(),
+      hasSeenAppTour(),
     ]);
     setProfile(loaded);
     setPlanTier(verifiedTier);
     setTokensBalance(tokens);
     setCurrentStreak(stats.currentStreak);
-    if (!welcomeSeen && !currentUserId && !loaded) {
+    const shouldShowWelcome = !welcomeSeen && !currentUserId && !loaded;
+    if (shouldShowWelcome) {
       setShowWelcome(true);
     } else if (currentUserId || loaded) {
       setShowWelcome(false);
+    }
+    if (!autoTourCheckedRef.current) {
+      autoTourCheckedRef.current = true;
+      if (!shouldShowWelcome && !tourSeen) {
+        setTourStep(0);
+        setActiveTab(TOUR_TABS[0]);
+        setVisitedTabs((prev) => (prev.today ? prev : { ...prev, today: true }));
+        setShowAppTour(true);
+      }
     }
   }, []);
 
@@ -265,7 +298,7 @@ export default function App() {
         return true;
       }
       if (showAppTour) {
-        setShowAppTour(false);
+        closeAppTour();
         return true;
       }
       if (activeTab !== 'today') {
@@ -275,7 +308,7 @@ export default function App() {
       return false;
     });
     return () => sub.remove();
-  }, [activeTab, showAppTour, showPaywallModal, showOnboardingModal, showAuthModal]);
+  }, [activeTab, showAppTour, closeAppTour, showPaywallModal, showOnboardingModal, showAuthModal]);
 
   const handleSaveProfile = async (
     name: string,
@@ -352,18 +385,19 @@ export default function App() {
                     setShowWelcome(false);
                     if (!userId) {
                       setShowAuthModal(true);
+                    } else {
+                      void maybeStartFirstEntryTour();
                     }
                   }}
                   onSkipToBasic={() => {
                     markWelcomeSeen();
                     setShowWelcome(false);
+                    void maybeStartFirstEntryTour();
                   }}
                   onStartTour={() => {
                     markWelcomeSeen();
                     setShowWelcome(false);
-                    setTourStep(0);
-                    handleSelectTab(TOUR_TABS[0]);
-                    setShowAppTour(true);
+                    startAppTour();
                   }}
                 />
               </View>
@@ -441,7 +475,7 @@ export default function App() {
                         onSaveProfile={handleSaveProfile}
                         onAuthChanged={syncSessionAndProfile}
                         onOpenAuthModal={() => setShowAuthModal(true)}
-                        onReplayTutorial={() => setShowWelcome(true)}
+                        onReplayTutorial={startAppTour}
                         pendingReferralCode={pendingReferralCode}
                         onConsumePendingReferral={() => setPendingReferralCode(null)}
                       />
@@ -500,10 +534,7 @@ export default function App() {
                     setTourStep(clamped);
                     handleSelectTab(TOUR_TABS[clamped]);
                   }}
-                  onClose={() => {
-                    setShowAppTour(false);
-                    handleSelectTab('today');
-                  }}
+                  onClose={closeAppTour}
                 />
               </View>
             )}
@@ -571,11 +602,14 @@ export default function App() {
                       if (pendingPaywallAfterAuth) {
                         setPendingPaywallAfterAuth(false);
                         setShowPaywallModal(true);
+                      } else {
+                        void maybeStartFirstEntryTour();
                       }
                     }}
                     onContinueLocal={() => {
                       setShowAuthModal(false);
                       setPendingPaywallAfterAuth(false);
+                      void maybeStartFirstEntryTour();
                     }}
                   />
                 </View>

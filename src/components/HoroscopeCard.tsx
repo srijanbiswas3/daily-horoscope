@@ -14,6 +14,7 @@ import { COLORS } from '../theme/colors';
 import { FONTS } from '../theme/fonts';
 import { useCosmicTheme } from '../theme/ThemeContext';
 import { formatHumanPeriodLabel } from '../utils/date';
+import { splitReadingIntoBullets } from '../utils/readingFormat';
 
 interface HoroscopeCardProps {
   reading: HoroscopeReading | null;
@@ -128,6 +129,8 @@ export function HoroscopeCard({
     splitIdx >= 0
       ? displayReadingText.slice(splitIdx).replace(/^⚠️\s*/, '').trim()
       : '';
+  const readingBullets = splitReadingIntoBullets(mainReadingBody);
+  const vibeBullets = displayVibeCheck ? splitReadingIntoBullets(displayVibeCheck) : [];
 
   return (
     <Animated.View
@@ -147,7 +150,18 @@ export function HoroscopeCard({
 
       {aiInsight?.aiConfigured && displayVibeCheck ? (
         <View style={styles.aiSection}>
-          <Text style={styles.readingText}>{displayVibeCheck}</Text>
+          {vibeBullets.length > 1 ? (
+            <View style={styles.bulletList}>
+              {vibeBullets.map((line, idx) => (
+                <View key={idx} style={styles.bulletRow}>
+                  <Text style={[styles.bulletDot, { color: theme.accent }]}>•</Text>
+                  <Text style={[styles.readingText, styles.bulletText]}>{line}</Text>
+                </View>
+              ))}
+            </View>
+          ) : (
+            <Text style={styles.readingText}>{displayVibeCheck}</Text>
+          )}
 
           {aiInsight.pun ? (
             <View style={[styles.punBox, { backgroundColor: theme.accentSoft, borderColor: theme.accentBorder }]}>
@@ -179,7 +193,18 @@ export function HoroscopeCard({
         </View>
       ) : (
         <View style={styles.aiSection}>
-          <Text style={styles.readingText}>{mainReadingBody}</Text>
+          {readingBullets.length > 1 ? (
+            <View style={styles.bulletList}>
+              {readingBullets.map((line, idx) => (
+                <View key={idx} style={styles.bulletRow}>
+                  <Text style={[styles.bulletDot, { color: theme.accent }]}>•</Text>
+                  <Text style={[styles.readingText, styles.bulletText]}>{line}</Text>
+                </View>
+              ))}
+            </View>
+          ) : (
+            <Text style={styles.readingText}>{mainReadingBody}</Text>
+          )}
           {cautionCallout ? (
             <View style={styles.cautionBox}>
               <Ionicons name="warning-outline" size={16} color="#FBBF24" style={styles.cautionIcon} />
@@ -310,6 +335,22 @@ const styles = StyleSheet.create({
   },
   aiSection: {
     gap: 12,
+  },
+  bulletList: {
+    gap: 8,
+  },
+  bulletRow: {
+    flexDirection: 'row',
+    alignItems: 'flex-start',
+    gap: 8,
+  },
+  bulletDot: {
+    fontSize: 16,
+    lineHeight: 23,
+    fontWeight: '800',
+  },
+  bulletText: {
+    flex: 1,
   },
   aiPendingRow: {
     paddingTop: 4,

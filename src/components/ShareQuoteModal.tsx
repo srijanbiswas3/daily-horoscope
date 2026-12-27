@@ -1,7 +1,8 @@
 import { Ionicons } from '@expo/vector-icons';
 import { LinearGradient } from 'expo-linear-gradient';
-import React, { useMemo, useRef, useState } from 'react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
 import {
+  Image,
   Modal,
   Platform,
   Pressable,
@@ -23,6 +24,8 @@ import { FONTS } from '../theme/fonts';
 import { useCosmicTheme } from '../theme/ThemeContext';
 import { extractFirstName } from '../utils/personalizeReading';
 import { shareViewAsImage } from '../utils/shareImage';
+import { ZodiacSignId } from '../utils/zodiac';
+import { ZodiacGlyph } from './ZodiacGlyph';
 
 export interface ShareQuoteData {
   question: string;
@@ -70,6 +73,11 @@ export function ShareQuoteModal({
 }: ShareQuoteModalProps) {
   const { themeId: appThemeId } = useCosmicTheme();
   const [selectedThemeId, setSelectedThemeId] = useState<CosmicThemeId>(appThemeId);
+  useEffect(() => {
+    if (visible) {
+      setSelectedThemeId(appThemeId);
+    }
+  }, [visible, appThemeId]);
   const [showQuestion, setShowQuestion] = useState(true);
   const [showName, setShowName] = useState(true);
   const [cleanMode, setCleanMode] = useState(false);
@@ -88,10 +96,17 @@ export function ShareQuoteModal({
 
   const firstName = extractFirstName(quote.userName);
   const isLightCard = Boolean(activeTheme.isLight);
-  const cardInk = isLightCard ? '#1E1633' : COLORS.textPrimary;
-  const cardInkSecondary = isLightCard ? '#493E66' : COLORS.textSecondary;
-  const cardInkMuted = isLightCard ? '#6E638C' : COLORS.textMuted;
-  const cardDivider = isLightCard ? 'rgba(30,22,51,0.14)' : 'rgba(255,255,255,0.14)';
+  const cardInk = isLightCard ? '#140E26' : '#FFFFFF';
+  const cardInkSecondary = isLightCard ? '#2F254A' : '#E6E0F8';
+  const cardInkMuted = isLightCard ? '#4A3F68' : '#C9C0E8';
+  const cardAccentText = isLightCard
+    ? activeTheme.id === 'ivory_dawn'
+      ? '#92400E'
+      : '#312E81'
+    : activeTheme.accent;
+  const cardScrim = isLightCard ? 'rgba(255,255,255,0.44)' : 'rgba(6,4,18,0.34)';
+  const cardPillBg = isLightCard ? 'rgba(255,255,255,0.82)' : 'rgba(9,7,26,0.55)';
+  const cardDivider = isLightCard ? 'rgba(20,14,38,0.2)' : 'rgba(255,255,255,0.22)';
   const btnInk = isLightCard ? '#FFFFFF' : '#09071A';
   const dateText =
     quote.dateLabel ||
@@ -232,14 +247,14 @@ export function ShareQuoteModal({
                   cy="18"
                   r="34"
                   fill={activeTheme.nebulaGlows[0]}
-                  opacity={0.14}
+                  opacity={isLightCard ? 0.08 : 0.1}
                 />
                 <Circle
                   cx="18"
                   cy="82"
                   r="36"
                   fill={activeTheme.nebulaGlows[1]}
-                  opacity={0.12}
+                  opacity={isLightCard ? 0.07 : 0.09}
                 />
                 <Circle
                   cx="50"
@@ -247,7 +262,7 @@ export function ShareQuoteModal({
                   r="42"
                   stroke={activeTheme.accent}
                   strokeWidth={0.35}
-                  opacity={0.22}
+                  opacity={isLightCard ? 0.16 : 0.18}
                   fill="none"
                 />
                 {CARD_STARS.map((star, idx) => (
@@ -257,15 +272,23 @@ export function ShareQuoteModal({
                     cy={star.cy}
                     r={star.r}
                     fill={activeTheme.starColors[idx % activeTheme.starColors.length]}
-                    opacity={star.o}
+                    opacity={star.o * (isLightCard ? 0.55 : 0.6)}
                   />
                 ))}
               </Svg>
+              <View
+                pointerEvents="none"
+                style={[styles.cardScrim, { backgroundColor: cardScrim }]}
+              />
 
               <View style={styles.cardHeader}>
                 <View style={styles.brandRow}>
-                  <Ionicons name="sparkles" size={14} color={activeTheme.accent} />
-                  <Text style={[styles.brandText, { color: activeTheme.accent }]}>
+                  <Image
+                    source={require('../../assets/icon.png')}
+                    style={[styles.brandLogo, { borderColor: activeTheme.accentBorder }]}
+                    resizeMode="cover"
+                  />
+                  <Text style={[styles.brandText, { color: cardAccentText }]}>
                     ASTRODROP
                   </Text>
                 </View>
@@ -273,13 +296,18 @@ export function ShareQuoteModal({
                   style={[
                     styles.signPill,
                     {
-                      backgroundColor: activeTheme.accentSoft,
+                      backgroundColor: cardPillBg,
                       borderColor: activeTheme.accentBorder,
                     },
                   ]}
                 >
+                  <ZodiacGlyph
+                    signId={quote.signId as ZodiacSignId}
+                    size={13}
+                    color={cardAccentText}
+                  />
                   <Text style={[styles.signPillText, { color: cardInk }]}>
-                    {quote.signSymbol} {quote.signName}
+                    {quote.signName}
                   </Text>
                 </View>
               </View>
@@ -289,7 +317,7 @@ export function ShareQuoteModal({
                   <View
                     style={[
                       styles.questionBlock,
-                      { borderLeftColor: activeTheme.accent },
+                      { borderLeftColor: cardAccentText },
                     ]}
                   >
                     <Text style={[styles.questionEyebrow, { color: cardInkMuted }]}>
@@ -302,7 +330,7 @@ export function ShareQuoteModal({
                     </Text>
                   </View>
                 ) : (
-                  <Text style={[styles.soloLabel, { color: activeTheme.accent }]}>
+                  <Text style={[styles.soloLabel, { color: cardAccentText }]}>
                     {showName && firstName
                       ? `FOR ${firstName.toUpperCase()} · ASK THE STARS`
                       : 'ASK THE STARS'}
@@ -327,12 +355,12 @@ export function ShareQuoteModal({
                     style={[
                       styles.punCard,
                       {
-                        backgroundColor: activeTheme.accentSoft,
+                        backgroundColor: cardPillBg,
                         borderColor: activeTheme.accentBorder,
                       },
                     ]}
                   >
-                    <Text style={[styles.punText, { color: activeTheme.accent }]}>
+                    <Text style={[styles.punText, { color: cardAccentText }]}>
                       ✨ {quote.pun.trim()}
                     </Text>
                   </View>
@@ -440,7 +468,7 @@ export function ShareQuoteModal({
                   style={styles.secondaryBtn}
                   onPress={() => void handleShareText()}
                 >
-                  <Ionicons name="text-outline" size={18} color={COLORS.textPrimary} />
+                  <Ionicons name="copy-outline" size={18} color={COLORS.textPrimary} />
                   <Text style={styles.secondaryBtnText}>
                     {copied ? 'Copied!' : 'Copy text'}
                   </Text>
@@ -453,10 +481,11 @@ export function ShareQuoteModal({
                   disabled={sharingImage}
                   onPress={() => void handleShareImage()}
                 >
-                  <Ionicons name="image-outline" size={18} color={btnInk} />
-                  <Text style={[styles.primaryBtnText, { color: btnInk }]}>
-                    {sharingImage ? 'Saving...' : 'Share image'}
-                  </Text>
+                  <Ionicons
+                    name={sharingImage ? 'hourglass-outline' : 'share-social-outline'}
+                    size={20}
+                    color={btnInk}
+                  />
                 </Pressable>
               </View>
             </View>
@@ -528,6 +557,13 @@ const styles = StyleSheet.create({
     justifyContent: 'space-between',
     overflow: 'hidden',
   },
+  cardScrim: {
+    position: 'absolute',
+    top: 0,
+    right: 0,
+    bottom: 0,
+    left: 0,
+  },
   cardHeader: {
     flexDirection: 'row',
     alignItems: 'center',
@@ -537,7 +573,13 @@ const styles = StyleSheet.create({
   brandRow: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 6,
+    gap: 7,
+  },
+  brandLogo: {
+    width: 20,
+    height: 20,
+    borderRadius: 6,
+    borderWidth: 0.8,
   },
   brandText: {
     fontFamily: FONTS.display,
@@ -546,6 +588,9 @@ const styles = StyleSheet.create({
     fontWeight: '700',
   },
   signPill: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 5,
     borderWidth: 1,
     borderRadius: 999,
     paddingHorizontal: 10,

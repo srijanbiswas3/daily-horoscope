@@ -596,10 +596,7 @@ export function TodayScreen({
             ]}
             onPress={handleShare}
           >
-            <Ionicons name="share-outline" size={16} color={theme.accent} />
-            <Text style={[styles.shareText, { color: theme.accent }]}>
-              {labels.share}
-            </Text>
+            <Ionicons name="share-social-outline" size={17} color={theme.accent} />
           </Pressable>
         ) : null}
       </View>
