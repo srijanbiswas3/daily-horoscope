@@ -20,7 +20,6 @@ import {
   getReadingMoodBadge,
   getSentenceMoodStyle,
   parseDailyPoints,
-  previewSentences,
   splitReadingIntoBullets,
 } from '../utils/readingFormat';
 
@@ -162,12 +161,28 @@ export function HoroscopeCard({
     ink.isLight
   );
 
-  const renderMoodParagraph = (sentences: string[], fallbackText: string) => {
+  const renderMoodParagraph = (
+    sentences: string[],
+    fallbackText: string,
+    maxLines?: number
+  ) => {
     if (sentences.length === 0) {
-      return <Text style={[styles.readingText, { color: ink.primary }]}>{fallbackText}</Text>;
+      return (
+        <Text
+          numberOfLines={maxLines}
+          ellipsizeMode="tail"
+          style={[styles.readingText, { color: ink.primary }]}
+        >
+          {fallbackText}
+        </Text>
+      );
     }
     return (
-      <Text style={[styles.readingText, { color: ink.primary }]}>
+      <Text
+        numberOfLines={maxLines}
+        ellipsizeMode="tail"
+        style={[styles.readingText, { color: ink.primary }]}
+      >
         {sentences.map((line, idx) => {
           const moodStyle = getSentenceMoodStyle(line, ink.isLight);
           const suffix = idx < sentences.length - 1 ? ' ' : '';
@@ -237,18 +252,15 @@ export function HoroscopeCard({
       {aiInsight?.aiConfigured && displayVibeCheck ? (
         <View style={styles.aiSection}>
           {(() => {
-            const vibePreview = previewSentences(displayVibeCheck, 2, 175);
-            const shownVibe = vibeExpanded || !vibePreview.truncated
-              ? displayVibeCheck
-              : vibePreview.preview;
-            const shownSentences =
-              vibeExpanded || !vibePreview.truncated
-                ? vibeSentences
-                : splitReadingIntoBullets(shownVibe);
+            const canExpandVibe = displayVibeCheck.trim().length > 72;
             return (
               <View style={styles.expandableBlock}>
-                {renderMoodParagraph(shownSentences, shownVibe)}
-                {vibePreview.truncated ? (
+                {renderMoodParagraph(
+                  vibeSentences,
+                  displayVibeCheck,
+                  vibeExpanded || !canExpandVibe ? undefined : 2
+                )}
+                {canExpandVibe ? (
                   <Pressable
                     accessibilityRole="button"
                     accessibilityState={{ expanded: vibeExpanded }}
@@ -328,41 +340,47 @@ export function HoroscopeCard({
                   </Text>
                 </View>
               ))}
-              {luckyInfo ? (
-                <View
-                  style={[
-                    styles.luckyStrip,
-                    {
-                      backgroundColor: ink.surfaceAlt,
-                      borderColor: ink.border,
-                    },
-                  ]}
-                >
-                  <Text style={styles.luckyEmoji}>🍀</Text>
-                  <View style={styles.luckyItemsRow}>
-                    <View style={styles.luckyChip}>
-                      <View
+            </View>
+          ) : reading.period === 'daily' ? (
+            <>
+              <View style={styles.plainBulletList}>
+                {readingSentences.map((line, idx) => {
+                  const moodStyle = getSentenceMoodStyle(line, ink.isLight);
+                  return (
+                    <View key={idx} style={styles.plainBulletRow}>
+                      <Text
                         style={[
-                          styles.luckySwatch,
-                          { backgroundColor: luckyInfo.colorSwatch, borderColor: ink.border },
+                          styles.plainBulletDot,
+                          { color: moodStyle.color ?? theme.accent },
                         ]}
-                      />
-                      <Text style={[styles.luckyText, { color: ink.secondary }]}>
-                        {luckyInfo.colorName}
+                      >
+                        •
+                      </Text>
+                      <Text style={[styles.plainBulletText, { color: ink.primary }]}>
+                        {moodStyle.mood === 'neutral' ? (
+                          line
+                        ) : (
+                          <Text
+                            style={{
+                              color: moodStyle.color,
+                              backgroundColor: moodStyle.bg,
+                            }}
+                          >
+                            {line}
+                          </Text>
+                        )}
                       </Text>
                     </View>
-                    <Text style={[styles.luckyDot, { color: ink.muted }]}>·</Text>
-                    <Text style={[styles.luckyText, { color: ink.secondary }]}>
-                      No. <Text style={{ color: ink.primary, fontFamily: FONTS.bodyBold }}>{luckyInfo.number}</Text>
-                    </Text>
-                    <Text style={[styles.luckyDot, { color: ink.muted }]}>·</Text>
-                    <Text style={[styles.luckyText, { color: ink.secondary }]}>
-                      ⏰ {luckyInfo.bestTime}
-                    </Text>
-                  </View>
+                  );
+                })}
+              </View>
+              {cautionCallout ? (
+                <View style={[styles.cautionBox, { backgroundColor: ink.cautionBg }]}>
+                  <Text style={styles.bulletEmoji}>⚠️</Text>
+                  <Text style={[styles.cautionText, { color: ink.cautionInk }]}>{cautionCallout}</Text>
                 </View>
               ) : null}
-            </View>
+            </>
           ) : (
             <>
               {renderMoodParagraph(readingSentences, mainReadingBody)}
@@ -374,6 +392,37 @@ export function HoroscopeCard({
               ) : null}
             </>
           )}
+
+          {reading.period === 'daily' && luckyInfo ? (
+            <View style={styles.luckyGrid}>
+              <View style={[styles.luckyTile, { backgroundColor: ink.surfaceAlt, borderColor: ink.border }]}>
+                <Text style={[styles.luckyTileLabel, { color: ink.muted }]}>Lucky Color</Text>
+                <View style={styles.luckyChip}>
+                  <View
+                    style={[
+                      styles.luckySwatch,
+                      { backgroundColor: luckyInfo.colorSwatch, borderColor: ink.border },
+                    ]}
+                  />
+                  <Text style={[styles.luckyTileValue, { color: ink.primary }]}>
+                    {luckyInfo.colorName}
+                  </Text>
+                </View>
+              </View>
+              <View style={[styles.luckyTile, { backgroundColor: ink.surfaceAlt, borderColor: ink.border }]}>
+                <Text style={[styles.luckyTileLabel, { color: ink.muted }]}>Lucky Number</Text>
+                <Text style={[styles.luckyTileValue, { color: theme.accent }]}>
+                  {luckyInfo.number}
+                </Text>
+              </View>
+              <View style={[styles.luckyTile, { backgroundColor: ink.surfaceAlt, borderColor: ink.border }]}>
+                <Text style={[styles.luckyTileLabel, { color: ink.muted }]}>Best Time</Text>
+                <Text style={[styles.luckyTileValue, { color: ink.primary }]}>
+                  {luckyInfo.bestTime}
+                </Text>
+              </View>
+            </View>
+          ) : null}
           {aiLoading ? (
             <View style={styles.aiPendingRow}>
               <SkeletonBar widthPct="70%" color={ink.surfaceAlt} />
@@ -397,7 +446,7 @@ function AreaRow({
   const { theme } = useCosmicTheme();
   const ink = getThemeInk(theme);
   const [expanded, setExpanded] = useState(false);
-  const { preview, truncated } = previewSentences(text, 2, 145);
+  const [overflows, setOverflows] = useState(text.trim().length > 72);
 
   return (
     <View style={[styles.areaRow, { borderTopColor: ink.subtleBorder }]}>
@@ -405,10 +454,19 @@ function AreaRow({
         <Ionicons name={icon} size={15} color={theme.accent} />
         <Text style={[styles.areaTitle, { color: ink.primary }]}>{title}</Text>
       </View>
-      <Text style={[styles.areaText, { color: ink.secondary }]}>
-        {expanded || !truncated ? text : preview}
+      <Text
+        numberOfLines={expanded ? undefined : 2}
+        ellipsizeMode="tail"
+        onTextLayout={(e) => {
+          if (!expanded && e.nativeEvent.lines.length > 2 && !overflows) {
+            setOverflows(true);
+          }
+        }}
+        style={[styles.areaText, { color: ink.secondary }]}
+      >
+        {text}
       </Text>
-      {truncated ? (
+      {overflows ? (
         <Pressable
           accessibilityRole="button"
           accessibilityState={{ expanded }}
@@ -582,25 +640,49 @@ const styles = StyleSheet.create({
     fontSize: 14.5,
     lineHeight: 21,
   },
-  luckyStrip: {
+  plainBulletList: {
+    gap: 10,
+  },
+  plainBulletRow: {
     flexDirection: 'row',
-    alignItems: 'center',
+    alignItems: 'flex-start',
+    gap: 10,
+  },
+  plainBulletDot: {
+    fontSize: 18,
+    lineHeight: 24,
+    fontWeight: '800',
+  },
+  plainBulletText: {
+    flex: 1,
+    fontFamily: FONTS.body,
+    fontSize: 15,
+    lineHeight: 23,
+  },
+  luckyGrid: {
+    flexDirection: 'row',
     gap: 8,
+    marginTop: 4,
+  },
+  luckyTile: {
+    flex: 1,
     borderWidth: 1,
     borderRadius: 12,
-    paddingHorizontal: 12,
-    paddingVertical: 9,
-    marginTop: 2,
-  },
-  luckyEmoji: {
-    fontSize: 14,
-  },
-  luckyItemsRow: {
-    flex: 1,
-    flexDirection: 'row',
+    paddingHorizontal: 10,
+    paddingVertical: 10,
+    gap: 4,
     alignItems: 'center',
-    flexWrap: 'wrap',
-    gap: 6,
+    justifyContent: 'center',
+  },
+  luckyTileLabel: {
+    fontFamily: FONTS.bodySemiBold,
+    fontSize: 11,
+    textAlign: 'center',
+  },
+  luckyTileValue: {
+    fontFamily: FONTS.bodyBold,
+    fontSize: 13.5,
+    textAlign: 'center',
   },
   luckyChip: {
     flexDirection: 'row',
@@ -612,13 +694,6 @@ const styles = StyleSheet.create({
     height: 10,
     borderRadius: 5,
     borderWidth: 1,
-  },
-  luckyText: {
-    fontFamily: FONTS.bodyMedium,
-    fontSize: 12.5,
-  },
-  luckyDot: {
-    fontSize: 12.5,
   },
   bulletRow: {
     flexDirection: 'row',

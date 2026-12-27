@@ -19,7 +19,6 @@ import { useCosmicTheme } from '../theme/ThemeContext';
 import { getAstrologyLabels } from '../utils/astrologyI18n';
 import { VARGA_CHARTS, VargaChartId } from '../utils/divisionalCharts';
 import { animateLayoutTransition } from '../utils/motion';
-import { previewSentences } from '../utils/readingFormat';
 import { getYogaSectionLabels } from '../utils/vedicYogas';
 import { EnragingSunFlare, PlanetIcon, PlanetIconId } from './CosmicIcons';
 import { SlidingSegmentedToggle } from './SlidingSegmentedToggle';
@@ -940,7 +939,7 @@ function InsightBlock({
   const { theme } = useCosmicTheme();
   const ink = getThemeInk(theme);
   const [expanded, setExpanded] = useState(false);
-  const { preview, truncated } = previewSentences(text, 2, 150);
+  const [overflows, setOverflows] = useState(text.trim().length > 72);
 
   return (
     <View style={[styles.insightBlock, { backgroundColor: ink.surfaceAlt, borderColor: ink.border }]}>
@@ -948,10 +947,19 @@ function InsightBlock({
         <PlanetIcon planet={planet} size={18} />
         <Text style={[styles.insightTitle, { color: ink.primary }]}>{title}</Text>
       </View>
-      <Text style={[styles.insightText, { color: ink.secondary }]}>
-        {expanded || !truncated ? text : preview}
+      <Text
+        numberOfLines={expanded ? undefined : 2}
+        ellipsizeMode="tail"
+        onTextLayout={(e) => {
+          if (!expanded && e.nativeEvent.lines.length > 2 && !overflows) {
+            setOverflows(true);
+          }
+        }}
+        style={[styles.insightText, { color: ink.secondary }]}
+      >
+        {text}
       </Text>
-      {truncated ? (
+      {overflows ? (
         <Pressable
           accessibilityRole="button"
           accessibilityState={{ expanded }}

@@ -129,7 +129,7 @@ async function generateWithAi(params: {
       ? "FOCUS: 7-day social, teamwork, and pacing arc ONLY. Contrast early week momentum, a mid-week shift (Wed-Thu), and a concrete weekend recharge/relationship moment. Do NOT give today-only tips or broad month-long career prophecies."
       : params.period === "monthly"
       ? "FOCUS: Big-picture 30-day chapter ONLY. Contrast the first half vs. second half of the month, highlight one growth area (ambition, boundaries, or creative direction), and warn of one monthly pacing trap (like overcommitting). Do NOT mention 'today', 'this week', or daily habits/errands."
-      : "FOCUS: Simple, easy-to-read DAILY points in plain everyday words with STRICT non-overlapping lanes: Look out for = what might happen (surprise/shift/moment); Love & People = partner/friend/family/text vibe; Good to do = one easy win; Avoid = one specific habit or mistake to skip; Emotion check = inner mood & patience tip; Caution = the single biggest watch-out (never repeat Avoid).";
+      : "FOCUS: Match the clean, natural, easy-to-read tone of a great weekly horoscope, shrunk to TODAY only: what the day feels like, one smooth moment or opportunity, one tricky thing to avoid or stay calm about, and one short caution.";
 
   const antiRepeatBlock =
     params.siblingReadings && params.siblingReadings.length > 0
@@ -146,24 +146,24 @@ async function generateWithAi(params: {
   const cautionRule =
     params.period === "daily"
       ? params.language === "hi"
-        ? " Output EXACTLY 6 short lines in plain simple Hindi ending with a danda (।), NEVER repeating ideas across lines:\n👀 ध्यान रखें: <what may happen, 7-13 words>\n💬 प्यार और लोग: <partner/friends/text vibe, 7-13 words>\n✅ क्या करें: <one easy win, 7-13 words>\n🚫 बचें: <one habit to skip, 7-13 words>\n🧠 मन का हाल: <mood & patience cue, 7-13 words>\n⚠️ सावधानी: <single biggest watch-out, 7-13 words>"
+        ? " End with a NEW LINE starting strictly with '⚠️ सावधानी: ' followed by ONE simple practical watch-out (8-14 words)."
         : params.language === "bn"
-        ? " Output EXACTLY 6 short lines in plain simple Bengali ending with a danda (।), NEVER repeating ideas across lines:\n👀 খেয়াল রাখুন: <what may happen, 7-13 words>\n💬 প্রেম ও মানুষ: <partner/friends/text vibe, 7-13 words>\n✅ করলে ভালো: <one easy win, 7-13 words>\n🚫 এড়িয়ে চলুন: <one habit to skip, 7-13 words>\n🧠 মনের অবস্থা: <mood & patience cue, 7-13 words>\n⚠️ সতর্কতা: <single biggest watch-out, 7-13 words>"
+        ? " End with a NEW LINE starting strictly with '⚠️ সতর্কতা: ' followed by ONE simple practical watch-out (8-14 words)."
         : params.language === "mr"
-        ? " Output EXACTLY 6 short lines in plain simple Marathi ending with a period (.), NEVER repeating ideas across lines:\n👀 लक्ष ठेवा: <what may happen, 7-13 words>\n💬 प्रेम आणि लोक: <partner/friends/text vibe, 7-13 words>\n✅ काय करावे: <one easy win, 7-13 words>\n🚫 टाळा: <one habit to skip, 7-13 words>\n🧠 मनाची स्थिती: <mood & patience cue, 7-13 words>\n⚠️ काळजी: <single biggest watch-out, 7-13 words>"
+        ? " End with a NEW LINE starting strictly with '⚠️ काळजी: ' followed by ONE simple practical watch-out (8-14 words)."
         : params.language === "ta"
-        ? " Output EXACTLY 6 short lines in plain simple Tamil ending with a period (.), NEVER repeating ideas across lines:\n👀 கவனிக்க வேண்டியவை: <what may happen, 7-13 words>\n💬 காதல் & உறவுகள்: <partner/friends/text vibe, 7-13 words>\n✅ செய்யலாம்: <one easy win, 7-13 words>\n🚫 தவிர்க்கவும்: <one habit to skip, 7-13 words>\n🧠 மனநிலை: <mood & patience cue, 7-13 words>\n⚠️ கவனம்: <single biggest watch-out, 7-13 words>"
+        ? " End with a NEW LINE starting strictly with '⚠️ கவனம்: ' followed by ONE simple practical watch-out (8-14 words)."
         : params.language === "gu"
-        ? " Output EXACTLY 6 short lines in plain simple Gujarati ending with a period (.), NEVER repeating ideas across lines:\n👀 ધ્યાન રાખો: <what may happen, 7-13 words>\n💬 પ્રેમ અને લોકો: <partner/friends/text vibe, 7-13 words>\n✅ શું કરવું: <one easy win, 7-13 words>\n🚫 ટાળો: <one habit to skip, 7-13 words>\n🧠 મનની સ્થિતિ: <mood & patience cue, 7-13 words>\n⚠️ સાવધાની: <single biggest watch-out, 7-13 words>"
-        : " Output EXACTLY 6 short, crystal-clear lines in simple everyday English ending each with a period (.), NEVER repeating ideas across lines:\n👀 Look out for: <what may happen today, 7-12 words>\n💬 Love & People: <partner/friend/family/text vibe, 7-12 words>\n✅ Good to do: <one easy win today, 7-12 words>\n🚫 Avoid: <one habit/temptation to skip, 7-12 words>\n🧠 Emotion check: <inner mood & patience cue, 7-12 words>\n⚠️ Caution: <single biggest watch-out, 7-12 words>"
+        ? " End with a NEW LINE starting strictly with '⚠️ સાવધાની: ' followed by ONE simple practical watch-out (8-14 words)."
+        : " End with a NEW LINE starting strictly with '⚠️ Caution: ' followed by ONE simple practical watch-out (8-14 words)."
       : "";
 
   const lengthRule =
     params.period === "daily"
-      ? "Keep each of the 6 lines short, distinct, and easy to understand at a glance (no heavy vocabulary or long poetic metaphors)."
+      ? "Write 3 short, crystal-clear sentences (plain everyday words, one simple idea per sentence) covering what to expect, people/mood, and what works best today — then the single ⚠️ line."
       : "Keep it 3-4 punchy sentences (65-100 words). End with one crisp, screenshot-worthy closing line.";
 
-  const prompt = `Write a simple, practical ${params.period} horoscope for ${params.sign.toUpperCase()} covering ${params.promptWindow} using a ${systemTone}. TODAY'S MOOD LANE: ${moodVibe}. ${periodStructure}${antiRepeatBlock} ${bannedPhrases} PERSONAL VOICE: Write like a calm, honest, easy-to-understand friend — zero stiff textbook jargon, zero confusing metaphors, zero hype overload. Speak directly in second-person ("you" / "your"). Do NOT address the reader by their zodiac sign name or Sanskrit Rashi name (never write "Aries, today...", "Aquarius,...", "Kumbha Rashi", or "dear Leo"). Anchor it in everyday life (texts, work, friends, rest, patience, spending). ${lengthRule}${cautionRule} ${langRule} STRICT GUARDRAILS: No medical, legal, financial, death, self-harm, or fear-based predictions. No markdown headers, no hashtags, no extra emojis beyond the 6 line prefixes.`;
+  const prompt = `Write a simple, practical ${params.period} horoscope for ${params.sign.toUpperCase()} covering ${params.promptWindow} using a ${systemTone}. TODAY'S MOOD LANE: ${moodVibe}. ${periodStructure}${antiRepeatBlock} ${bannedPhrases} PERSONAL VOICE: Write like a calm, honest, easy-to-understand friend — zero stiff textbook jargon, zero confusing metaphors, zero hype overload. Speak directly in second-person ("you" / "your"). Do NOT address the reader by their zodiac sign name or Sanskrit Rashi name (never write "Aries, today...", "Aquarius,...", "Kumbha Rashi", or "dear Leo"). Anchor it in everyday life (texts, work, friends, rest, patience, spending). ${lengthRule}${cautionRule} ${langRule} STRICT GUARDRAILS: No medical, legal, financial, death, self-harm, or fear-based predictions. No markdown headers, no hashtags, no extra emojis beyond the single ⚠️ line.`;
 
   if (params.groqKey) {
     const models = [

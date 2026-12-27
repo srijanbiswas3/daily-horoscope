@@ -128,7 +128,5 @@ test('parseDailyPoints parses new labeled lines and legacy paragraphs cleanly', 
   const legacy =
     'A coworker pings you unexpectedly today. Keep your reply calm and brief. Avoid jumping into arguments.\n⚠️ Caution: Rushing decisions before dinner.';
   const legacyParsed = parseDailyPoints(legacy, 'en', false);
-  assert.ok(legacyParsed.length >= 3);
-  assert.ok(legacyParsed.some((p) => p.key === 'avoid'));
-  assert.ok(legacyParsed.some((p) => p.key === 'caution'));
+  assert.deepEqual(legacyParsed, []);
 });

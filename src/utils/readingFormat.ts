@@ -471,19 +471,9 @@ const LABELED_LINE_RE: readonly { key: DailyPointKey; re: RegExp }[] = [
   },
 ];
 
-const LOVE_CLASSIFY_RE =
-  /(\blove\b|\bpartner\b|\bcrush\b|\bdate\b|\bfriend\w*\b|\bfamily\b|\btext\w*\b|\bmessage\w*\b|\bcall\b|\bdm\b|प्यार|प्रेम|दोस्त|প্রেম|বন্ধু|मित्र|காதல்|પ્રેમ)/i;
-const AVOID_CLASSIFY_RE =
-  /(\bavoid\b|\bdon'?t\b|\bnever\b|\bskip\b|\bstop\b|\bresist\b|\bover[- ]?explain|\brushing\b|\bimpulse\b|बचें|न\s*करें|এড়িয়ে|टाळा|தவிர்க்க|ટાળો)/i;
-const EMOTION_CLASSIFY_RE =
-  /(\bfeel\w*\b|\bmood\b|\bemotion\w*\b|\bcalm\b|\bpatience\b|\bpatient\b|\bheart\b|\bmind\b|\boverthink\w*\b|\bbreathe\b|\bpeace\b|\btemper\b|\bquiet\b|\bsensitivity\b|\bstress\w*\b|मन|भावना|শান্ত|আবেগ|मूड|மன|લાગણી)/i;
-const TODO_CLASSIFY_RE =
-  /(\bfocus\b|\bkeep\b|\bsay\b|\btalk\b|\bcheck\b|\btrust\b|\bpick\b|\bmake\b|\bstart\b|\bgive\b|\breply\b|\btext\b|\brest\b|\btake\b|\blean\b|\bplan\b|\bfinish\b|करें|रखें|বলুন|करा|செய்|કરો)/i;
-
 /**
- * Parses a daily horoscope into simple, scannable cheat-sheet points:
- * Look out for, Good to do, Avoid, Emotion check, and Caution.
- * Supports both new labeled lines and legacy cached paragraph readings.
+ * Parses labeled daily horoscope lines into structured points.
+ * Returns `[]` for unlabeled legacy text so it renders as plain bullet points as-is.
  */
 export function parseDailyPoints(
   rawText: string,
@@ -509,46 +499,9 @@ export function parseDailyPoints(
     }
   }
 
-  // If the AI/cache already gave labeled lines, use them directly in clean order.
-  if (parsed.length >= 2) {
-    return parsed;
-  }
-
-  // Otherwise map legacy paragraph sentences into clean, easy-to-scan categories.
-  const cautionSplit = cleaned.indexOf('⚠️');
-  const mainBody = cautionSplit >= 0 ? cleaned.slice(0, cautionSplit).trim() : cleaned;
-  const cautionText =
-    cautionSplit >= 0
-      ? cleaned
-          .slice(cautionSplit)
-          .replace(/^⚠️\s*(?:caution|सावधानी|সতর্কতা|काळजी|கவனம்|સાવધાની)?\s*:?\s*/i, '')
-          .trim()
-      : '';
-
-  const sentences = splitReadingIntoBullets(mainBody);
-  const used = new Set<DailyPointKey>();
-  const fallbackOrder: DailyPointKey[] = ['lookout', 'todo', 'emotion', 'avoid'];
-  const items: DailyPointItem[] = [];
-
-  for (const sentence of sentences.slice(0, 5)) {
-    let key: DailyPointKey | null = null;
-    if (!used.has('avoid') && AVOID_CLASSIFY_RE.test(sentence)) key = 'avoid';
-    else if (!used.has('love') && LOVE_CLASSIFY_RE.test(sentence)) key = 'love';
-    else if (!used.has('emotion') && EMOTION_CLASSIFY_RE.test(sentence)) key = 'emotion';
-    else if (!used.has('todo') && TODO_CLASSIFY_RE.test(sentence)) key = 'todo';
-    else {
-      key = fallbackOrder.find((k) => !used.has(k)) ?? 'lookout';
-    }
-    used.add(key);
-    items.push(makeDailyPoint(key, sentence, language, isLight));
-  }
-
-  if (cautionText) {
-    items.push(makeDailyPoint('caution', cautionText, language, isLight));
-  }
-
-  const order: DailyPointKey[] = ['lookout', 'love', 'todo', 'avoid', 'emotion', 'caution'];
-  return items.sort((a, b) => order.indexOf(a.key) - order.indexOf(b.key));
+  // Only return labeled daily points when the reading actually has real labeled lines.
+  // Plain/legacy readings should render as simple bullet points as-is without guessed labels.
+  return parsed.length >= 2 ? parsed : [];
 }
 
 export interface DailyLuckyInfo {
