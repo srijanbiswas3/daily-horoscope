@@ -177,40 +177,48 @@ export function calculateKundliMatch(params: {
   dobB: string;
   birthTimeA?: string;
   birthTimeB?: string;
+  genderA?: 'male' | 'female' | 'nonbinary';
+  genderB?: 'male' | 'female' | 'nonbinary';
 }): KundliMatchResult | null {
   const personA = getKundliPersonMoon(params.dobA, params.birthTimeA);
   const personB = getKundliPersonMoon(params.dobB, params.birthTimeB);
   if (!personA || !personB) return null;
 
+  // In traditional Ashta-Koota matching, Varna & Vashya are directional (Groom → Bride).
+  // If Female is entered first and Male second, orient the calculation Male (Groom) → Female (Bride).
+  const swapForRole = params.genderA === 'female' && params.genderB === 'male';
+  const groom = swapForRole ? personB : personA;
+  const bride = swapForRole ? personA : personB;
+
   // 1. Varna (1)
-  const varna = RASHI_VARNA[personA.rashiIdx] >= RASHI_VARNA[personB.rashiIdx] ? 1 : 0;
+  const varna = RASHI_VARNA[groom.rashiIdx] >= RASHI_VARNA[bride.rashiIdx] ? 1 : 0;
 
   // 2. Vashya (2)
-  const vashya = VASHYA_MATRIX[RASHI_VASHYA[personA.rashiIdx]][RASHI_VASHYA[personB.rashiIdx]];
+  const vashya = VASHYA_MATRIX[RASHI_VASHYA[groom.rashiIdx]][RASHI_VASHYA[bride.rashiIdx]];
 
   // 3. Tara (3)
   const goodTara = (dist: number) => {
     const rem = ((dist % 9) + 9) % 9;
     return [1, 2, 4, 6, 8, 0].includes(rem);
   };
-  const taraAB = goodTara(((personB.nakshatraIdx - personA.nakshatraIdx + 27) % 27) + 1);
-  const taraBA = goodTara(((personA.nakshatraIdx - personB.nakshatraIdx + 27) % 27) + 1);
+  const taraAB = goodTara(((bride.nakshatraIdx - groom.nakshatraIdx + 27) % 27) + 1);
+  const taraBA = goodTara(((groom.nakshatraIdx - bride.nakshatraIdx + 27) % 27) + 1);
   const tara = taraAB && taraBA ? 3 : taraAB || taraBA ? 1.5 : 0;
 
   // 4. Yoni (4)
-  const yoni = getYoniScore(NAK_YONI[personA.nakshatraIdx], NAK_YONI[personB.nakshatraIdx]);
+  const yoni = getYoniScore(NAK_YONI[groom.nakshatraIdx], NAK_YONI[bride.nakshatraIdx]);
 
   // 5. Graha Maitri (5)
-  const maitri = getMaitriScore(RASHI_LORD[personA.rashiIdx], RASHI_LORD[personB.rashiIdx]);
+  const maitri = getMaitriScore(RASHI_LORD[groom.rashiIdx], RASHI_LORD[bride.rashiIdx]);
 
   // 6. Gana (6)
-  const gana = GANA_MATRIX[NAK_GANA[personA.nakshatraIdx]][NAK_GANA[personB.nakshatraIdx]];
+  const gana = GANA_MATRIX[NAK_GANA[groom.nakshatraIdx]][NAK_GANA[bride.nakshatraIdx]];
 
   // 7. Bhakoot (7)
-  const bhakoot = getBhakootScore(personA.rashiIdx, personB.rashiIdx);
+  const bhakoot = getBhakootScore(groom.rashiIdx, bride.rashiIdx);
 
   // 8. Nadi (8)
-  const nadi = NAK_NADI[personA.nakshatraIdx] !== NAK_NADI[personB.nakshatraIdx] ? 8 : 0;
+  const nadi = NAK_NADI[groom.nakshatraIdx] !== NAK_NADI[bride.nakshatraIdx] ? 8 : 0;
 
   const kootas: KootaItem[] = [
     { key: 'varna', name: 'Varna', score: varna, max: 1, meaning: 'Work ethic & ego balance' },

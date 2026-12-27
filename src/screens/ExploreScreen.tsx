@@ -95,25 +95,21 @@ export function ExploreScreen({
   const mulankAInfo = getMulankNumber(dobA);
   const mulankBInfo = getMulankNumber(dobB);
   const kundliMatch =
-    compatMode === 'kundli' ? calculateKundliMatch({ dobA, dobB }) : null;
+    compatMode === 'kundli'
+      ? calculateKundliMatch({ dobA, dobB, genderA, genderB })
+      : null;
 
   const compatibility =
     compatMode === 'zodiac'
-      ? getSignCompatibility(
-        signA,
-        signB,
-        isPremium ? genderA : undefined,
-        isPremium ? genderB : undefined,
-        language
-      )
+      ? getSignCompatibility(signA, signB, genderA, genderB, language)
       : getMulankCompatibility(
-        mulankAInfo.number,
-        mulankBInfo.number,
-        isPremium ? genderA : undefined,
-        isPremium ? genderB : undefined,
-        system,
-        language
-      );
+          mulankAInfo.number,
+          mulankBInfo.number,
+          genderA,
+          genderB,
+          system,
+          language
+        );
   const currentPairKey =
     compatMode === 'zodiac'
       ? `${signA}|${signB}`
@@ -545,87 +541,63 @@ export function ExploreScreen({
             </View>
           )}
 
-          {isPremium ? (
-            <View style={styles.genderRow}>
-              <View style={styles.genderGroup}>
-                {(['male', 'female', 'nonbinary'] as const).map((g) => {
-                  const active = genderA === g;
-                  return (
-                    <Pressable
-                      key={`ga-${g}`}
-                      accessibilityRole="button"
-                      accessibilityLabel={`First sign gender ${g}`}
+          <View style={styles.genderRow}>
+            <View style={styles.genderGroup}>
+              {(['male', 'female', 'nonbinary'] as const).map((g) => {
+                const active = genderA === g;
+                return (
+                  <Pressable
+                    key={`ga-${g}`}
+                    accessibilityRole="button"
+                    accessibilityLabel={`First person gender ${g}`}
+                    style={[
+                      styles.genderPill,
+                      active && { backgroundColor: theme.accent, borderColor: theme.accent },
+                    ]}
+                    onPress={() => setGenderA(g)}
+                  >
+                    <Text
                       style={[
-                        styles.genderPill,
-                        active && { backgroundColor: theme.accent, borderColor: theme.accent },
+                        styles.genderPillText,
+                        active && { color: theme.isLight ? '#FFFFFF' : theme.bg, fontWeight: '800' },
                       ]}
-                      onPress={() => setGenderA(g)}
                     >
-                      <Text
-                        style={[
-                          styles.genderPillText,
-                          active && { color: theme.bg, fontWeight: '800' },
-                        ]}
-                      >
-                        {g === 'male' ? 'M' : g === 'female' ? 'F' : 'NB'}
-                      </Text>
-                    </Pressable>
-                  );
-                })}
-              </View>
-
-              <View style={styles.genderSpacer} />
-
-              <View style={styles.genderGroup}>
-                {(['male', 'female', 'nonbinary'] as const).map((g) => {
-                  const active = genderB === g;
-                  return (
-                    <Pressable
-                      key={`gb-${g}`}
-                      accessibilityRole="button"
-                      accessibilityLabel={`Second sign gender ${g}`}
-                      style={[
-                        styles.genderPill,
-                        active && { backgroundColor: theme.accent, borderColor: theme.accent },
-                      ]}
-                      onPress={() => setGenderB(g)}
-                    >
-                      <Text
-                        style={[
-                          styles.genderPillText,
-                          active && { color: theme.bg, fontWeight: '800' },
-                        ]}
-                      >
-                        {g === 'male' ? 'M' : g === 'female' ? 'F' : 'NB'}
-                      </Text>
-                    </Pressable>
-                  );
-                })}
-              </View>
+                      {g === 'male' ? 'M' : g === 'female' ? 'F' : 'NB'}
+                    </Text>
+                  </Pressable>
+                );
+              })}
             </View>
-          ) : (
-            <Pressable
-              accessibilityRole="button"
-              accessibilityLabel="Unlock gender compatibility matching with Plus"
-              style={[styles.genderLockedBar, { borderColor: theme.accentBorder, backgroundColor: theme.accentSoft }]}
-              onPress={onOpenUpgrade}
-            >
-              <Ionicons name="lock-closed" size={12} color={theme.accent} />
-              <Text style={[styles.genderLockedText, { color: theme.accent }]}>
-                {language === 'hi'
-                  ? 'जेंडर मिलान (M / F / NB) · Plus के साथ अनलॉक करें'
-                  : language === 'bn'
-                  ? 'লিঙ্গ মিলন (M / F / NB) · Plus দিয়ে আনলক করুন'
-                  : language === 'mr'
-                  ? 'जेंडर जुळवणी (M / F / NB) · Plus सह अनलॉक करा'
-                  : language === 'ta'
-                  ? 'பாலின பொருத்தம் (M / F / NB) · Plus மூலம் திறக்கவும்'
-                  : language === 'gu'
-                  ? 'જેન્ડર મિલન (M / F / NB) · Plus સાથે અનલોક કરો'
-                  : 'Gender Polarity (M / F / NB) · Unlock with Plus'}
-              </Text>
-            </Pressable>
-          )}
+
+            <View style={styles.genderSpacer} />
+
+            <View style={styles.genderGroup}>
+              {(['male', 'female', 'nonbinary'] as const).map((g) => {
+                const active = genderB === g;
+                return (
+                  <Pressable
+                    key={`gb-${g}`}
+                    accessibilityRole="button"
+                    accessibilityLabel={`Second person gender ${g}`}
+                    style={[
+                      styles.genderPill,
+                      active && { backgroundColor: theme.accent, borderColor: theme.accent },
+                    ]}
+                    onPress={() => setGenderB(g)}
+                  >
+                    <Text
+                      style={[
+                        styles.genderPillText,
+                        active && { color: theme.isLight ? '#FFFFFF' : theme.bg, fontWeight: '800' },
+                      ]}
+                    >
+                      {g === 'male' ? 'M' : g === 'female' ? 'F' : 'NB'}
+                    </Text>
+                  </Pressable>
+                );
+              })}
+            </View>
+          </View>
 
           {compatMode === 'zodiac' && pickingSlot ? (
             <View style={[styles.signDropdownGrid, { borderColor: theme.accentBorder }]}>

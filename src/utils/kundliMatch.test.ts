@@ -31,3 +31,23 @@ test('calculateKundliMatch returns valid score and percentage for distinct birth
   assert.ok(diff.percentage >= 0 && diff.percentage <= 100);
   assert.ok(diff.verdict.length > 0);
 });
+
+test('calculateKundliMatch maps Female-first + Male-second to Groom->Bride order', () => {
+  const mf = calculateKundliMatch({
+    dobA: '1996-02-14',
+    dobB: '1999-08-24',
+    genderA: 'male',
+    genderB: 'female',
+  });
+  const fm = calculateKundliMatch({
+    dobA: '1999-08-24',
+    dobB: '1996-02-14',
+    genderA: 'female',
+    genderB: 'male',
+  });
+  assert.ok(mf && fm);
+  assert.equal(mf.totalScore, fm.totalScore);
+  assert.equal(mf.percentage, fm.percentage);
+  assert.equal(fm.personA.rashi, mf.personB.rashi);
+  assert.equal(fm.personB.rashi, mf.personA.rashi);
+});
