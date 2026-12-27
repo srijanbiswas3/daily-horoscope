@@ -10,6 +10,7 @@ import {
   PlusJakartaSans_800ExtraBold,
 } from '@expo-google-fonts/plus-jakarta-sans';
 import { Ionicons } from '@expo/vector-icons';
+import { BlurView } from 'expo-blur';
 import { useFonts } from 'expo-font';
 import { LinearGradient } from 'expo-linear-gradient';
 import { StatusBar } from 'expo-status-bar';
@@ -820,6 +821,15 @@ function ThemedTabBar({
             } as object),
         ]}
       >
+        {Platform.OS !== 'web' && ink.isGlass ? (
+          <BlurView
+            intensity={28}
+            tint={ink.isLight ? 'systemUltraThinMaterialLight' : 'systemUltraThinMaterialDark'}
+            blurMethod="dimezisBlurViewSdk31Plus"
+            blurReductionFactor={3}
+            style={styles.nativeTabBlur}
+          />
+        ) : null}
         <LinearGradient
           colors={[
             'transparent',
@@ -1014,6 +1024,14 @@ const styles = StyleSheet.create({
     right: 0,
     bottom: 0,
     height: 112,
+    overflow: 'hidden',
+  },
+  nativeTabBlur: {
+    position: 'absolute',
+    left: 0,
+    right: 0,
+    bottom: 0,
+    height: 68,
   },
   tabBar: {
     flexDirection: 'row',

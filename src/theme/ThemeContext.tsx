@@ -36,9 +36,9 @@ const ThemeContext = createContext<ThemeContextValue>({
   theme: COSMIC_THEMES[DEFAULT_DARK_THEME_ID],
   themeId: DEFAULT_DARK_THEME_ID,
   setThemeId: () => {},
-  followSystemTheme: false,
+  followSystemTheme: true,
   setFollowSystemTheme: () => {},
-  glassMode: false,
+  glassMode: true,
   setGlassMode: () => {},
   unlockedThemes: FREE_THEME_IDS,
   unlockTheme: () => {},
@@ -55,8 +55,8 @@ export function ThemeProvider({
 }) {
   const systemScheme = useColorScheme();
   const [manualThemeId, setManualThemeId] = useState<CosmicThemeId>(DEFAULT_DARK_THEME_ID);
-  const [followSystemTheme, setFollowSystemThemeState] = useState<boolean>(false);
-  const [glassMode, setGlassModeState] = useState<boolean>(false);
+  const [followSystemTheme, setFollowSystemThemeState] = useState<boolean>(true);
+  const [glassMode, setGlassModeState] = useState<boolean>(true);
   const [unlockedThemes, setUnlockedThemes] = useState<CosmicThemeId[]>(FREE_THEME_IDS);
 
   useEffect(() => {
@@ -75,16 +75,18 @@ export function ThemeProvider({
 
     AsyncStorage.getItem(FOLLOW_SYSTEM_KEY)
       .then((val) => {
-        if (val === '1') {
-          setFollowSystemThemeState(true);
+        // Default ON until the user explicitly turns Adapt to System off or picks a theme.
+        if (val === '0') {
+          setFollowSystemThemeState(false);
         }
       })
       .catch(() => {});
 
     AsyncStorage.getItem(GLASS_MODE_KEY)
       .then((val) => {
-        if (val === '1') {
-          setGlassModeState(true);
+        // Default ON until the user explicitly toggles Liquid Glass off.
+        if (val === '0') {
+          setGlassModeState(false);
         }
       })
       .catch(() => {});

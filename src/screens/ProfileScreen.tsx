@@ -3,6 +3,7 @@ import React, { useEffect, useMemo, useState } from 'react';
 import {
   Alert,
   Linking,
+  Modal,
   Platform,
   Pressable,
   ScrollView,
@@ -140,6 +141,7 @@ export function ProfileScreen({
   const [showTokenGuide, setShowTokenGuide] = useState(false);
   const [showFeedbackModal, setShowFeedbackModal] = useState(false);
   const [showLanguageDropdown, setShowLanguageDropdown] = useState(false);
+  const [pendingDobConfirmName, setPendingDobConfirmName] = useState<string | null>(null);
   const [userStats, setUserStats] = useState<UserStats>({
     totalReadingsCount: 0,
     aiQuestionsCount: 0,
@@ -323,25 +325,7 @@ export function ProfileScreen({
 
     const isDobChange = Boolean(profile?.dob && dob !== profile.dob);
     if (isDobChange) {
-      if (tokensBalance < DOB_CHANGE_TOKEN_COST) {
-        setStatusMessage(`Changing your birthday requires ${DOB_CHANGE_TOKEN_COST} Cosmic Tokens.`);
-        (onOpenBuyTokens ?? onOpenStore)();
-        return;
-      }
-      const confirmMsg = `Changing your birthday (${profile?.dob} → ${dob}) costs ${DOB_CHANGE_TOKEN_COST} Cosmic Tokens. Name & birth location are always free to edit.`;
-      if (Platform.OS === 'web' && typeof window !== 'undefined' && typeof window.confirm === 'function') {
-        if (window.confirm(confirmMsg)) {
-          await commitProfileSave(trimmed, true);
-        }
-        return;
-      }
-      Alert.alert('Change Birthday?', confirmMsg, [
-        { text: 'Cancel', style: 'cancel' },
-        {
-          text: `Use ${DOB_CHANGE_TOKEN_COST} Tokens`,
-          onPress: () => void commitProfileSave(trimmed, true),
-        },
-      ]);
+      setPendingDobConfirmName(trimmed);
       return;
     }
 
@@ -736,7 +720,7 @@ export function ProfileScreen({
           <Text style={styles.sectionHeading}>{t.profile.themeTitle}</Text>
           <InfoTooltipButton
             title="Cosmic Nebula Themes"
-            message="1 Dark (Cosmic Nebula) & 1 Light (Ivory Dawn) are free. Toggle Liquid Glass to turn any theme into frosted glass with drifting orbs."
+            message="1 Dark (Cosmic Nebula) & 1 Light (Ivory Dawn) are free. Toggle Glass Skin (free) to turn any theme into frosted glass with drifting orbs."
           />
         </View>
         <View style={[styles.planRow, styles.systemThemeRow, { backgroundColor: ink.surfaceAlt }]}>
@@ -759,13 +743,13 @@ export function ProfileScreen({
         </View>
         <View style={[styles.planRow, styles.systemThemeRow, { backgroundColor: ink.surfaceAlt }]}>
           <View style={styles.notifTextBlock}>
-            <Text style={styles.themeName}>Liquid Glass</Text>
+            <Text style={styles.themeName}>Glass Skin</Text>
             <Text style={styles.themeTagline}>
               Apply frosted blur, soft orbs & floating pill tab bar to any theme
             </Text>
           </View>
           <Switch
-            accessibilityLabel="Toggle Liquid Glass effect on current theme"
+            accessibilityLabel="Toggle Glass Skin effect on current theme"
             value={glassMode}
             onValueChange={(val) => setGlassMode(val)}
             trackColor={{ false: ink.border, true: theme.accentSoft }}
@@ -1182,6 +1166,92 @@ export function ProfileScreen({
       {statusMessage ? (
         <Text style={[styles.statusText, { color: theme.accent }]}>{statusMessage}</Text>
       ) : null}
+
+      <Modal
+        visible={pendingDobConfirmName !== null}
+        transparent
+        animationType="fade"
+        onRequestClose={() => setPendingDobConfirmName(null)}
+      >
+        <View style={[styles.dobConfirmBackdrop, { backgroundColor: ink.backdrop }]}>
+          <View
+            style={[
+              styles.dobConfirmCard,
+              { backgroundColor: ink.modalBg },
+            ]}
+          >
+            <View style={styles.dobConfirmHeader}>
+              <View style={[styles.dobConfirmIconWrap, { backgroundColor: theme.accentSoft }]}>
+                <CosmicTokenIcon size={18} color={theme.accent} />
+              </View>
+              <Text style={[styles.dobConfirmTitle, { color: ink.primary }]}>
+                Change Birthday?
+              </Text>
+            </View>
+
+            <Text style={[styles.dobConfirmBody, { color: ink.secondary }]}>
+              Changing your birthday from{' '}
+              <Text style={{ color: ink.primary, fontWeight: '700' }}>{profile?.dob}</Text> to{' '}
+              <Text style={{ color: theme.accent, fontWeight: '700' }}>{dob}</Text> costs{' '}
+              <Text style={{ color: theme.accent, fontWeight: '700' }}>
+                {DOB_CHANGE_TOKEN_COST} Cosmic Tokens
+              </Text>
+              . Name & birth location are always free to edit.
+            </Text>
+
+            <View
+              style={[
+                styles.dobConfirmBalanceBox,
+                { backgroundColor: ink.surfaceAlt },
+              ]}
+            >
+              <Text style={[styles.dobConfirmBalanceText, { color: ink.secondary }]}>
+                {tokensBalance >= DOB_CHANGE_TOKEN_COST
+                  ? `Balance: ${tokensBalance} → ${tokensBalance - DOB_CHANGE_TOKEN_COST} Cosmic Tokens`
+                  : `Balance: ${tokensBalance} tokens · Need ${DOB_CHANGE_TOKEN_COST} Cosmic Tokens`}
+              </Text>
+            </View>
+
+            <View style={styles.dobConfirmActions}>
+              <Pressable
+                accessibilityRole="button"
+                accessibilityLabel="Cancel birthday change"
+                style={[styles.dobConfirmBtn, { backgroundColor: ink.surfaceAlt }]}
+                onPress={() => setPendingDobConfirmName(null)}
+              >
+                <Text style={[styles.dobConfirmCancelText, { color: ink.primary }]}>
+                  Cancel
+                </Text>
+              </Pressable>
+              <Pressable
+                accessibilityRole="button"
+                accessibilityLabel={
+                  tokensBalance >= DOB_CHANGE_TOKEN_COST
+                    ? `Confirm birthday change for ${DOB_CHANGE_TOKEN_COST} Cosmic Tokens`
+                    : 'Buy Cosmic Tokens to change birthday'
+                }
+                style={[styles.dobConfirmBtn, { backgroundColor: theme.accent }]}
+                onPress={() => {
+                  const targetName = pendingDobConfirmName;
+                  setPendingDobConfirmName(null);
+                  if (!targetName) return;
+                  if (tokensBalance < DOB_CHANGE_TOKEN_COST) {
+                    (onOpenBuyTokens ?? onOpenStore)();
+                    return;
+                  }
+                  void commitProfileSave(targetName, true);
+                }}
+              >
+                <Text style={[styles.dobConfirmOkText, { color: ink.btnInk }]}>
+                  {tokensBalance >= DOB_CHANGE_TOKEN_COST
+                    ? `Use ${DOB_CHANGE_TOKEN_COST} Tokens`
+                    : 'Buy Tokens'}
+                </Text>
+              </Pressable>
+            </View>
+          </View>
+        </View>
+      </Modal>
     </ScrollView>
   );
 }
@@ -1605,6 +1675,75 @@ function makeStyles(theme: CosmicTheme, ink: ReturnType<typeof getThemeInk>) {
     fontSize: 13,
     color: theme.accent,
     fontWeight: '500',
+  },
+  dobConfirmBackdrop: {
+    flex: 1,
+    alignItems: 'center',
+    justifyContent: 'center',
+    padding: 20,
+  },
+  dobConfirmCard: {
+    width: '100%',
+    maxWidth: 380,
+    borderRadius: 20,
+    padding: 18,
+    gap: 12,
+    shadowColor: '#000',
+    shadowOpacity: 0.24,
+    shadowRadius: 24,
+    shadowOffset: { width: 0, height: 10 },
+    elevation: 8,
+  },
+  dobConfirmHeader: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 10,
+  },
+  dobConfirmIconWrap: {
+    width: 34,
+    height: 34,
+    borderRadius: 17,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  dobConfirmTitle: {
+    fontSize: 16.5,
+    fontWeight: '700',
+  },
+  dobConfirmBody: {
+    fontSize: 13.5,
+    lineHeight: 20,
+  },
+  dobConfirmBalanceBox: {
+    borderRadius: 12,
+    paddingHorizontal: 12,
+    paddingVertical: 9,
+  },
+  dobConfirmBalanceText: {
+    fontSize: 12.5,
+    fontWeight: '600',
+    textAlign: 'center',
+  },
+  dobConfirmActions: {
+    flexDirection: 'row',
+    gap: 10,
+    marginTop: 2,
+  },
+  dobConfirmBtn: {
+    flex: 1,
+    minHeight: 44,
+    borderRadius: 12,
+    alignItems: 'center',
+    justifyContent: 'center',
+    paddingHorizontal: 10,
+  },
+  dobConfirmCancelText: {
+    fontSize: 13.5,
+    fontWeight: '600',
+  },
+  dobConfirmOkText: {
+    fontSize: 13.5,
+    fontWeight: '700',
   },
   systemThemeRow: {
     borderRadius: 14,
