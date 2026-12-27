@@ -16,8 +16,10 @@ import { useCosmicTheme } from '../theme/ThemeContext';
 import { formatHumanPeriodLabel } from '../utils/date';
 import { animateLayoutTransition } from '../utils/motion';
 import {
+  getDailyLuckyInfo,
   getReadingMoodBadge,
   getSentenceMoodStyle,
+  parseDailyPoints,
   previewSentences,
   splitReadingIntoBullets,
 } from '../utils/readingFormat';
@@ -146,6 +148,14 @@ export function HoroscopeCard({
       : '';
   const readingSentences = splitReadingIntoBullets(mainReadingBody);
   const vibeSentences = displayVibeCheck ? splitReadingIntoBullets(displayVibeCheck) : [];
+  const dailyPoints =
+    reading.period === 'daily'
+      ? parseDailyPoints(displayReadingText, language, ink.isLight)
+      : [];
+  const luckyInfo =
+    reading.period === 'daily'
+      ? getDailyLuckyInfo(signName || reading.sign || 'aries', reading.dateLabel || displayDate)
+      : null;
   const moodBadge = getReadingMoodBadge(
     aiInsight?.aiConfigured && displayVibeCheck ? displayVibeCheck : mainReadingBody,
     Boolean(cautionCallout),
@@ -294,13 +304,76 @@ export function HoroscopeCard({
         </View>
       ) : (
         <View style={styles.aiSection}>
-          {renderMoodParagraph(readingSentences, mainReadingBody)}
-          {cautionCallout ? (
-            <View style={[styles.cautionBox, { backgroundColor: ink.cautionBg }]}>
-              <Text style={styles.bulletEmoji}>⚠️</Text>
-              <Text style={[styles.cautionText, { color: ink.cautionInk }]}>{cautionCallout}</Text>
+          {reading.period === 'daily' && dailyPoints.length >= 2 ? (
+            <View style={styles.dailyPointsList}>
+              {dailyPoints.map((pt) => (
+                <View
+                  key={pt.key}
+                  style={[
+                    styles.dailyPointRow,
+                    {
+                      backgroundColor: pt.bg,
+                      borderLeftColor: pt.color,
+                    },
+                  ]}
+                >
+                  <View style={styles.dailyPointHeader}>
+                    <Text style={styles.dailyPointEmoji}>{pt.emoji}</Text>
+                    <Text style={[styles.dailyPointLabel, { color: pt.color }]}>
+                      {pt.label}
+                    </Text>
+                  </View>
+                  <Text style={[styles.dailyPointText, { color: ink.primary }]}>
+                    {pt.text}
+                  </Text>
+                </View>
+              ))}
+              {luckyInfo ? (
+                <View
+                  style={[
+                    styles.luckyStrip,
+                    {
+                      backgroundColor: ink.surfaceAlt,
+                      borderColor: ink.border,
+                    },
+                  ]}
+                >
+                  <Text style={styles.luckyEmoji}>🍀</Text>
+                  <View style={styles.luckyItemsRow}>
+                    <View style={styles.luckyChip}>
+                      <View
+                        style={[
+                          styles.luckySwatch,
+                          { backgroundColor: luckyInfo.colorSwatch, borderColor: ink.border },
+                        ]}
+                      />
+                      <Text style={[styles.luckyText, { color: ink.secondary }]}>
+                        {luckyInfo.colorName}
+                      </Text>
+                    </View>
+                    <Text style={[styles.luckyDot, { color: ink.muted }]}>·</Text>
+                    <Text style={[styles.luckyText, { color: ink.secondary }]}>
+                      No. <Text style={{ color: ink.primary, fontFamily: FONTS.bodyBold }}>{luckyInfo.number}</Text>
+                    </Text>
+                    <Text style={[styles.luckyDot, { color: ink.muted }]}>·</Text>
+                    <Text style={[styles.luckyText, { color: ink.secondary }]}>
+                      ⏰ {luckyInfo.bestTime}
+                    </Text>
+                  </View>
+                </View>
+              ) : null}
             </View>
-          ) : null}
+          ) : (
+            <>
+              {renderMoodParagraph(readingSentences, mainReadingBody)}
+              {cautionCallout ? (
+                <View style={[styles.cautionBox, { backgroundColor: ink.cautionBg }]}>
+                  <Text style={styles.bulletEmoji}>⚠️</Text>
+                  <Text style={[styles.cautionText, { color: ink.cautionInk }]}>{cautionCallout}</Text>
+                </View>
+              ) : null}
+            </>
+          )}
           {aiLoading ? (
             <View style={styles.aiPendingRow}>
               <SkeletonBar widthPct="70%" color={ink.surfaceAlt} />
@@ -479,6 +552,73 @@ const styles = StyleSheet.create({
   },
   bulletList: {
     gap: 9,
+  },
+  dailyPointsList: {
+    gap: 9,
+  },
+  dailyPointRow: {
+    borderLeftWidth: 3,
+    borderRadius: 12,
+    paddingHorizontal: 13,
+    paddingVertical: 10,
+    gap: 3,
+  },
+  dailyPointHeader: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 6,
+  },
+  dailyPointEmoji: {
+    fontSize: 14,
+  },
+  dailyPointLabel: {
+    fontFamily: FONTS.bodyBold,
+    fontSize: 11.5,
+    letterSpacing: 0.4,
+    textTransform: 'uppercase',
+  },
+  dailyPointText: {
+    fontFamily: FONTS.bodyMedium,
+    fontSize: 14.5,
+    lineHeight: 21,
+  },
+  luckyStrip: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 8,
+    borderWidth: 1,
+    borderRadius: 12,
+    paddingHorizontal: 12,
+    paddingVertical: 9,
+    marginTop: 2,
+  },
+  luckyEmoji: {
+    fontSize: 14,
+  },
+  luckyItemsRow: {
+    flex: 1,
+    flexDirection: 'row',
+    alignItems: 'center',
+    flexWrap: 'wrap',
+    gap: 6,
+  },
+  luckyChip: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 5,
+  },
+  luckySwatch: {
+    width: 10,
+    height: 10,
+    borderRadius: 5,
+    borderWidth: 1,
+  },
+  luckyText: {
+    fontFamily: FONTS.bodyMedium,
+    fontSize: 12.5,
+  },
+  luckyDot: {
+    fontSize: 12.5,
   },
   bulletRow: {
     flexDirection: 'row',

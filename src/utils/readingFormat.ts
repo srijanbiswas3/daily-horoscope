@@ -312,3 +312,299 @@ export function previewSentences(
 
   return { preview: cleaned, truncated: false };
 }
+
+export type DailyPointKey = 'lookout' | 'love' | 'todo' | 'avoid' | 'emotion' | 'caution';
+
+export interface DailyPointItem {
+  key: DailyPointKey;
+  label: string;
+  emoji: string;
+  color: string;
+  bg: string;
+  text: string;
+}
+
+const DAILY_POINT_META: Record<
+  DailyPointKey,
+  {
+    emoji: string;
+    labels: Record<'en' | 'hi' | 'bn' | 'mr' | 'ta' | 'gu', string>;
+    lightColor: string;
+    darkColor: string;
+    lightBg: string;
+    darkBg: string;
+  }
+> = {
+  lookout: {
+    emoji: '👀',
+    labels: {
+      en: 'Look out for',
+      hi: 'ध्यान रखें',
+      bn: 'খেয়াল রাখুন',
+      mr: 'लक्ष ठेवा',
+      ta: 'கவனிக்க வேண்டியவை',
+      gu: 'ધ્યાન રાખો',
+    },
+    lightColor: '#1D4ED8',
+    darkColor: '#93C5FD',
+    lightBg: 'rgba(59, 130, 246, 0.10)',
+    darkBg: 'rgba(59, 130, 246, 0.15)',
+  },
+  love: {
+    emoji: '💬',
+    labels: {
+      en: 'Love & People',
+      hi: 'प्यार और लोग',
+      bn: 'প্রেম ও মানুষ',
+      mr: 'प्रेम आणि लोक',
+      ta: 'காதல் & உறவுகள்',
+      gu: 'પ્રેમ અને લોકો',
+    },
+    lightColor: '#BE185D',
+    darkColor: '#F9A8D4',
+    lightBg: 'rgba(236, 72, 153, 0.09)',
+    darkBg: 'rgba(236, 72, 153, 0.15)',
+  },
+  todo: {
+    emoji: '✅',
+    labels: {
+      en: 'Good to do',
+      hi: 'क्या करें',
+      bn: 'করলে ভালো',
+      mr: 'काय करावे',
+      ta: 'செய்யலாம்',
+      gu: 'શું કરવું',
+    },
+    lightColor: '#047857',
+    darkColor: '#6EE7B7',
+    lightBg: 'rgba(16, 185, 129, 0.10)',
+    darkBg: 'rgba(16, 185, 129, 0.15)',
+  },
+  avoid: {
+    emoji: '🚫',
+    labels: {
+      en: 'Avoid',
+      hi: 'बचें',
+      bn: 'এড়িয়ে চলুন',
+      mr: 'टाळा',
+      ta: 'தவிர்க்கவும்',
+      gu: 'ટાળો',
+    },
+    lightColor: '#BE123C',
+    darkColor: '#FDA4AF',
+    lightBg: 'rgba(244, 63, 94, 0.09)',
+    darkBg: 'rgba(244, 63, 94, 0.15)',
+  },
+  emotion: {
+    emoji: '🧠',
+    labels: {
+      en: 'Emotion check',
+      hi: 'मन का हाल',
+      bn: 'মনের অবস্থা',
+      mr: 'मनाची स्थिती',
+      ta: 'மனநிலை',
+      gu: 'મનની સ્થિતિ',
+    },
+    lightColor: '#6D28D9',
+    darkColor: '#C4B5FD',
+    lightBg: 'rgba(139, 92, 246, 0.10)',
+    darkBg: 'rgba(139, 92, 246, 0.15)',
+  },
+  caution: {
+    emoji: '⚠️',
+    labels: {
+      en: 'Caution',
+      hi: 'सावधानी',
+      bn: 'সতর্কতা',
+      mr: 'काळजी',
+      ta: 'கவனம்',
+      gu: 'સાવધાની',
+    },
+    lightColor: '#92400E',
+    darkColor: '#FDE68A',
+    lightBg: 'rgba(245, 158, 11, 0.13)',
+    darkBg: 'rgba(251, 191, 36, 0.15)',
+  },
+};
+
+function makeDailyPoint(
+  key: DailyPointKey,
+  text: string,
+  language: 'en' | 'hi' | 'bn' | 'mr' | 'ta' | 'gu',
+  isLight: boolean
+): DailyPointItem {
+  const m = DAILY_POINT_META[key];
+  return {
+    key,
+    label: m.labels[language] ?? m.labels.en,
+    emoji: m.emoji,
+    color: isLight ? m.lightColor : m.darkColor,
+    bg: isLight ? m.lightBg : m.darkBg,
+    text: text.trim(),
+  };
+}
+
+const LABELED_LINE_RE: readonly { key: DailyPointKey; re: RegExp }[] = [
+  {
+    key: 'lookout',
+    re: /^(?:👀\s*)?(?:look\s*out\s*for|watch\s*for|expect|ध्यान\s*रखें|খেয়াল\s*রাখুন|लक्ष\s*ठेवा|கவனிக்க\s*வேண்டியவை|ધ્યાન\s*રાખો)\s*:\s*(.+)$/i,
+  },
+  {
+    key: 'love',
+    re: /^(?:💬\s*)?(?:love\s*&\s*people|love\s+and\s+people|people\s*&\s*love|love|प्यार\s*और\s*लोग|প্রেম\s*ও\s*মানুষ|प्रेम\s*आणि\s*लोक|காதல்\s*&\s*உறவுகள்|પ્રેમ\s*અને\s*લોકો)\s*:\s*(.+)$/i,
+  },
+  {
+    key: 'todo',
+    re: /^(?:✅\s*)?(?:good\s*to\s*do|go\s*for|do|try|क्या\s*करें|করলে\s*ভালো|काय\s*करावे|செய்யலாம்|શું\s*કરવું)\s*:\s*(.+)$/i,
+  },
+  {
+    key: 'avoid',
+    re: /^(?:🚫\s*)?(?:avoid|skip|don'?t|बचें|এড়িয়ে\s*চলুন|टाळा|தவிர்க்கவும்|ટાળો)\s*:\s*(.+)$/i,
+  },
+  {
+    key: 'emotion',
+    re: /^(?:🧠\s*)?(?:emotion\s*check|mood|feelings|mind|मन\s*का\s*हाल|মনের\s*অবস্থা|मनाची\s*स्थिती|மனநிலை|મનની\s*સ્થિતિ)\s*:\s*(.+)$/i,
+  },
+  {
+    key: 'caution',
+    re: /^(?:⚠️?\s*)?(?:caution|heads\s*up|warning|सावधानी|সতর্কতা|काळजी|கவனம்|સાવધાની)\s*:\s*(.+)$/i,
+  },
+];
+
+const LOVE_CLASSIFY_RE =
+  /(\blove\b|\bpartner\b|\bcrush\b|\bdate\b|\bfriend\w*\b|\bfamily\b|\btext\w*\b|\bmessage\w*\b|\bcall\b|\bdm\b|प्यार|प्रेम|दोस्त|প্রেম|বন্ধু|मित्र|காதல்|પ્રેમ)/i;
+const AVOID_CLASSIFY_RE =
+  /(\bavoid\b|\bdon'?t\b|\bnever\b|\bskip\b|\bstop\b|\bresist\b|\bover[- ]?explain|\brushing\b|\bimpulse\b|बचें|न\s*करें|এড়িয়ে|टाळा|தவிர்க்க|ટાળો)/i;
+const EMOTION_CLASSIFY_RE =
+  /(\bfeel\w*\b|\bmood\b|\bemotion\w*\b|\bcalm\b|\bpatience\b|\bpatient\b|\bheart\b|\bmind\b|\boverthink\w*\b|\bbreathe\b|\bpeace\b|\btemper\b|\bquiet\b|\bsensitivity\b|\bstress\w*\b|मन|भावना|শান্ত|আবেগ|मूड|மன|લાગણી)/i;
+const TODO_CLASSIFY_RE =
+  /(\bfocus\b|\bkeep\b|\bsay\b|\btalk\b|\bcheck\b|\btrust\b|\bpick\b|\bmake\b|\bstart\b|\bgive\b|\breply\b|\btext\b|\brest\b|\btake\b|\blean\b|\bplan\b|\bfinish\b|करें|रखें|বলুন|करा|செய்|કરો)/i;
+
+/**
+ * Parses a daily horoscope into simple, scannable cheat-sheet points:
+ * Look out for, Good to do, Avoid, Emotion check, and Caution.
+ * Supports both new labeled lines and legacy cached paragraph readings.
+ */
+export function parseDailyPoints(
+  rawText: string,
+  language: 'en' | 'hi' | 'bn' | 'mr' | 'ta' | 'gu' = 'en',
+  isLight = false
+): DailyPointItem[] {
+  const cleaned = rawText.replace(/\r\n/g, '\n').trim();
+  if (!cleaned) return [];
+
+  const lines = cleaned
+    .split(/\n+/)
+    .map((l) => l.replace(/^[•\-*]\s*/, '').trim())
+    .filter(Boolean);
+
+  const parsed: DailyPointItem[] = [];
+  for (const line of lines) {
+    for (const matcher of LABELED_LINE_RE) {
+      const m = line.match(matcher.re);
+      if (m && m[1]?.trim()) {
+        parsed.push(makeDailyPoint(matcher.key, m[1], language, isLight));
+        break;
+      }
+    }
+  }
+
+  // If the AI/cache already gave labeled lines, use them directly in clean order.
+  if (parsed.length >= 2) {
+    return parsed;
+  }
+
+  // Otherwise map legacy paragraph sentences into clean, easy-to-scan categories.
+  const cautionSplit = cleaned.indexOf('⚠️');
+  const mainBody = cautionSplit >= 0 ? cleaned.slice(0, cautionSplit).trim() : cleaned;
+  const cautionText =
+    cautionSplit >= 0
+      ? cleaned
+          .slice(cautionSplit)
+          .replace(/^⚠️\s*(?:caution|सावधानी|সতর্কতা|काळजी|கவனம்|સાવધાની)?\s*:?\s*/i, '')
+          .trim()
+      : '';
+
+  const sentences = splitReadingIntoBullets(mainBody);
+  const used = new Set<DailyPointKey>();
+  const fallbackOrder: DailyPointKey[] = ['lookout', 'todo', 'emotion', 'avoid'];
+  const items: DailyPointItem[] = [];
+
+  for (const sentence of sentences.slice(0, 5)) {
+    let key: DailyPointKey | null = null;
+    if (!used.has('avoid') && AVOID_CLASSIFY_RE.test(sentence)) key = 'avoid';
+    else if (!used.has('love') && LOVE_CLASSIFY_RE.test(sentence)) key = 'love';
+    else if (!used.has('emotion') && EMOTION_CLASSIFY_RE.test(sentence)) key = 'emotion';
+    else if (!used.has('todo') && TODO_CLASSIFY_RE.test(sentence)) key = 'todo';
+    else {
+      key = fallbackOrder.find((k) => !used.has(k)) ?? 'lookout';
+    }
+    used.add(key);
+    items.push(makeDailyPoint(key, sentence, language, isLight));
+  }
+
+  if (cautionText) {
+    items.push(makeDailyPoint('caution', cautionText, language, isLight));
+  }
+
+  const order: DailyPointKey[] = ['lookout', 'love', 'todo', 'avoid', 'emotion', 'caution'];
+  return items.sort((a, b) => order.indexOf(a.key) - order.indexOf(b.key));
+}
+
+export interface DailyLuckyInfo {
+  colorName: string;
+  colorSwatch: string;
+  number: number;
+  bestTime: string;
+}
+
+const LUCKY_COLORS: readonly { name: string; swatch: string }[] = [
+  { name: 'Sage', swatch: '#6B9080' },
+  { name: 'Amber', swatch: '#D97706' },
+  { name: 'Sky Blue', swatch: '#38BDF8' },
+  { name: 'Rose', swatch: '#E11D48' },
+  { name: 'Lavender', swatch: '#8B5CF6' },
+  { name: 'Ivory', swatch: '#E5DEC9' },
+  { name: 'Teal', swatch: '#0D9488' },
+  { name: 'Coral', swatch: '#FB7185' },
+  { name: 'Gold', swatch: '#EAB308' },
+  { name: 'Indigo', swatch: '#4F46E5' },
+  { name: 'Emerald', swatch: '#10B981' },
+  { name: 'Peach', swatch: '#FB923C' },
+];
+
+const LUCKY_TIMES: readonly string[] = [
+  '9–11 AM',
+  '11 AM–1 PM',
+  '1–3 PM',
+  '3–5 PM',
+  '4–6 PM',
+  '5–7 PM',
+  '6–8 PM',
+  '7–9 PM',
+];
+
+function hashLuckySeed(str: string): number {
+  let h = 2166136261;
+  for (let i = 0; i < str.length; i += 1) {
+    h ^= str.charCodeAt(i);
+    h = Math.imul(h, 16777619);
+  }
+  return Math.abs(h);
+}
+
+/**
+ * Generates a deterministic, zero-API-cost Lucky Strip for a sign and date.
+ */
+export function getDailyLuckyInfo(signKey: string, dateKey: string): DailyLuckyInfo {
+  const seed = hashLuckySeed(`${signKey.toLowerCase()}:${dateKey}`);
+  const color = LUCKY_COLORS[seed % LUCKY_COLORS.length];
+  const number = (Math.floor(seed / 13) % 9) + 1;
+  const bestTime = LUCKY_TIMES[Math.floor(seed / 31) % LUCKY_TIMES.length];
+  return {
+    colorName: color.name,
+    colorSwatch: color.swatch,
+    number,
+    bestTime,
+  };
+}

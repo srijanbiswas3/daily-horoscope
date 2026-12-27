@@ -2,8 +2,10 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 import {
   classifyReadingBullet,
+  getDailyLuckyInfo,
   getReadingMoodBadge,
   getSentenceMoodStyle,
+  parseDailyPoints,
   previewSentences,
   splitReadingIntoBullets,
 } from './readingFormat';
@@ -96,4 +98,37 @@ test('previewSentences collapses after 1-2 sentences and leaves short text intac
   const res = previewSentences(longPair, 2, 140);
   assert.equal(res.truncated, true);
   assert.ok(res.preview.length < longPair.trim().length);
+});
+
+test('parseDailyPoints parses new labeled lines and legacy paragraphs cleanly', () => {
+  const labeled = [
+    '👀 Look out for: A sudden message from work before lunch.',
+    '💬 Love & People: A friend checks in with warm news.',
+    '✅ Good to do: Reply simply and keep plans flexible.',
+    '🚫 Avoid: Arguing over tiny details in group chats.',
+    '🧠 Emotion check: Pause once if you feel impatient.',
+    '⚠️ Caution: Do not overspend on late-night cravings.',
+  ].join('\n');
+  const parsed = parseDailyPoints(labeled, 'en', true);
+  assert.deepEqual(
+    parsed.map((p) => p.key),
+    ['lookout', 'love', 'todo', 'avoid', 'emotion', 'caution']
+  );
+  assert.equal(parsed[1].label, 'Love & People');
+  assert.equal(parsed[3].label, 'Avoid');
+  assert.equal(parsed[4].label, 'Emotion check');
+
+  const luckyA = getDailyLuckyInfo('aries', '2026-12-27');
+  const luckyB = getDailyLuckyInfo('aries', '2026-12-27');
+  assert.deepEqual(luckyA, luckyB);
+  assert.ok(luckyA.number >= 1 && luckyA.number <= 9);
+  assert.ok(luckyA.colorName.length > 0);
+  assert.ok(luckyA.bestTime.length > 0);
+
+  const legacy =
+    'A coworker pings you unexpectedly today. Keep your reply calm and brief. Avoid jumping into arguments.\n⚠️ Caution: Rushing decisions before dinner.';
+  const legacyParsed = parseDailyPoints(legacy, 'en', false);
+  assert.ok(legacyParsed.length >= 3);
+  assert.ok(legacyParsed.some((p) => p.key === 'avoid'));
+  assert.ok(legacyParsed.some((p) => p.key === 'caution'));
 });
