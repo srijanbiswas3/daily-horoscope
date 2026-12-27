@@ -47,6 +47,10 @@ import {
 import { getContextDetails, getContextScore } from '../utils/relationshipDetails';
 import { ORDERED_ZODIAC_SIGNS, ZodiacSignId } from '../utils/zodiac';
 
+// Keep the 6-card cross-bond grid dormant in UI while keeping `compatibility.bondScores`
+// computed for context-specific scoring via `getContextScore()`.
+const SHOW_ALL_BOND_GRID = false;
+
 interface ExploreScreenProps {
   userId?: string | null;
   userDob?: string;
@@ -804,36 +808,38 @@ export function ExploreScreen({
                 <Text style={styles.compatBody}>{compatibility.genderDynamic}</Text>
               ) : null}
 
-              <View style={styles.bondGrid}>
-                {compatibility.bondScores.map((bond) => (
-                  <View key={bond.key} style={styles.bondTile}>
-                    <View style={styles.bondTileTop}>
-                      <Text style={styles.bondLabel}>
-                        {bond.emoji} {bond.label}
-                      </Text>
-                      <Text style={[styles.bondScore, { color: theme.accent }]}>
-                        {bond.score}%
-                      </Text>
+              {SHOW_ALL_BOND_GRID ? (
+                <View style={styles.bondGrid}>
+                  {compatibility.bondScores.map((bond) => (
+                    <View key={bond.key} style={styles.bondTile}>
+                      <View style={styles.bondTileTop}>
+                        <Text style={styles.bondLabel}>
+                          {bond.emoji} {bond.label}
+                        </Text>
+                        <Text style={[styles.bondScore, { color: theme.accent }]}>
+                          {bond.score}%
+                        </Text>
+                      </View>
+                      <View style={styles.bondTrack}>
+                        <View
+                          style={[
+                            styles.bondFill,
+                            {
+                              width: `${bond.score}%`,
+                              backgroundColor: theme.accent,
+                            },
+                          ]}
+                        />
+                      </View>
+                      {bond.note ? (
+                        <Text style={styles.bondNote} numberOfLines={2}>
+                          {bond.note}
+                        </Text>
+                      ) : null}
                     </View>
-                    <View style={styles.bondTrack}>
-                      <View
-                        style={[
-                          styles.bondFill,
-                          {
-                            width: `${bond.score}%`,
-                            backgroundColor: theme.accent,
-                          },
-                        ]}
-                      />
-                    </View>
-                    {bond.note ? (
-                      <Text style={styles.bondNote} numberOfLines={2}>
-                        {bond.note}
-                      </Text>
-                    ) : null}
-                  </View>
-                ))}
-              </View>
+                  ))}
+                </View>
+              ) : null}
 
               <View style={styles.flagsGrid}>
                 <View style={styles.greenFlagBox}>
@@ -953,7 +959,7 @@ export function ExploreScreen({
                     greenFlags: contextDetails.greenFlags,
                     redFlags: contextDetails.redFlags,
                     bestDateIdea: contextDetails.tipText,
-                    bondScores: compatibility.bondScores,
+                    bondScores: SHOW_ALL_BOND_GRID ? compatibility.bondScores : undefined,
                   });
                 }}
               >

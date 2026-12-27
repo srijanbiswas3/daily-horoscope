@@ -443,11 +443,17 @@ export function VedicKundliCard({
   const yogaLabels = getYogaSectionLabels(language);
   const [showSymbols, setShowSymbols] = useState(true);
   const [selectedVarga, setSelectedVarga] = useState<VargaChartId>('D1');
+  const [showAllDoshas, setShowAllDoshas] = useState(false);
+  const [showAllYogas, setShowAllYogas] = useState(false);
   const activeVargaMeta =
     VARGA_CHARTS.find((c) => c.id === selectedVarga) ?? VARGA_CHARTS[0];
   const activeVargaLocalized = labels.varga[activeVargaMeta.id];
   const activeVedicHouses =
     insights.divisionalCharts?.[selectedVarga] ?? insights.houses;
+  const visibleDoshas = showAllDoshas ? insights.doshas : insights.doshas.slice(0, 2);
+  const hiddenDoshaCount = Math.max(0, insights.doshas.length - visibleDoshas.length);
+  const visibleYogas = showAllYogas ? insights.yogas : insights.yogas.slice(0, 2);
+  const hiddenYogaCount = Math.max(0, insights.yogas.length - visibleYogas.length);
 
   return (
     <View style={styles.container}>
@@ -656,7 +662,7 @@ export function VedicKundliCard({
           </Text>
         </View>
         <View style={styles.doshaList}>
-          {insights.doshas.map((d) => (
+          {visibleDoshas.map((d) => (
             <View key={d.name} style={styles.doshaRow}>
               <View style={styles.doshaHeader}>
                 <View style={styles.doshaTitleLeft}>
@@ -684,6 +690,34 @@ export function VedicKundliCard({
               <Text style={styles.doshaSummary}>{d.summary}</Text>
             </View>
           ))}
+
+          {insights.doshas.length > 2 ? (
+            <Pressable
+              accessibilityRole="button"
+              accessibilityState={{ expanded: showAllDoshas }}
+              accessibilityLabel={
+                showAllDoshas
+                  ? 'Show fewer Doshas'
+                  : `Show all ${insights.doshas.length} Doshas`
+              }
+              style={[
+                styles.moreToggleBtn,
+                { borderColor: theme.accentBorder, backgroundColor: theme.accentSoft },
+              ]}
+              onPress={() => setShowAllDoshas((prev) => !prev)}
+            >
+              <Text style={[styles.moreToggleText, { color: theme.accent }]}>
+                {showAllDoshas
+                  ? 'Show less'
+                  : `More (${hiddenDoshaCount} more · See all ${insights.doshas.length})`}
+              </Text>
+              <Ionicons
+                name={showAllDoshas ? 'chevron-up' : 'chevron-down'}
+                size={15}
+                color={theme.accent}
+              />
+            </Pressable>
+          ) : null}
 
           {!isPremium ? (
             <>
@@ -736,8 +770,8 @@ export function VedicKundliCard({
                     onPress={onUnlockPress}
                   >
                     <Ionicons name="lock-open-outline" size={15} color={theme.bg} />
-                    <Text style={[styles.inlineUnlockText, { color: theme.bg }]}>
-                      {t.chart.unlockAllDoshas}
+                    <Text style={[styles.inlineUnlockText, { color: theme.isLight ? '#FFFFFF' : theme.bg }]}>
+                      {`Unlock All ${insights.totalDoshaCount} with Cosmic Plus`}
                     </Text>
                   </Pressable>
                 ) : null}
@@ -755,7 +789,7 @@ export function VedicKundliCard({
           </Text>
         </View>
         <View style={styles.doshaList}>
-          {insights.yogas.map((y) => (
+          {visibleYogas.map((y) => (
             <View key={y.id} style={styles.doshaRow}>
               <View style={styles.doshaHeader}>
                 <View style={styles.doshaTitleLeft}>
@@ -787,6 +821,37 @@ export function VedicKundliCard({
               <Text style={styles.doshaSummary}>{y.summary}</Text>
             </View>
           ))}
+
+          {insights.yogas.length > 2 ? (
+            <Pressable
+              accessibilityRole="button"
+              accessibilityState={{ expanded: showAllYogas }}
+              accessibilityLabel={
+                showAllYogas
+                  ? 'Show fewer Yogas'
+                  : `Show all ${insights.yogas.length} Yogas`
+              }
+              style={[
+                styles.moreToggleBtn,
+                {
+                  borderColor: 'rgba(90, 209, 154, 0.4)',
+                  backgroundColor: 'rgba(90, 209, 154, 0.12)',
+                },
+              ]}
+              onPress={() => setShowAllYogas((prev) => !prev)}
+            >
+              <Text style={[styles.moreToggleText, { color: COLORS.success }]}>
+                {showAllYogas
+                  ? 'Show less'
+                  : `More (${hiddenYogaCount} more · See all ${insights.yogas.length})`}
+              </Text>
+              <Ionicons
+                name={showAllYogas ? 'chevron-up' : 'chevron-down'}
+                size={15}
+                color={COLORS.success}
+              />
+            </Pressable>
+          ) : null}
 
           {!isPremium && insights.totalYogaCount > insights.yogas.length ? (
             <>
@@ -1143,6 +1208,21 @@ const styles = StyleSheet.create({
   },
   inlineUnlockText: {
     fontSize: 13.5,
+    fontWeight: '700',
+  },
+  moreToggleBtn: {
+    minHeight: 38,
+    borderRadius: 10,
+    borderWidth: 1,
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: 6,
+    paddingHorizontal: 12,
+    marginTop: 2,
+  },
+  moreToggleText: {
+    fontSize: 12.5,
     fontWeight: '700',
   },
 });

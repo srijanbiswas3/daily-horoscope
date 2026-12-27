@@ -439,7 +439,7 @@ const I18N: Record<AppLanguage, ContextStrings> = {
 };
 
 function clampDim(n: number): number {
-  return Math.min(99, Math.max(38, Math.round(n)));
+  return Math.min(100, Math.max(20, Math.round(n)));
 }
 
 function deterministicHash(input: string): number {
@@ -469,42 +469,66 @@ export function getFourDimensions(
   language: AppLanguage
 ): DimensionScore[] {
   const s = I18N[language] ?? I18N.en;
-  const h = deterministicHash(`${pairSeed}`);
-  const offset = (shift: number) => (((h >> shift) & 15) - 7) * 1.4;
+  const dimOffset = (dimKey: DimensionScore['key']) =>
+    (deterministicHash(`${pairSeed}:${relType}:${dimKey}`) % 31) - 16;
 
   const typeBias: Record<RelationshipType, [number, number, number, number]> = {
-    love: [3, 5, -2, -2],
-    marriage: [2, -2, 1, 5],
-    work: [-3, -4, 6, 4],
-    friendship: [1, -3, 5, 2],
-    family: [4, -5, 1, 4],
+    love: [2, 5, -2, -3],
+    marriage: [2, -2, 0, 5],
+    work: [-4, -5, 5, 4],
+    friendship: [1, -4, 5, 1],
+    family: [4, -6, 0, 4],
   };
   const [bE, bA, bC, bV] = typeBias[relType];
+
+  const rawScores = [
+    clampDim(baseScore + dimOffset('emotional') + bE),
+    clampDim(baseScore + dimOffset('attraction') + bA),
+    clampDim(baseScore + dimOffset('communication') + bC),
+    clampDim(baseScore + dimOffset('values') + bV),
+  ];
+
+  // Nudge accidental mid-range collisions so the 4 bars stay meaningfully distinct.
+  const used = new Set<number>();
+  const scores = rawScores.map((val, idx) => {
+    let adjusted = val;
+    if (used.has(adjusted) && adjusted > 20 && adjusted < 100) {
+      const step = idx % 2 === 0 ? 3 : -3;
+      const candidate = clampDim(adjusted + step);
+      if (!used.has(candidate)) {
+        adjusted = candidate;
+      } else {
+        adjusted = clampDim(adjusted - step);
+      }
+    }
+    used.add(adjusted);
+    return adjusted;
+  });
 
   return [
     {
       key: 'emotional',
       label: s.dims.emotional.label,
       planetHint: s.dims.emotional.hint,
-      score: clampDim(baseScore + offset(0) + bE),
+      score: scores[0],
     },
     {
       key: 'attraction',
       label: s.dims.attraction.label,
       planetHint: s.dims.attraction.hint,
-      score: clampDim(baseScore + offset(4) + bA),
+      score: scores[1],
     },
     {
       key: 'communication',
       label: s.dims.communication.label,
       planetHint: s.dims.communication.hint,
-      score: clampDim(baseScore + offset(8) + bC),
+      score: scores[2],
     },
     {
       key: 'values',
       label: s.dims.values.label,
       planetHint: s.dims.values.hint,
-      score: clampDim(baseScore + offset(12) + bV),
+      score: scores[3],
     },
   ];
 }

@@ -1,4 +1,10 @@
-import { getZodiacSignById, ZodiacElement, ZodiacSignId, ZodiacSignInfo } from './zodiac';
+import {
+  getZodiacSignById,
+  ORDERED_ZODIAC_SIGNS,
+  ZodiacElement,
+  ZodiacSignId,
+  ZodiacSignInfo,
+} from './zodiac';
 
 export type SignGender = 'male' | 'female' | 'nonbinary';
 
@@ -77,7 +83,25 @@ const BOND_LABELS: Record<CompatLang, Record<BondScore['key'], string>> = {
 };
 
 function clampScore(value: number): number {
-  return Math.min(99, Math.max(48, Math.round(value)));
+  return Math.min(100, Math.max(20, Math.round(value)));
+}
+
+function stablePairHash(a: string, b: string): number {
+  const key = a <= b ? `${a}|${b}` : `${b}|${a}`;
+  let h = 2166136261;
+  for (let i = 0; i < key.length; i += 1) {
+    h ^= key.charCodeAt(i);
+    h = Math.imul(h, 16777619);
+  }
+  return Math.abs(h);
+}
+
+function getSignWheelDistance(aId: ZodiacSignId, bId: ZodiacSignId): number {
+  const idxA = ORDERED_ZODIAC_SIGNS.findIndex((s) => s.id === aId);
+  const idxB = ORDERED_ZODIAC_SIGNS.findIndex((s) => s.id === bId);
+  if (idxA < 0 || idxB < 0) return 5;
+  const diff = (idxA - idxB + 12) % 12;
+  return Math.min(diff, 12 - diff);
 }
 
 function buildSignBondScores(
@@ -413,7 +437,7 @@ function buildSignBondScores(
 
 function buildMulankBondScores(baseScore: number, lang: CompatLang): BondScore[] {
   const labels = BOND_LABELS[lang];
-  const high = baseScore >= 84;
+  const high = baseScore >= 72;
   return [
     {
       key: 'lovers',
@@ -659,7 +683,7 @@ function buildMulankFlags(
   lang: CompatLang
 ): Pick<CompatibilityResult, 'greenFlags' | 'redFlags' | 'bestDateIdea' | 'conflictStyle'> {
   const L = <T,>(vals: Record<CompatLang, T>): T => vals[lang];
-  if (score >= 86) {
+  if (score >= 74) {
     return {
       greenFlags: L({
         en: ['Natural loyalty & shared core values', 'Easy emotional trust even early on'],
@@ -782,7 +806,7 @@ function buildGenderInsight(
 
   if (genderA === genderB) {
     return {
-      scoreDelta: 1,
+      scoreDelta: 0,
       dynamic: `${aLabel} × ${bLabel} share parallel emotional pacing: ${a.rulingPlanet} and ${b.rulingPlanet} mirror each other closely, though taking turns leading keeps friction low.`,
     };
   }
@@ -802,6 +826,8 @@ export function getSignCompatibility(
 ): CompatibilityResult {
   const a = getZodiacSignById(signAId);
   const b = getZodiacSignById(signBId);
+  const wheelDist = getSignWheelDistance(a.id, b.id);
+  const pairTwist = (stablePairHash(a.id, b.id) % 15) - 6;
 
   let base: Omit<CompatibilityResult, 'bondScores'>;
   let kind: 'mirror' | 'same' | 'complementary' | 'modality' | 'contrast' = 'contrast';
@@ -811,7 +837,7 @@ export function getSignCompatibility(
     const flags = buildSignFlags(a, b, kind, language);
     base = {
       ...flags,
-      score: 86,
+      score: clampScore(72 + pairTwist),
       headline:
         language === 'hi'
           ? `${a.name} × ${b.name}: समान ऊर्जा`
@@ -854,7 +880,7 @@ export function getSignCompatibility(
     const flags = buildSignFlags(a, b, kind, language);
     base = {
       ...flags,
-      score: 90,
+      score: clampScore(85 + pairTwist),
       headline:
         language === 'hi'
           ? `${a.name} × ${b.name}: स्वाभाविक तालमेल`
@@ -895,9 +921,11 @@ export function getSignCompatibility(
   } else if (COMPLEMENTARY_ELEMENTS[a.element] === b.element) {
     kind = 'complementary';
     const flags = buildSignFlags(a, b, kind, language);
+    // Sextile (60°, 3/11) flows smoothly; Opposition (180°, 7/7) has strong spark plus real friction.
+    const aspectBase = wheelDist === 6 ? 58 : 76;
     base = {
       ...flags,
-      score: 88,
+      score: clampScore(aspectBase + pairTwist),
       headline:
         language === 'hi'
           ? `${a.name} × ${b.name}: आकर्षक संतुलन`
@@ -940,7 +968,7 @@ export function getSignCompatibility(
     const flags = buildSignFlags(a, b, kind, language);
     base = {
       ...flags,
-      score: 72,
+      score: clampScore(44 + pairTwist),
       headline:
         language === 'hi'
           ? `${a.name} × ${b.name}: प्रगतिशील चुनौती`
@@ -981,9 +1009,11 @@ export function getSignCompatibility(
   } else {
     kind = 'contrast';
     const flags = buildSignFlags(a, b, kind, language);
+    // Quincunx (150°, Vedic 6/8 Shadashtaka) is classically tougher than adjacent Semi-sextile (30°, 2/12).
+    const aspectBase = wheelDist === 5 ? 29 : 36;
     base = {
       ...flags,
-      score: 76,
+      score: clampScore(aspectBase + pairTwist),
       headline:
         language === 'hi'
           ? `${a.name} × ${b.name}: जिज्ञासा और विविधता`
@@ -1025,7 +1055,7 @@ export function getSignCompatibility(
 
   if (genderA && genderB) {
     const genderInfo = buildGenderInsight(a, b, genderA, genderB);
-    const finalScore = Math.min(99, Math.max(50, base.score + genderInfo.scoreDelta));
+    const finalScore = clampScore(base.score + genderInfo.scoreDelta);
     return {
       ...base,
       score: finalScore,
@@ -1102,8 +1132,9 @@ export function getMulankCompatibility(
 
   const relAB = getMulankRelation(mA, mB);
   const relBA = getMulankRelation(mB, mA);
+  const mulankTwist = (stablePairHash(`m${mA}`, `m${mB}`) % 11) - 5;
 
-  let score = 75;
+  let score = 58;
   let headline =
     language === 'hi'
       ? `${labelPrefix} ${mA} × ${labelPrefix} ${mB}: संतुलित तालमेल`
@@ -1142,7 +1173,7 @@ export function getMulankCompatibility(
               : 'Clear communication around expectations keeps small misunderstandings from lingering.';
 
   if (mA === mB) {
-    score = 86;
+    score = 76;
     headline =
       language === 'hi'
         ? `${labelPrefix} ${mA} × ${labelPrefix} ${mB}: समान ऊर्जा`
@@ -1180,7 +1211,7 @@ export function getMulankCompatibility(
                 ? `એક જ ગ્રહ ${pA} નો બેવડો પ્રભાવ જીદ વધારી શકે છે.`
                 : `Double ${pA} traits can amplify stubbornness when both want to lead.`;
   } else if (relAB === 'friend' && relBA === 'friend') {
-    score = 92;
+    score = 85;
     headline =
       system === 'western'
         ? `${labelPrefix} ${mA} × ${labelPrefix} ${mB}: ${language === 'hi' ? 'स्वाभाविक सामंजस्य' : language === 'bn' ? 'স্বাভাবিক সামঞ্জস্য' : language === 'mr' ? 'नैसर्गिक सुसंवाद' : language === 'ta' ? 'இயற்கை ஒத்திசைவு' : language === 'gu' ? 'કુદરતી સુમેળ' : 'Natural Harmony'}`
@@ -1215,7 +1246,7 @@ export function getMulankCompatibility(
     (relAB === 'friend' && relBA === 'neutral') ||
     (relAB === 'neutral' && relBA === 'friend')
   ) {
-    score = 83;
+    score = 70;
     headline =
       language === 'hi'
         ? `${labelPrefix} ${mA} × ${labelPrefix} ${mB}: सहयोगी प्रवाह`
@@ -1253,7 +1284,7 @@ export function getMulankCompatibility(
                 ? 'તણાવ સમયે નિર્ણયની અલગ ગતિને સમજો.'
                 : 'Give each other space for different decision speeds under stress.';
   } else if (relAB === 'enemy' && relBA === 'enemy') {
-    score = 58;
+    score = 28;
     headline =
       language === 'hi'
         ? `${labelPrefix} ${mA} × ${labelPrefix} ${mB}: विपरीत आकर्षण`
@@ -1293,7 +1324,7 @@ export function getMulankCompatibility(
                   ? 'Opposing ruling energies mean patience and clear boundaries are essential.'
                   : 'Vedic Shatru (opposing) planetary energy means patience and boundaries are essential.';
   } else if (relAB === 'enemy' || relBA === 'enemy') {
-    score = 68;
+    score = 42;
     headline =
       language === 'hi'
         ? `${labelPrefix} ${mA} × ${labelPrefix} ${mB}: अनुभव से विकास`
@@ -1331,6 +1362,8 @@ export function getMulankCompatibility(
                 ? 'અવ્યક્ત અપેક્ષાઓ સમયસર જણાવવાથી તણાવ ઘટે છે.'
                 : 'One-sided friction can surface if unspoken expectations build up.';
   }
+
+  score = clampScore(score + mulankTwist);
 
   if (genderA && genderB) {
     const aLabel = `${labelPrefix} ${mA} (${GENDER_LABELS[genderA]})`;
@@ -1401,7 +1434,7 @@ export function getMulankCompatibility(
       genderWatchOut = watchOut;
     }
 
-    const adjustedScore = Math.min(99, Math.max(50, score + genderDelta));
+    const adjustedScore = clampScore(score + genderDelta);
     const flags = buildMulankFlags(adjustedScore, language);
 
     return {

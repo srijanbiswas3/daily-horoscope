@@ -22,8 +22,10 @@ test('getFourDimensions returns 4 clamped dimensions deterministically', () => {
   assert.equal(first.length, 4);
   assert.deepEqual(first, second);
   for (const d of first) {
-    assert.ok(d.score >= 38 && d.score <= 99);
+    assert.ok(d.score >= 20 && d.score <= 100);
   }
+  const uniqueScores = new Set(first.map((d) => d.score));
+  assert.ok(uniqueScores.size >= 3, 'Dimensions should show meaningful variation');
 });
 
 test('every relationship type has distinct non-generic sub-options and verdicts', () => {

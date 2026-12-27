@@ -37,7 +37,7 @@ const STATUS_SCORE_SHIFT: Record<string, number> = {
 };
 
 function clampScore(n: number): number {
-  return Math.min(98, Math.max(38, Math.round(n)));
+  return Math.min(100, Math.max(20, Math.round(n)));
 }
 
 function stableHash(seed: string): number {

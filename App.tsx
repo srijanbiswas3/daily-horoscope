@@ -214,7 +214,7 @@ export default function App() {
     const handleDeepLink = async (url: string | null | undefined) => {
       if (!url) return;
       const lower = url.toLowerCase();
-      if (lower.includes('explore') || lower.includes('from=moon_widget')) {
+      if (lower.includes('explore') || lower.includes('compat') || lower.includes('from=moon_widget')) {
         setActiveTab('explore');
         setVisitedTabs((prev) => (prev.explore ? prev : { ...prev, explore: true }));
       } else if (lower.includes('ask') || lower.includes('qa')) {

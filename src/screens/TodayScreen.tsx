@@ -397,14 +397,14 @@ export function TodayScreen({
 
         <Pressable
           accessibilityRole="button"
-          accessibilityLabel="Browse all 12 zodiac signs"
+          accessibilityLabel="Open Compatibility and Kundli Match"
           style={styles.exploreLinkCard}
           onPress={onOpenExplore}
         >
           <View style={styles.exploreLinkText}>
-            <Text style={styles.exploreLinkTitle}>Browse All 12 Signs & Compatibility</Text>
+            <Text style={styles.exploreLinkTitle}>💕 Check Compatibility & Kundli Match</Text>
             <Text style={styles.exploreLinkSub}>
-              Read today’s horoscope for any sign without signing in.
+              Compare Love, Marriage, Work, Friendship, Family & 36-Guna Kundli matches.
             </Text>
           </View>
           <Ionicons name="arrow-forward" size={18} color={theme.accent} />
