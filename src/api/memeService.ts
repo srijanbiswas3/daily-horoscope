@@ -287,3 +287,100 @@ export async function getDailyAstrologyMeme(params: {
 
   return picked;
 }
+
+export type CompatibilityMemeCategory =
+  | 'love'
+  | 'marriage'
+  | 'work'
+  | 'friendship'
+  | 'family';
+
+const COMPAT_MEME_SUBREDDITS: Record<CompatibilityMemeCategory, readonly string[]> = {
+  love: ['RelationshipMemes', 'datingmemes', 'astrologymemes'],
+  marriage: ['MarriageMemes', 'RelationshipMemes'],
+  work: ['workmemes', 'CorporateMemes'],
+  friendship: ['friendsmemes', 'wholesomememes'],
+  family: ['siblingmemes', 'wholesomememes'],
+};
+
+const COMPAT_MEME_CACHE_PREFIX = 'astrodrop_compat_meme_v1:';
+const COMPAT_SEEN_PREFIX = 'astrodrop_compat_seen_v1:';
+
+export async function getCompatibilityMeme(params: {
+  category: CompatibilityMemeCategory;
+  pairKey: string;
+  forceRefresh?: boolean;
+}): Promise<AstrologyMeme | null> {
+  const { category, pairKey, forceRefresh = false } = params;
+  const todayIso = toLocalIsoDate(new Date());
+  const cacheKey = `${COMPAT_MEME_CACHE_PREFIX}${category}:${pairKey}:${todayIso}`;
+  const seenKey = `${COMPAT_SEEN_PREFIX}${category}`;
+
+  if (!forceRefresh) {
+    try {
+      const cached = await AsyncStorage.getItem(cacheKey);
+      if (cached) {
+        const parsed = JSON.parse(cached) as AstrologyMeme;
+        if (parsed?.url && IMAGE_URL_RE.test(parsed.url)) {
+          return parsed;
+        }
+      }
+    } catch {
+      // ignore corrupt cache
+    }
+  }
+
+  let seenUrls: string[] = [];
+  try {
+    const rawSeen = await AsyncStorage.getItem(seenKey);
+    const parsed = rawSeen ? (JSON.parse(rawSeen) as unknown) : [];
+    if (Array.isArray(parsed)) {
+      seenUrls = parsed.filter((u): u is string => typeof u === 'string');
+    }
+  } catch {
+    seenUrls = [];
+  }
+  const seenSet = new Set(seenUrls);
+
+  const subs = COMPAT_MEME_SUBREDDITS[category] ?? COMPAT_MEME_SUBREDDITS.love;
+  const batches = await Promise.all(subs.map((sub) => fetchSubredditMemes(sub, 6)));
+  const pool = batches.flat();
+
+  const seenBatchUrls = new Set<string>();
+  const candidates: AstrologyMeme[] = [];
+
+  for (const item of pool) {
+    if (item.nsfw || item.spoiler) continue;
+    const url = item.url?.trim() ?? '';
+    const title = item.title?.trim() ?? '';
+    if (!url || !title || !IMAGE_URL_RE.test(url) || seenBatchUrls.has(url)) continue;
+    seenBatchUrls.add(url);
+    candidates.push({
+      postLink: item.postLink?.trim() || url,
+      subreddit: item.subreddit?.trim() || subs[0],
+      title,
+      url,
+      author: item.author?.trim() || 'reddit',
+      ups: typeof item.ups === 'number' ? item.ups : 0,
+      matchesSign: true,
+    });
+  }
+
+  if (candidates.length === 0) return null;
+
+  const unseen = candidates.filter((c) => !seenSet.has(c.url));
+  const shortlist = unseen.length > 0 ? unseen : candidates;
+  shortlist.sort((a, b) => b.ups - a.ups);
+  const pickIdx = forceRefresh && shortlist.length > 1
+    ? Math.floor(Math.random() * Math.min(4, shortlist.length))
+    : 0;
+  const picked = shortlist[pickIdx];
+
+  const nextSeen = [...seenUrls.filter((u) => u !== picked.url), picked.url].slice(-30);
+  await Promise.all([
+    AsyncStorage.setItem(cacheKey, JSON.stringify(picked)).catch(() => {}),
+    AsyncStorage.setItem(seenKey, JSON.stringify(nextSeen)).catch(() => {}),
+  ]);
+
+  return picked;
+}

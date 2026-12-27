@@ -16,6 +16,7 @@ import { useCosmicTheme } from '../theme/ThemeContext';
 interface WelcomeScreenProps {
   onContinueToLogin: () => void;
   onSkipToBasic: () => void;
+  onStartTour?: () => void;
 }
 
 interface WelcomeSlide {
@@ -267,6 +268,7 @@ const SLIDES_BY_LANG: Record<AppLanguage, WelcomeSlide[]> = {
 export function WelcomeScreen({
   onContinueToLogin,
   onSkipToBasic,
+  onStartTour,
 }: WelcomeScreenProps) {
   const { theme } = useCosmicTheme();
   const { language, setLanguage, t } = useLanguage();
@@ -435,6 +437,34 @@ export function WelcomeScreen({
             </Pressable>
           </>
         )}
+
+        {onStartTour ? (
+          <Pressable
+            accessibilityRole="button"
+            accessibilityLabel="Start guided app tour"
+            onPress={onStartTour}
+            style={({ pressed }) => [
+              styles.tourBtn,
+              { backgroundColor: theme.accentSoft, borderColor: theme.accentBorder },
+              pressed && styles.pressed,
+            ]}
+          >
+            <Ionicons name="map-outline" size={16} color={theme.accent} />
+            <Text style={[styles.tourBtnText, { color: theme.accent }]}>
+              {language === 'hi'
+                ? 'ऐप टूर शुरू करें (क्या कहाँ है देखें)'
+                : language === 'bn'
+                ? 'অ্যাপ ট্যুর শুরু করুন (কোথায় কী আছে)'
+                : language === 'mr'
+                ? 'अॅप टूर सुरू करा (काय कुठे आहे पहा)'
+                : language === 'ta'
+                ? 'ஆப் வழிகாட்டியைத் தொடங்கு'
+                : language === 'gu'
+                ? 'એપ ટૂર શરૂ કરો (શું ક્યાં છે જુઓ)'
+                : "Start App Tour (See what's where)"}
+            </Text>
+          </Pressable>
+        ) : null}
 
         <View style={styles.legalRow}>
           <Pressable onPress={() => setLegalTab('privacy')}>
@@ -648,6 +678,20 @@ const styles = StyleSheet.create({
     fontSize: 14,
     fontWeight: '700',
     color: COLORS.textPrimary,
+  },
+  tourBtn: {
+    minHeight: 44,
+    borderRadius: 14,
+    borderWidth: 1,
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: 7,
+    paddingHorizontal: 14,
+  },
+  tourBtnText: {
+    fontSize: 13.5,
+    fontWeight: '700',
   },
   pressed: {
     opacity: 0.85,

@@ -525,17 +525,18 @@ export function TodayScreen({
           <Pressable
             accessibilityRole="button"
             accessibilityLabel="Add birth time and city for exact Rising sign"
-            style={[styles.accuracyNoteBtn, { borderColor: theme.accentBorder, backgroundColor: theme.accentSoft }]}
+            style={[styles.accuracyNoteBtn, { borderColor: ink.chipBorder, backgroundColor: ink.chipBg }]}
             onPress={onRequestPersonalize}
           >
-            <Ionicons name="time-outline" size={14} color={theme.accent} />
-            <Text style={[styles.accuracyNoteText, { color: theme.accent }]}>
+            <Ionicons name="information-circle-outline" size={14} color={ink.muted} />
+            <Text style={[styles.accuracyNoteText, { color: ink.secondary }]}>
               {!profile.birthTime && typeof profile.birthLat !== 'number'
                 ? t.today.birthTimeBothBanner
                 : !profile.birthTime
                   ? t.today.birthTimeOnlyBanner
                   : t.today.birthCityOnlyBanner}
             </Text>
+            <Ionicons name="chevron-forward" size={14} color={ink.muted} />
           </Pressable>
         ) : null}
       </View>

@@ -7,6 +7,7 @@ import {
   getScoreTier,
   RELATIONSHIP_SUBOPTIONS,
 } from './relationshipContext';
+import { getContextDetails, getContextScore } from './relationshipDetails';
 
 test('getScoreTier maps scores to all 4 tiers accurately', () => {
   assert.equal(getScoreTier(85, 'en').tone, 'high');
@@ -58,4 +59,37 @@ test('every relationship type has distinct non-generic sub-options and verdicts'
   assert.match(workCofounders, /co-founders/i);
   assert.match(friendDrifting, /drifting friendship/i);
   assert.equal(DEFAULT_STATUS_BY_TYPE.marriage, 'planning');
+});
+
+test('getContextScore and getContextDetails produce distinct scores and content per relationship', () => {
+  const loveScore = getContextScore({
+    baseScore: 76,
+    relType: 'love',
+    status: 'crush',
+    pairSeed: 'aries|leo',
+  });
+  const exScore = getContextScore({
+    baseScore: 76,
+    relType: 'love',
+    status: 'ex',
+    pairSeed: 'aries|leo',
+  });
+  const workScore = getContextScore({
+    baseScore: 76,
+    relType: 'work',
+    status: 'boss_team',
+    pairSeed: 'aries|leo',
+  });
+  assert.notEqual(loveScore, exScore);
+  assert.notEqual(loveScore, workScore);
+
+  const loveDetails = getContextDetails({ relType: 'love', status: 'dating', language: 'en' });
+  const workDetails = getContextDetails({ relType: 'work', status: 'cofounders', language: 'en' });
+  const familyDetails = getContextDetails({ relType: 'family', status: 'siblings', language: 'en' });
+
+  assert.match(loveDetails.tipLabel, /date/i);
+  assert.doesNotMatch(workDetails.tipLabel, /date/i);
+  assert.doesNotMatch(familyDetails.tipLabel, /date/i);
+  assert.notDeepEqual(loveDetails.greenFlags, workDetails.greenFlags);
+  assert.notDeepEqual(workDetails.redFlags, familyDetails.redFlags);
 });

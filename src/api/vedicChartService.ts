@@ -11,6 +11,10 @@ import {
   DoshaCheck as EvaluatedDoshaCheck,
   evaluateAllVedicDoshas,
 } from '../utils/vedicDoshas';
+import {
+  evaluateAllVedicYogas,
+  YogaCheck as EvaluatedYogaCheck,
+} from '../utils/vedicYogas';
 import { getCachedOrFetchNatal } from './natalChartService';
 
 const PLANETARY_URL = 'https://freehoroscopeapi.com/api/v1/planetary-positions';
@@ -56,6 +60,7 @@ export interface VedicHouse {
 }
 
 export type DoshaCheck = EvaluatedDoshaCheck;
+export type YogaCheck = EvaluatedYogaCheck;
 
 export interface VedicInsights {
   timeKnown: boolean;
@@ -75,6 +80,9 @@ export interface VedicInsights {
   doshas: DoshaCheck[];
   totalDoshaCount: number;
   activeDoshaCount: number;
+  yogas: YogaCheck[];
+  totalYogaCount: number;
+  activeYogaCount: number;
   love: string;
   career: string;
   health: string;
@@ -286,6 +294,13 @@ export async function getVedicChartInsights(
   const totalDoshaCount = doshas.length;
   const mangalDosha = doshas[0];
 
+  const { yogas, activeYogaCount } = evaluateAllVedicYogas({
+    natal: natal.bodies,
+    lagnaSign: lagna?.sign,
+    language,
+  });
+  const totalYogaCount = yogas.length;
+
   const jupiterHouse = getHouseFromMoon(jupiter.sign, moonSign);
   const venusHouse = getHouseFromMoon(venus.sign, moonSign);
   const mercuryHouse = getHouseFromMoon(mercury.sign, moonSign);
@@ -419,6 +434,9 @@ export async function getVedicChartInsights(
       doshas: includeSecondDosha ? doshas.slice(0, 2) : [mangalDosha],
       totalDoshaCount,
       activeDoshaCount,
+      yogas: yogas.slice(0, 2),
+      totalYogaCount,
+      activeYogaCount,
       love,
       career,
       health: '',
@@ -494,6 +512,9 @@ export async function getVedicChartInsights(
     doshas,
     totalDoshaCount,
     activeDoshaCount,
+    yogas,
+    totalYogaCount,
+    activeYogaCount,
     love,
     career,
     health,

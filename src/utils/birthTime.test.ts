@@ -12,8 +12,14 @@ test('parseBirthTime handles 12h AM/PM and 24h formats', () => {
   assert.equal(parseBirthTime('25:00'), null);
 });
 
-test('toBirthUtcIso marks timeKnown=false when time is omitted', () => {
+test('toBirthUtcIso marks timeKnown=false when time is omitted or unknown', () => {
   const res = toBirthUtcIso('1998-06-15');
   assert.equal(res.timeKnown, false);
   assert.equal(res.isoUtc, '1998-06-15T12:00:00Z');
+  assert.equal(res.displayTime, 'Noon est.');
+
+  assert.equal(parseBirthTime('Unknown'), null);
+  const unknown = toBirthUtcIso('1998-06-15', 'Unknown');
+  assert.equal(unknown.timeKnown, false);
+  assert.equal(unknown.displayTime, 'Noon est.');
 });

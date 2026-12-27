@@ -143,7 +143,27 @@ async function generateWithAi(params: {
 
   const moodVibe = pickMoodVibe(params.sign, params.readingDate, params.period);
 
-  const prompt = `Write a sharp, memorable ${params.period} horoscope for ${params.sign.toUpperCase()} covering ${params.promptWindow} using a ${systemTone}. TODAY'S MOOD LANE: ${moodVibe}. ${periodStructure}${antiRepeatBlock} ${bannedPhrases} PERSONAL VOICE: Write like the funniest, sharpest, most emotionally perceptive friend in their group chat — zero stiff textbook tone, zero exhausting wall of hype, zero cringe slang overload. Speak directly in second-person ("you" / "your"). Do NOT address the reader by their zodiac sign name or Sanskrit Rashi name (never write "Aries, today...", "Aquarius,...", "Kumbha Rashi", or "dear Leo") — weave the sign's psychology underneath instead. If a sign must be referenced astrologically, use the English sign name only. Anchor it in real modern life moments (e.g. texts left on read, overthinking past midnight, canceling plans guilt-free, awkward small talk, sudden realization, playlist mood, quiet nostalgia) — vary the hook so it never sounds templated. End with one crisp, screenshot-worthy closing line. ${langRule} STRICT GUARDRAILS: No medical, legal, financial, death, self-harm, or fear-based predictions. Keep it 3-4 punchy sentences (65-100 words). No markdown, no bullet points, no hashtags, no emojis overload (at most 1 subtle emoji or none).`;
+  const cautionRule =
+    params.period === "daily"
+      ? params.language === "hi"
+        ? " End with a NEW LINE starting strictly with '⚠️ सावधानी: ' followed by ONE sharp, practical watch-out for today (10-16 words)."
+        : params.language === "bn"
+        ? " End with a NEW LINE starting strictly with '⚠️ সতর্কতা: ' followed by ONE sharp, practical watch-out for today (10-16 words)."
+        : params.language === "mr"
+        ? " End with a NEW LINE starting strictly with '⚠️ काळजी: ' followed by ONE sharp, practical watch-out for today (10-16 words)."
+        : params.language === "ta"
+        ? " End with a NEW LINE starting strictly with '⚠️ கவனம்: ' followed by ONE sharp, practical watch-out for today (10-16 words)."
+        : params.language === "gu"
+        ? " End with a NEW LINE starting strictly with '⚠️ સાવધાની: ' followed by ONE sharp, practical watch-out for today (10-16 words)."
+        : " End with a NEW LINE starting strictly with '⚠️ Caution: ' followed by ONE sharp, practical watch-out for today (8-15 words, e.g., replying fast out of annoyance, over-explaining, or saying yes out of guilt)."
+      : "";
+
+  const lengthRule =
+    params.period === "daily"
+      ? "Keep the main reading super tight and precise: 2 short, punchy sentences (35-55 words), then the single ⚠️ line."
+      : "Keep it 3-4 punchy sentences (65-100 words). End with one crisp, screenshot-worthy closing line.";
+
+  const prompt = `Write a sharp, memorable ${params.period} horoscope for ${params.sign.toUpperCase()} covering ${params.promptWindow} using a ${systemTone}. TODAY'S MOOD LANE: ${moodVibe}. ${periodStructure}${antiRepeatBlock} ${bannedPhrases} PERSONAL VOICE: Write like the funniest, sharpest, most emotionally perceptive friend in their group chat — zero stiff textbook tone, zero exhausting wall of hype, zero cringe slang overload. Speak directly in second-person ("you" / "your"). Do NOT address the reader by their zodiac sign name or Sanskrit Rashi name (never write "Aries, today...", "Aquarius,...", "Kumbha Rashi", or "dear Leo") — weave the sign's psychology underneath instead. If a sign must be referenced astrologically, use the English sign name only. Anchor it in real modern life moments (e.g. texts left on read, overthinking past midnight, canceling plans guilt-free, awkward small talk, sudden realization, playlist mood, quiet nostalgia) — vary the hook so it never sounds templated. ${lengthRule}${cautionRule} ${langRule} STRICT GUARDRAILS: No medical, legal, financial, death, self-harm, or fear-based predictions. No markdown, no bullet points, no hashtags, no extra emojis beyond the single ⚠️ line.`;
 
   if (params.groqKey) {
     const models = [

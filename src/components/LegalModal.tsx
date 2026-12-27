@@ -1,5 +1,5 @@
 import { Ionicons } from '@expo/vector-icons';
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import {
   Modal,
   Pressable,
@@ -31,6 +31,12 @@ export function LegalModal({
   const ink = getThemeInk(theme);
   const [tab, setTab] = useState<LegalTab>(initialTab);
 
+  useEffect(() => {
+    if (visible) {
+      setTab(initialTab);
+    }
+  }, [visible, initialTab]);
+
   return (
     <Modal
       visible={visible}
@@ -59,7 +65,7 @@ export function LegalModal({
               {(
                 [
                   { id: 'privacy', label: 'Privacy Policy' },
-                  { id: 'terms', label: 'Terms' },
+                  { id: 'terms', label: 'User Agreement' },
                   { id: 'disclaimer', label: 'Disclaimer' },
                 ] as const
               ).map((item) => {
@@ -127,7 +133,7 @@ export function LegalModal({
 
               {tab === 'terms' ? (
                 <View style={styles.section}>
-                  <Text style={styles.heading}>Terms of Service</Text>
+                  <Text style={styles.heading}>User Agreement & Terms of Service</Text>
                   <Text style={styles.meta}>Last Updated: December 2026</Text>
                   <Text style={styles.body}>
                     By accessing or using AstroDrop, you agree to these Terms.

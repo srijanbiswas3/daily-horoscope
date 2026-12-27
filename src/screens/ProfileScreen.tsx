@@ -2,6 +2,7 @@ import { Ionicons } from '@expo/vector-icons';
 import React, { useEffect, useState } from 'react';
 import {
   Alert,
+  Linking,
   Platform,
   Pressable,
   ScrollView,
@@ -18,11 +19,10 @@ import { CosmicTokenIcon } from '../components/CosmicIcons';
 import { DobField } from '../components/DobField';
 import { InfoTooltipButton } from '../components/InfoTooltipButton';
 import { LegalModal, LegalTab } from '../components/LegalModal';
+import { TokenGuideModal } from '../components/TokenGuideModal';
 import { RetentionBar } from '../components/RetentionBar';
 import { SignBadge } from '../components/SignBadge';
-import { isTurnstileActive, TurnstileWidget } from '../components/TurnstileWidget';
 import { getSupabaseClient, isSupabaseConfigured } from '../lib/supabase';
-import { trackEvent } from '../services/analyticsService';
 import {
   loadNotificationsEnabled,
   loadReminderTime,
@@ -74,6 +74,7 @@ interface ProfileScreenProps {
   onSaveProfile: (name: string, dob: string, extra?: ProfileExtraFields) => Promise<void>;
   onAuthChanged: () => void;
   onOpenAuthModal?: () => void;
+  onReplayTutorial?: () => void;
   pendingReferralCode?: string | null;
   onConsumePendingReferral?: () => void;
 }
@@ -91,6 +92,7 @@ export function ProfileScreen({
   onSaveProfile,
   onAuthChanged,
   onOpenAuthModal,
+  onReplayTutorial,
   pendingReferralCode,
   onConsumePendingReferral,
 }: ProfileScreenProps) {
@@ -111,14 +113,6 @@ export function ProfileScreen({
   );
   const [saving, setSaving] = useState(false);
 
-  const [authEmail, setAuthEmail] = useState('');
-  const [authPassword, setAuthPassword] = useState('');
-  const [authMode, setAuthMode] = useState<'signin' | 'signup'>('signin');
-  const [authBusy, setAuthBusy] = useState(false);
-  const [captchaToken, setCaptchaToken] = useState<string | null>(null);
-  const [captchaResetNonce, setCaptchaResetNonce] = useState(0);
-  const [authHoneypot, setAuthHoneypot] = useState('');
-  const turnstileRequired = isTurnstileActive();
   const [notifEnabled, setNotifEnabled] = useState(false);
   const [reminderTime, setReminderTime] = useState('08:00 AM');
   const [widgetTeaser, setWidgetTeaser] = useState<WidgetTeaserData | null>(null);
@@ -128,6 +122,7 @@ export function ProfileScreen({
   const [statusMessage, setStatusMessage] = useState<string | null>(null);
   const [previewMoon, setPreviewMoon] = useState<PlanetBody | null>(null);
   const [legalTab, setLegalTab] = useState<LegalTab | null>(null);
+  const [showTokenGuide, setShowTokenGuide] = useState(false);
   const [showLanguageDropdown, setShowLanguageDropdown] = useState(false);
   const [userStats, setUserStats] = useState<UserStats>({
     totalReadingsCount: 0,
@@ -265,66 +260,6 @@ export function ProfileScreen({
     }
   };
 
-  const handleAuth = async () => {
-    const client = getSupabaseClient();
-    if (!client) return;
-
-    if (authHoneypot.trim().length > 0) {
-      setStatusMessage('Unable to complete request. Please try again.');
-      return;
-    }
-
-    const email = authEmail.trim();
-    const minPasswordLen = authMode === 'signup' ? 8 : 6;
-    if (!email || !email.includes('@') || authPassword.length < minPasswordLen) {
-      setStatusMessage(
-        authMode === 'signup'
-          ? 'Enter a valid email and a password of at least 8 characters.'
-          : 'Enter a valid email and password (6+ characters).'
-      );
-      return;
-    }
-
-    if (turnstileRequired && !captchaToken) {
-      setStatusMessage('Please complete the human verification check.');
-      return;
-    }
-
-    setAuthBusy(true);
-    setStatusMessage(null);
-    try {
-      const authOptions = captchaToken ? { captchaToken } : undefined;
-      if (authMode === 'signup') {
-        const { error } = await client.auth.signUp({
-          email,
-          password: authPassword,
-          options: authOptions,
-        });
-        if (error) throw error;
-        trackEvent('auth_success', { method: 'email_signup' });
-        setStatusMessage('Account created! Check your email if confirmation is enabled.');
-      } else {
-        const { error } = await client.auth.signInWithPassword({
-          email,
-          password: authPassword,
-          options: authOptions,
-        });
-        if (error) throw error;
-        trackEvent('auth_success', { method: 'email_signin' });
-        setStatusMessage('Signed in and synced.');
-      }
-      onAuthChanged();
-    } catch (err) {
-      setStatusMessage(err instanceof Error ? err.message : 'Authentication failed.');
-    } finally {
-      if (turnstileRequired) {
-        setCaptchaToken(null);
-        setCaptchaResetNonce((n) => n + 1);
-      }
-      setAuthBusy(false);
-    }
-  };
-
   const handleSignOut = async () => {
     const client = getSupabaseClient();
     if (!client) return;
@@ -369,9 +304,37 @@ export function ProfileScreen({
     const removedCount = await clearHoroscopeCache();
     setStatusMessage(
       removedCount > 0
-        ? `Cleared ${removedCount} saved reading(s).`
-        : 'Saved readings cache is already empty.'
+        ? `Cache cleared (${removedCount} saved item${removedCount === 1 ? '' : 's'} removed).`
+        : 'Cache is already clean.'
     );
+  };
+
+  const handleSendFeedback = async () => {
+    const subject = encodeURIComponent('AstroDrop Feedback');
+    const url = `mailto:orbitworks.co@gmail.com?subject=${subject}`;
+    try {
+      const supported = await Linking.canOpenURL(url);
+      if (supported) {
+        await Linking.openURL(url);
+      } else {
+        setStatusMessage('Send feedback anytime to orbitworks.co@gmail.com');
+      }
+    } catch {
+      setStatusMessage('Send feedback anytime to orbitworks.co@gmail.com');
+    }
+  };
+
+  const handleRateUs = async () => {
+    if (Platform.OS === 'android') {
+      const playUrl = 'https://play.google.com/store/apps/details?id=com.orbitworks.astrodrop';
+      try {
+        await Linking.openURL(playUrl);
+        return;
+      } catch {
+        // fallback below
+      }
+    }
+    setStatusMessage('Store rating opens once live on your device. Thank you for supporting AstroDrop!');
   };
 
   return (
@@ -412,6 +375,18 @@ export function ProfileScreen({
           <Text style={styles.tokenBalanceValue}>{tokensBalance}</Text>
           <Text style={styles.tokenBalanceLabel}>Cosmic Tokens</Text>
         </View>
+        <Pressable
+          accessibilityRole="button"
+          accessibilityLabel="Open Tokens and Plus benefits guide"
+          style={styles.guideLinkRow}
+          onPress={() => setShowTokenGuide(true)}
+        >
+          <Ionicons name="book-outline" size={14} color={theme.accent} />
+          <Text style={[styles.guideLinkText, { color: theme.accent }]}>
+            How Tokens & Plus work
+          </Text>
+          <Ionicons name="chevron-forward" size={14} color={theme.accent} />
+        </Pressable>
         <RetentionBar stats={userStats} showFeedback={false} />
         {!userEmail && onOpenAuthModal ? (
           <Pressable
@@ -817,13 +792,9 @@ export function ProfileScreen({
         })() : null}
       </View>
 
-      <View style={styles.card}>
-        <Text style={styles.sectionHeading}>{t.profile.accountTitle}</Text>
-        {!supabaseEnabled ? (
-          <Text style={styles.infoText}>
-            Running in local-only mode. Add your Supabase URL and Anon Key in environment settings to enable encrypted cloud login, streak sync, and cross-device backup.
-          </Text>
-        ) : userEmail ? (
+      {supabaseEnabled && userEmail ? (
+        <View style={styles.card}>
+          <Text style={styles.sectionHeading}>{t.profile.accountTitle}</Text>
           <View style={styles.authBlock}>
             <Text style={styles.infoText}>{t.profile.signedInAs} {userEmail}</Text>
             <Pressable
@@ -843,96 +814,22 @@ export function ProfileScreen({
               <Text style={styles.dangerBtnText}>{t.profile.deleteAccount}</Text>
             </Pressable>
           </View>
-        ) : (
-          <View style={styles.authBlock}>
-            <TextInput
-              style={styles.input}
-              accessibilityLabel="Email address"
-              placeholder={t.auth.emailPlaceholder}
-              placeholderTextColor={COLORS.textMuted}
-              autoCapitalize="none"
-              keyboardType="email-address"
-              value={authEmail}
-              onChangeText={setAuthEmail}
-            />
-            <TextInput
-              style={styles.input}
-              accessibilityLabel="Password"
-              placeholder={t.auth.passwordPlaceholder}
-              placeholderTextColor={COLORS.textMuted}
-              secureTextEntry
-              value={authPassword}
-              onChangeText={setAuthPassword}
-            />
-            {Platform.OS === 'web' ? (
-              <TextInput
-                style={styles.honeypot}
-                accessibilityElementsHidden
-                importantForAccessibility="no-hide-descendants"
-                autoComplete="off"
-                value={authHoneypot}
-                onChangeText={setAuthHoneypot}
-              />
-            ) : null}
-            <TurnstileWidget
-              resetNonce={captchaResetNonce}
-              onVerify={setCaptchaToken}
-            />
-            <Pressable
-              accessibilityRole="button"
-              accessibilityLabel={authMode === 'signin' ? 'Sign In' : 'Create Account'}
-              style={[
-                styles.saveBtn,
-                { backgroundColor: theme.accent },
-                authBusy && styles.saveBtnDisabled,
-              ]}
-              disabled={authBusy}
-              onPress={handleAuth}
-            >
-              <Text style={[styles.saveBtnText, { color: theme.bg }]}>
-                {authBusy
-                  ? '...'
-                  : authMode === 'signin'
-                    ? t.profile.signInSync
-                    : t.profile.createCloudAccount}
-              </Text>
-            </Pressable>
-            <Pressable
-              accessibilityRole="button"
-              accessibilityLabel="Switch sign in or sign up mode"
-              style={styles.linkBtn}
-              onPress={() =>
-                setAuthMode((m) => (m === 'signin' ? 'signup' : 'signin'))
-              }
-            >
-              <Text style={[styles.linkText, { color: theme.accent }]}>
-                {authMode === 'signin'
-                  ? t.profile.newHereCreate
-                  : t.profile.alreadyAccountSignIn}
-              </Text>
-            </Pressable>
-          </View>
-        )}
-
-        <View style={{ flexDirection: 'row', justifyContent: 'center', gap: 10, paddingTop: 6, flexWrap: 'wrap' }}>
-          <Pressable onPress={() => setLegalTab('privacy')}>
-            <Text style={{ fontSize: 12, color: COLORS.textSecondary, textDecorationLine: 'underline' }}>{t.profile.privacyPolicy}</Text>
-          </Pressable>
-          <Text style={{ fontSize: 12, color: COLORS.textMuted }}>·</Text>
-          <Pressable onPress={() => setLegalTab('terms')}>
-            <Text style={{ fontSize: 12, color: COLORS.textSecondary, textDecorationLine: 'underline' }}>{t.profile.terms}</Text>
-          </Pressable>
-          <Text style={{ fontSize: 12, color: COLORS.textMuted }}>·</Text>
-          <Pressable onPress={() => setLegalTab('disclaimer')}>
-            <Text style={{ fontSize: 12, color: COLORS.textSecondary, textDecorationLine: 'underline' }}>{t.profile.disclaimer}</Text>
-          </Pressable>
         </View>
-        <LegalModal
-          visible={legalTab !== null}
-          initialTab={legalTab ?? 'privacy'}
-          onClose={() => setLegalTab(null)}
-        />
-      </View>
+      ) : null}
+
+      <LegalModal
+        visible={legalTab !== null}
+        initialTab={legalTab ?? 'privacy'}
+        onClose={() => setLegalTab(null)}
+      />
+      <TokenGuideModal
+        visible={showTokenGuide}
+        currentPlan={planTier}
+        tokensBalance={tokensBalance}
+        currentStreak={userStats.currentStreak}
+        onClose={() => setShowTokenGuide(false)}
+        onOpenStore={onOpenStore}
+      />
 
       <View style={styles.card}>
         <View style={styles.planRow}>
@@ -1091,15 +988,105 @@ export function ProfileScreen({
       </View>
 
       <View style={styles.card}>
-        <Text style={styles.sectionHeading}>Troubleshooting</Text>
+        <Text style={styles.sectionHeading}>Support, Help & Legal</Text>
+        <View style={styles.settingsMenu}>
+          {onReplayTutorial ? (
+            <Pressable
+              accessibilityRole="button"
+              accessibilityLabel="Replay beginner tutorial"
+              style={styles.menuRow}
+              onPress={onReplayTutorial}
+            >
+              <Ionicons name="compass-outline" size={18} color={theme.accent} />
+              <View style={styles.menuTextWrap}>
+                <Text style={styles.menuTitle}>Replay Beginner Tutorial</Text>
+                <Text style={styles.menuSub}>Revisit the quick AstroDrop walkthrough</Text>
+              </View>
+              <Ionicons name="chevron-forward" size={16} color={COLORS.textMuted} />
+            </Pressable>
+          ) : null}
+
+          <Pressable
+            accessibilityRole="button"
+            accessibilityLabel="Send feedback"
+            style={[styles.menuRow, onReplayTutorial && styles.menuRowBorder]}
+            onPress={() => void handleSendFeedback()}
+          >
+            <Ionicons name="chatbubble-ellipses-outline" size={18} color={theme.accent} />
+            <View style={styles.menuTextWrap}>
+              <Text style={styles.menuTitle}>Feedback</Text>
+              <Text style={styles.menuSub}>Report a bug or suggest a feature</Text>
+            </View>
+            <Ionicons name="chevron-forward" size={16} color={COLORS.textMuted} />
+          </Pressable>
+
+          <Pressable
+            accessibilityRole="button"
+            accessibilityLabel="Rate us"
+            style={[styles.menuRow, styles.menuRowBorder]}
+            onPress={() => void handleRateUs()}
+          >
+            <Ionicons name="star-outline" size={18} color={theme.accent} />
+            <View style={styles.menuTextWrap}>
+              <Text style={styles.menuTitle}>Rate Us</Text>
+              <Text style={styles.menuSub}>Love AstroDrop? Leave a quick rating</Text>
+            </View>
+            <Ionicons name="chevron-forward" size={16} color={COLORS.textMuted} />
+          </Pressable>
+
+          <Pressable
+            accessibilityRole="button"
+            accessibilityLabel="User Agreement"
+            style={[styles.menuRow, styles.menuRowBorder]}
+            onPress={() => setLegalTab('terms')}
+          >
+            <Ionicons name="document-text-outline" size={18} color={theme.accent} />
+            <View style={styles.menuTextWrap}>
+              <Text style={styles.menuTitle}>User Agreement</Text>
+              <Text style={styles.menuSub}>Terms of service & account rules</Text>
+            </View>
+            <Ionicons name="chevron-forward" size={16} color={COLORS.textMuted} />
+          </Pressable>
+
+          <Pressable
+            accessibilityRole="button"
+            accessibilityLabel="Privacy Policy"
+            style={[styles.menuRow, styles.menuRowBorder]}
+            onPress={() => setLegalTab('privacy')}
+          >
+            <Ionicons name="shield-checkmark-outline" size={18} color={theme.accent} />
+            <View style={styles.menuTextWrap}>
+              <Text style={styles.menuTitle}>Privacy Policy</Text>
+              <Text style={styles.menuSub}>How your birth data & privacy are protected</Text>
+            </View>
+            <Ionicons name="chevron-forward" size={16} color={COLORS.textMuted} />
+          </Pressable>
+
+          <Pressable
+            accessibilityRole="button"
+            accessibilityLabel="Clear cache"
+            style={[styles.menuRow, styles.menuRowBorder]}
+            onPress={() => void handleClearCache()}
+          >
+            <Ionicons name="trash-outline" size={18} color={COLORS.textSecondary} />
+            <View style={styles.menuTextWrap}>
+              <Text style={styles.menuTitle}>Clear Cache</Text>
+              <Text style={styles.menuSub}>Remove saved readings & cached chart data</Text>
+            </View>
+            <Ionicons name="chevron-forward" size={16} color={COLORS.textMuted} />
+          </Pressable>
+        </View>
+      </View>
+
+      <View style={styles.disclaimerFooter}>
         <Pressable
           accessibilityRole="button"
-          accessibilityLabel="Clear saved readings"
-          style={styles.secondaryBtn}
-          onPress={handleClearCache}
+          accessibilityLabel="Astrology disclaimer"
+          onPress={() => setLegalTab('disclaimer')}
         >
-          <Ionicons name="trash-outline" size={16} color={COLORS.textPrimary} />
-          <Text style={styles.secondaryBtnText}>Clear Saved Readings</Text>
+          <Text style={[styles.disclaimerLink, { color: ink.muted }]}>
+            {t.profile.disclaimer}
+          </Text>
         </Pressable>
       </View>
 
@@ -1410,6 +1397,17 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     gap: 8,
   },
+  guideLinkRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 6,
+    alignSelf: 'flex-start',
+    paddingVertical: 2,
+  },
+  guideLinkText: {
+    fontSize: 12.5,
+    fontWeight: '700',
+  },
   tokenBalanceValue: {
     fontFamily: FONTS.bodyBold,
     fontSize: 16,
@@ -1424,6 +1422,40 @@ const styles = StyleSheet.create({
   },
   inlineLink: {
     color: COLORS.accent,
+    textDecorationLine: 'underline',
+  },
+  settingsMenu: {
+    gap: 0,
+  },
+  menuRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 12,
+    paddingVertical: 11,
+  },
+  menuRowBorder: {
+    borderTopWidth: 1,
+    borderTopColor: COLORS.border,
+  },
+  menuTextWrap: {
+    flex: 1,
+    gap: 2,
+  },
+  menuTitle: {
+    fontSize: 14,
+    fontWeight: '600',
+    color: COLORS.textPrimary,
+  },
+  menuSub: {
+    fontSize: 12,
+    color: COLORS.textMuted,
+  },
+  disclaimerFooter: {
+    alignItems: 'center',
+    paddingVertical: 4,
+  },
+  disclaimerLink: {
+    fontSize: 12,
     textDecorationLine: 'underline',
   },
   authBlock: {

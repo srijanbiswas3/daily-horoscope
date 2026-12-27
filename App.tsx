@@ -26,6 +26,7 @@ import {
   View,
 } from 'react-native';
 import { SafeAreaProvider, SafeAreaView } from 'react-native-safe-area-context';
+import { AppTourOverlay, TOUR_TABS } from './src/components/AppTourOverlay';
 import { ConstellationLoader } from './src/components/ConstellationLoader';
 import { CosmicBackdrop } from './src/components/CosmicBackdrop';
 import { PaywallModal } from './src/components/PaywallModal';
@@ -80,6 +81,8 @@ export default function App() {
   const [pendingPaywallAfterAuth, setPendingPaywallAfterAuth] = useState(false);
   const [pendingReferralCode, setPendingReferralCode] = useState<string | null>(null);
   const [showWelcome, setShowWelcome] = useState(false);
+  const [showAppTour, setShowAppTour] = useState(false);
+  const [tourStep, setTourStep] = useState(0);
   const [initializing, setInitializing] = useState(true);
   const [activeTab, setActiveTab] = useState<TabKey>('today');
   const [dailyReadingText, setDailyReadingText] = useState<string>('');
@@ -261,6 +264,10 @@ export default function App() {
         setPendingPaywallAfterAuth(false);
         return true;
       }
+      if (showAppTour) {
+        setShowAppTour(false);
+        return true;
+      }
       if (activeTab !== 'today') {
         setActiveTab('today');
         return true;
@@ -268,7 +275,7 @@ export default function App() {
       return false;
     });
     return () => sub.remove();
-  }, [activeTab, showPaywallModal, showOnboardingModal, showAuthModal]);
+  }, [activeTab, showAppTour, showPaywallModal, showOnboardingModal, showAuthModal]);
 
   const handleSaveProfile = async (
     name: string,
@@ -343,11 +350,20 @@ export default function App() {
                   onContinueToLogin={() => {
                     markWelcomeSeen();
                     setShowWelcome(false);
-                    setShowAuthModal(true);
+                    if (!userId) {
+                      setShowAuthModal(true);
+                    }
                   }}
                   onSkipToBasic={() => {
                     markWelcomeSeen();
                     setShowWelcome(false);
+                  }}
+                  onStartTour={() => {
+                    markWelcomeSeen();
+                    setShowWelcome(false);
+                    setTourStep(0);
+                    handleSelectTab(TOUR_TABS[0]);
+                    setShowAppTour(true);
                   }}
                 />
               </View>
@@ -425,6 +441,7 @@ export default function App() {
                         onSaveProfile={handleSaveProfile}
                         onAuthChanged={syncSessionAndProfile}
                         onOpenAuthModal={() => setShowAuthModal(true)}
+                        onReplayTutorial={() => setShowWelcome(true)}
                         pendingReferralCode={pendingReferralCode}
                         onConsumePendingReferral={() => setPendingReferralCode(null)}
                       />
@@ -474,6 +491,20 @@ export default function App() {
                     onPress={() => handleSelectTab('profile')}
                   />
                 </ThemedTabBar>
+
+                <AppTourOverlay
+                  visible={showAppTour}
+                  step={tourStep}
+                  onChangeStep={(nextStep) => {
+                    const clamped = Math.max(0, Math.min(TOUR_TABS.length - 1, nextStep));
+                    setTourStep(clamped);
+                    handleSelectTab(TOUR_TABS[clamped]);
+                  }}
+                  onClose={() => {
+                    setShowAppTour(false);
+                    handleSelectTab('today');
+                  }}
+                />
               </View>
             )}
           </View>

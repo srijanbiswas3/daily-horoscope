@@ -10,6 +10,7 @@ import {
 } from 'react-native';
 import { getHoroscopeReading } from '../api/horoscopeService';
 import { HoroscopePeriod, HoroscopeReading } from '../api/types';
+import { CompatibilityMemeCard } from '../components/CompatibilityMemeCard';
 import { CosmicTokenIcon } from '../components/CosmicIcons';
 import { DobField } from '../components/DobField';
 import { HoroscopeCard } from '../components/HoroscopeCard';
@@ -50,6 +51,7 @@ import {
   RELATIONSHIP_TYPES,
   RelationshipType,
 } from '../utils/relationshipContext';
+import { getContextDetails, getContextScore } from '../utils/relationshipDetails';
 import { ORDERED_ZODIAC_SIGNS, ZodiacSignId, ZodiacSignInfo } from '../utils/zodiac';
 
 interface ExploreScreenProps {
@@ -132,9 +134,24 @@ export function ExploreScreen({
       : `mulank:${mulankAInfo.number}|${mulankBInfo.number}`;
   const isCurrentPairUnlocked = isPremium || unlockedPairs.includes(currentPairKey);
   const relStrings = getRelationshipStrings(language);
-  const activeScore =
+  const baseActiveScore =
     compatMode === 'kundli' && kundliMatch ? kundliMatch.percentage : compatibility.score;
+  const activeScore =
+    compatMode === 'kundli'
+      ? baseActiveScore
+      : getContextScore({
+          baseScore: baseActiveScore,
+          bondScores: compatibility.bondScores,
+          relType,
+          status: relStatus,
+          pairSeed: currentPairKey,
+        });
   const activeTier = getScoreTier(activeScore, language);
+  const contextDetails = getContextDetails({
+    relType,
+    status: relStatus,
+    language,
+  });
   const activeLabelA =
     compatMode === 'zodiac'
       ? ORDERED_ZODIAC_SIGNS.find((s) => s.id === signA)?.name ?? signA
@@ -262,7 +279,7 @@ export function ExploreScreen({
               >
                 {compatMode === 'kundli' && kundliMatch
                   ? `${kundliMatch.totalScore}/36 Gunas`
-                  : `${compatibility.score}${t.explore.matchSuffix}`}
+                  : `${activeScore}${t.explore.matchSuffix}`}
               </Text>
             ) : (
               <View
@@ -443,7 +460,19 @@ export function ExploreScreen({
                   );
                 })}
               </View>
-              <Text style={styles.relWordingNote}>{relStrings.wordingNote}</Text>
+              <Text style={styles.relWordingNote}>
+                {language === 'hi'
+                  ? 'इस रिश्ते के प्रकार के अनुसार स्कोर और सुझाव अलग-अलग होते हैं।'
+                  : language === 'bn'
+                  ? 'প্রতিটি সম্পর্কের ধরন অনুযায়ী স্কোর ও পরামর্শ আলাদা হয়।'
+                  : language === 'mr'
+                  ? 'प्रत्येक नात्याच्या प्रकारानुसार गुण आणि सल्ला वेगळा असतो.'
+                  : language === 'ta'
+                  ? 'ஒவ்வொரு உறவு வகைக்கும் மதிப்பெண்ணும் வழிகாட்டுதலும் தனித்தனியாக மாறும்.'
+                  : language === 'gu'
+                  ? 'દરેક સંબંધના પ્રકાર મુજબ સ્કોર અને સલાહ અલગ હોય છે.'
+                  : 'Score, flags, and advice adapt uniquely to this exact match.'}
+              </Text>
             </View>
 
             <View style={styles.stepHeaderRow}>
@@ -906,7 +935,7 @@ export function ExploreScreen({
                         : 'Green Flags'}
                     </Text>
                   </View>
-                  {compatibility.greenFlags.map((flag) => (
+                  {contextDetails.greenFlags.map((flag) => (
                     <Text key={flag} style={styles.flagItemText}>
                       • {flag}
                     </Text>
@@ -930,7 +959,7 @@ export function ExploreScreen({
                         : 'Red Flags'}
                     </Text>
                   </View>
-                  {compatibility.redFlags.map((flag) => (
+                  {contextDetails.redFlags.map((flag) => (
                     <Text key={flag} style={styles.flagItemText}>
                       • {flag}
                     </Text>
@@ -943,38 +972,18 @@ export function ExploreScreen({
                   <Ionicons name="sparkles-outline" size={14} color={theme.accent} />
                   <Text style={styles.compatExtraText}>
                     <Text style={styles.compatExtraLabel}>
-                      {language === 'hi'
-                        ? 'बेस्ट डेट: '
-                        : language === 'bn'
-                        ? 'সেরা ডেট: '
-                        : language === 'mr'
-                        ? 'बेस्ट डेट: '
-                        : language === 'ta'
-                        ? 'சிறந்த டேட்: '
-                        : language === 'gu'
-                        ? 'બેસ્ટ ડેટ: '
-                        : 'Best date: '}
+                      {contextDetails.tipLabel}
                     </Text>
-                    {compatibility.bestDateIdea}
+                    {contextDetails.tipText}
                   </Text>
                 </View>
                 <View style={styles.compatExtraRow}>
                   <Ionicons name="chatbubble-ellipses-outline" size={14} color={theme.accent} />
                   <Text style={styles.compatExtraText}>
                     <Text style={styles.compatExtraLabel}>
-                      {language === 'hi'
-                        ? 'अनबन का अंदाज़: '
-                        : language === 'bn'
-                        ? 'মতভেদের ধরন: '
-                        : language === 'mr'
-                        ? 'वादाची पद्धत: '
-                        : language === 'ta'
-                        ? 'கருத்து வேறுபாடு: '
-                        : language === 'gu'
-                        ? 'મતભેદની રીત: '
-                        : 'How you clash: '}
+                      {contextDetails.clashLabel}
                     </Text>
-                    {compatibility.conflictStyle}
+                    {contextDetails.clashText}
                   </Text>
                 </View>
               </View>
@@ -991,7 +1000,7 @@ export function ExploreScreen({
                   : language === 'gu'
                   ? 'સાવચેતી: '
                   : 'Watch out: '}
-                {compatibility.watchOut}
+                {contextDetails.watchOut}
               </Text>
 
               <Pressable
@@ -1018,12 +1027,12 @@ export function ExploreScreen({
                       compatMode === 'zodiac'
                         ? `${signObjB?.symbol ?? ''} ${signObjB?.name ?? signB}`.trim()
                         : `${labelPrefix} ${mulankBInfo.number}`,
-                    score: compatibility.score,
-                    headline: compatibility.headline,
-                    strengths: compatibility.strengths,
-                    greenFlags: compatibility.greenFlags,
-                    redFlags: compatibility.redFlags,
-                    bestDateIdea: compatibility.bestDateIdea,
+                    score: activeScore,
+                    headline: `${relStrings.types[relType]} · ${relStrings.statusLabels[relStatus]}`,
+                    strengths: contextVerdict,
+                    greenFlags: contextDetails.greenFlags,
+                    redFlags: contextDetails.redFlags,
+                    bestDateIdea: contextDetails.tipText,
                     bondScores: compatibility.bondScores,
                   });
                 }}
@@ -1033,6 +1042,11 @@ export function ExploreScreen({
                   Share match card
                 </Text>
               </Pressable>
+
+              <CompatibilityMemeCard
+                category={relType}
+                pairKey={currentPairKey}
+              />
             </>
             )}
             </>

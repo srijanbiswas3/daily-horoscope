@@ -18,6 +18,7 @@ import { COLORS } from '../theme/colors';
 import { useCosmicTheme } from '../theme/ThemeContext';
 import { getAstrologyLabels } from '../utils/astrologyI18n';
 import { VARGA_CHARTS, VargaChartId } from '../utils/divisionalCharts';
+import { getYogaSectionLabels } from '../utils/vedicYogas';
 import { EnragingSunFlare, PlanetIcon, PlanetIconId } from './CosmicIcons';
 
 interface VedicKundliCardProps {
@@ -439,6 +440,7 @@ export function VedicKundliCard({
   const { system, setSystem } = useAstrologySystem();
   const { language, t } = useLanguage();
   const labels = getAstrologyLabels(language);
+  const yogaLabels = getYogaSectionLabels(language);
   const [showSymbols, setShowSymbols] = useState(true);
   const [selectedVarga, setSelectedVarga] = useState<VargaChartId>('D1');
   const activeVargaMeta =
@@ -474,10 +476,11 @@ export function VedicKundliCard({
           <View
             style={[
               styles.accuracyNoteBox,
-              { backgroundColor: theme.accentSoft, borderColor: theme.accentBorder },
+              { backgroundColor: COLORS.surfaceAlt, borderColor: COLORS.border },
             ]}
           >
-            <Text style={[styles.accuracyNoteText, { color: theme.accent }]}>
+            <Ionicons name="information-circle-outline" size={14} color={COLORS.textMuted} />
+            <Text style={[styles.accuracyNoteText, { color: COLORS.textSecondary }]}>
               {!insights.timeKnown && missingPlace
                 ? labels.noteBothMissing
                 : !insights.timeKnown
@@ -739,6 +742,76 @@ export function VedicKundliCard({
                   </Pressable>
                 ) : null}
               </View>
+            </>
+          ) : null}
+        </View>
+      </View>
+
+      <View style={styles.card}>
+        <View style={styles.headerRow}>
+          <Text style={styles.sectionTitle}>{yogaLabels.title}</Text>
+          <Text style={[styles.badge, { color: COLORS.success, backgroundColor: 'rgba(90, 209, 154, 0.14)' }]}>
+            {`${insights.activeYogaCount} / ${insights.totalYogaCount} ${yogaLabels.active.toLowerCase()}`}
+          </Text>
+        </View>
+        <View style={styles.doshaList}>
+          {insights.yogas.map((y) => (
+            <View key={y.id} style={styles.doshaRow}>
+              <View style={styles.doshaHeader}>
+                <View style={styles.doshaTitleLeft}>
+                  <Ionicons
+                    name={y.present ? 'sparkles' : 'ellipse-outline'}
+                    size={15}
+                    color={y.present ? COLORS.success : COLORS.textMuted}
+                  />
+                  <Text style={styles.doshaName}>{y.name}</Text>
+                </View>
+                <View
+                  style={[
+                    styles.statusPill,
+                    y.present
+                      ? styles.statusClear
+                      : { backgroundColor: 'rgba(255,255,255,0.06)' },
+                  ]}
+                >
+                  <Text
+                    style={[
+                      styles.statusText,
+                      { color: y.present ? COLORS.success : COLORS.textMuted },
+                    ]}
+                  >
+                    {y.present ? yogaLabels.active : yogaLabels.notActive}
+                  </Text>
+                </View>
+              </View>
+              <Text style={styles.doshaSummary}>{y.summary}</Text>
+            </View>
+          ))}
+
+          {!isPremium && insights.totalYogaCount > insights.yogas.length ? (
+            <>
+              <View style={styles.lockedInsightRow}>
+                <Text style={[styles.doshaName, { flex: 1 }]}>
+                  {`+${insights.totalYogaCount - insights.yogas.length} ${yogaLabels.morePrefix}`}
+                </Text>
+                <View style={[styles.lockPill, { backgroundColor: theme.accentSoft }]}>
+                  <Ionicons name="lock-closed" size={11} color={theme.accent} />
+                  <Text style={[styles.lockPillText, { color: theme.accent }]}>Plus</Text>
+                </View>
+              </View>
+              {onUnlockPress ? (
+                <Pressable
+                  accessibilityRole="button"
+                  accessibilityLabel="Unlock all Yogas with Cosmic Plus"
+                  style={[styles.inlineUnlockBtn, { backgroundColor: theme.accent, marginTop: 4 }]}
+                  onPress={onUnlockPress}
+                >
+                  <Ionicons name="sparkles-outline" size={15} color={theme.isLight ? '#FFFFFF' : theme.bg} />
+                  <Text style={[styles.inlineUnlockText, { color: theme.isLight ? '#FFFFFF' : theme.bg }]}>
+                    {yogaLabels.unlockBtn}
+                  </Text>
+                </Pressable>
+              ) : null}
             </>
           ) : null}
         </View>
@@ -1023,15 +1096,19 @@ const styles = StyleSheet.create({
     color: COLORS.textSecondary,
   },
   accuracyNoteBox: {
+    flexDirection: 'row',
+    alignItems: 'flex-start',
+    gap: 6,
     borderWidth: 1,
     borderRadius: 12,
     paddingHorizontal: 10,
     paddingVertical: 8,
   },
   accuracyNoteText: {
+    flex: 1,
     fontSize: 12,
     lineHeight: 17,
-    fontWeight: '600',
+    fontWeight: '500',
   },
   lockedInsightRow: {
     borderTopWidth: 1,

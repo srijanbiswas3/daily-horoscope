@@ -2,7 +2,7 @@ import DateTimePicker, { DateTimePickerEvent } from '@react-native-community/dat
 import { Ionicons } from '@expo/vector-icons';
 import React, { useState } from 'react';
 import { Platform, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
-import { COLORS } from '../theme/colors';
+import { COLORS, getThemeInk } from '../theme/colors';
 import { useLanguage } from '../context/LanguageContext';
 import { useCosmicTheme } from '../theme/ThemeContext';
 import { parseBirthTime } from '../utils/birthTime';
@@ -35,21 +35,22 @@ export function BirthTimeField({
   placeholder: customPlaceholder,
 }: BirthTimeFieldProps) {
   const { theme } = useCosmicTheme();
+  const ink = getThemeInk(theme);
   const { language, t } = useLanguage();
   const label = customLabel ?? t.profile.birthTimeLabel;
   const placeholder =
     customPlaceholder ??
     (language === 'hi'
-      ? 'अज्ञात (वैकल्पिक) · सटीक समय जोड़ने के लिए टैप करें'
+      ? 'सटीक समय जोड़ें (वैकल्पिक)'
       : language === 'bn'
-      ? 'অজানা (ঐচ্ছিক) · সঠিক সময় যোগ করতে ট্যাপ করুন'
+      ? 'সঠিক সময় যোগ করুন (ঐচ্ছিক)'
       : language === 'mr'
-      ? 'अज्ञात (ऐच्छिक) · अचूक वेळ जोडण्यासाठी टॅप करा'
+      ? 'अचूक वेळ जोडा (ऐच्छिक)'
       : language === 'ta'
-      ? 'தெரியவில்லை (விருப்பம்) · துல்லியமான நேரத்தைச் சேர்க்கவும்'
+      ? 'துல்லியமான நேரத்தைச் சேர்க்கவும்'
       : language === 'gu'
-      ? 'અજ્ઞાત (વૈકલ્પિક) · સચોટ સમય ઉમેરવા ટેપ કરો'
-      : 'Unknown (optional) · Tap to add exact time');
+      ? 'સચોટ સમય ઉમેરો (વૈકલ્પિક)'
+      : 'Tap to add exact time');
   const [showPicker, setShowPicker] = useState(false);
 
   const parsed = parseBirthTime(value);
@@ -87,7 +88,7 @@ export function BirthTimeField({
     const btnInk = isLight ? '#FFFFFF' : theme.bg;
     return (
       <View style={styles.container}>
-        <Text style={styles.label}>{label}</Text>
+        <Text style={[styles.label, { color: ink.secondary }]}>{label}</Text>
         <Pressable
           accessibilityRole="button"
           accessibilityLabel={`${label}: ${hasValue ? display12 : placeholder}`}
@@ -99,12 +100,7 @@ export function BirthTimeField({
             },
             pressed && styles.buttonPressed,
           ]}
-          onPress={() => {
-            if (!showPicker && !hasValue) {
-              updateWebTime(currentHour12, currentMinutes, currentMeridiem);
-            }
-            setShowPicker((prev) => !prev);
-          }}
+          onPress={() => setShowPicker((prev) => !prev)}
         >
           <View
             style={[
@@ -115,9 +111,10 @@ export function BirthTimeField({
             <Ionicons name="time-outline" size={17} color={theme.accent} />
           </View>
           <Text
+            numberOfLines={1}
             style={[
               styles.valueText,
-              { color: hasValue ? fieldInk : fieldMuted },
+              { color: hasValue ? fieldInk : fieldMuted, fontWeight: hasValue ? '600' : '400' },
             ]}
           >
             {hasValue ? display12 : placeholder}
@@ -140,8 +137,13 @@ export function BirthTimeField({
               <Text style={[styles.clearChipText, { color: theme.accent }]}>Clear</Text>
             </Pressable>
           ) : (
-            <View style={styles.optionalPill}>
-              <Text style={[styles.optionalPillText, isLight && { color: fieldMuted }]}>Optional</Text>
+            <View
+              style={[
+                styles.optionalPill,
+                { backgroundColor: isLight ? 'rgba(30, 22, 51, 0.06)' : 'rgba(255, 255, 255, 0.08)' },
+              ]}
+            >
+              <Text style={[styles.optionalPillText, { color: fieldMuted }]}>Optional</Text>
             </View>
           )}
           <Ionicons
@@ -308,13 +310,16 @@ export function BirthTimeField({
 
   return (
     <View style={styles.container}>
-      <Text style={styles.label}>{label}</Text>
+      <Text style={[styles.label, { color: ink.secondary }]}>{label}</Text>
       <Pressable
         accessibilityRole="button"
         accessibilityLabel={`${label}: ${hasValue ? display12 : placeholder}`}
         style={({ pressed }) => [
           styles.button,
-          hasValue && styles.fieldActive,
+          {
+            backgroundColor: hasValue ? theme.fieldActiveBg : theme.fieldBg,
+            borderColor: hasValue ? theme.accentBorder : theme.border,
+          },
           pressed && styles.buttonPressed,
         ]}
         onPress={() => setShowPicker((prev) => !prev)}
@@ -322,7 +327,13 @@ export function BirthTimeField({
         <View style={[styles.iconBadge, { backgroundColor: theme.accentSoft, borderColor: theme.accentBorder }]}>
           <Ionicons name="time-outline" size={17} color={theme.accent} />
         </View>
-        <Text style={[styles.valueText, !hasValue && styles.placeholderText]}>
+        <Text
+          numberOfLines={1}
+          style={[
+            styles.valueText,
+            { color: hasValue ? ink.primary : ink.muted, fontWeight: hasValue ? '600' : '400' },
+          ]}
+        >
           {hasValue ? display12 : placeholder}
         </Text>
         {hasValue ? (
@@ -339,18 +350,32 @@ export function BirthTimeField({
           >
             <Text style={[styles.clearChipText, { color: theme.accent }]}>Clear</Text>
           </Pressable>
-        ) : null}
-        <Ionicons name="chevron-down" size={16} color={theme.accent} />
+        ) : (
+          <View
+            style={[
+              styles.optionalPill,
+              { backgroundColor: ink.isLight ? 'rgba(30, 22, 51, 0.06)' : 'rgba(255, 255, 255, 0.08)' },
+            ]}
+          >
+            <Text style={[styles.optionalPillText, { color: ink.muted }]}>Optional</Text>
+          </View>
+        )}
+        <Ionicons name={showPicker ? 'chevron-up' : 'chevron-down'} size={16} color={theme.accent} />
       </Pressable>
 
       {showPicker ? (
-        <View style={styles.pickerContainer}>
+        <View
+          style={[
+            styles.pickerContainer,
+            { backgroundColor: theme.fieldBg, borderColor: theme.accentBorder },
+          ]}
+        >
           <DateTimePicker
             value={pickerDate}
             mode="time"
             is24Hour={false}
             display={Platform.OS === 'ios' ? 'spinner' : 'clock'}
-            themeVariant="dark"
+            themeVariant={ink.isLight ? 'light' : 'dark'}
             onChange={handleNativeChange}
           />
           {Platform.OS === 'ios' ? (
@@ -360,7 +385,7 @@ export function BirthTimeField({
               style={[styles.doneBtn, { backgroundColor: theme.accent }]}
               onPress={() => setShowPicker(false)}
             >
-              <Text style={[styles.doneText, { color: theme.isLight ? '#FFFFFF' : theme.bg }]}>Done</Text>
+              <Text style={[styles.doneText, { color: ink.btnInk }]}>Done</Text>
             </Pressable>
           ) : null}
         </View>

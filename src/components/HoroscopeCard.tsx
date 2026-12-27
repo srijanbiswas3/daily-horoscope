@@ -121,6 +121,14 @@ export function HoroscopeCard({
       })
     : undefined;
 
+  const splitIdx = displayReadingText.indexOf('⚠️');
+  const mainReadingBody =
+    splitIdx >= 0 ? displayReadingText.slice(0, splitIdx).trim() : displayReadingText;
+  const cautionCallout =
+    splitIdx >= 0
+      ? displayReadingText.slice(splitIdx).replace(/^⚠️\s*/, '').trim()
+      : '';
+
   return (
     <Animated.View
       style={[
@@ -171,7 +179,13 @@ export function HoroscopeCard({
         </View>
       ) : (
         <View style={styles.aiSection}>
-          <Text style={styles.readingText}>{displayReadingText}</Text>
+          <Text style={styles.readingText}>{mainReadingBody}</Text>
+          {cautionCallout ? (
+            <View style={styles.cautionBox}>
+              <Ionicons name="warning-outline" size={16} color="#FBBF24" style={styles.cautionIcon} />
+              <Text style={styles.cautionText}>{cautionCallout}</Text>
+            </View>
+          ) : null}
           {aiLoading ? (
             <View style={styles.aiPendingRow}>
               <SkeletonBar widthPct="70%" />
@@ -272,6 +286,27 @@ const styles = StyleSheet.create({
     fontSize: 16,
     lineHeight: 26,
     color: COLORS.textPrimary,
+  },
+  cautionBox: {
+    flexDirection: 'row',
+    alignItems: 'flex-start',
+    gap: 8,
+    backgroundColor: 'rgba(245, 158, 11, 0.12)',
+    borderRadius: 12,
+    paddingHorizontal: 12,
+    paddingVertical: 10,
+    marginTop: 2,
+  },
+  cautionIcon: {
+    marginTop: 2,
+  },
+  cautionText: {
+    flex: 1,
+    fontFamily: FONTS.bodyMedium,
+    fontSize: 13.5,
+    lineHeight: 20,
+    color: '#FDE68A',
+    fontWeight: '600',
   },
   aiSection: {
     gap: 12,

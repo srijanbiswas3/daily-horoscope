@@ -30,6 +30,7 @@ import { useCosmicTheme } from '../theme/ThemeContext';
 import { CosmicBackdrop } from './CosmicBackdrop';
 import { CosmicTokenIcon } from './CosmicIcons';
 import { LegalModal, LegalTab } from './LegalModal';
+import { TokenGuideModal } from './TokenGuideModal';
 
 interface PaywallModalProps {
   visible: boolean;
@@ -118,6 +119,7 @@ export function PaywallModal({
   const [appliedCoupon, setAppliedCoupon] = useState<AppliedCoupon | null>(null);
   const [gatewayNotice, setGatewayNotice] = useState<string | null>(null);
   const [legalTab, setLegalTab] = useState<LegalTab | null>(null);
+  const [showTokenGuide, setShowTokenGuide] = useState(false);
 
   useEffect(() => {
     if (visible) {
@@ -485,6 +487,18 @@ export function PaywallModal({
                         {tokensBalance} Cosmic Tokens · Use for Ask the Stars Q&A, 24h Compatibility, Dosha reveals & Nebula themes.
                       </Text>
                     </View>
+                    <Pressable
+                      accessibilityRole="button"
+                      accessibilityLabel="Open Tokens and Plus benefits guide"
+                      style={styles.guideLinkRow}
+                      onPress={() => setShowTokenGuide(true)}
+                    >
+                      <Ionicons name="book-outline" size={14} color={theme.accent} />
+                      <Text style={[styles.guideLinkText, { color: theme.accent }]}>
+                        How Tokens & Plus work
+                      </Text>
+                      <Ionicons name="chevron-forward" size={14} color={theme.accent} />
+                    </Pressable>
                   </View>
 
                   <View style={styles.plusCard}>
@@ -673,6 +687,13 @@ export function PaywallModal({
           initialTab={legalTab ?? 'terms'}
           onClose={() => setLegalTab(null)}
         />
+        <TokenGuideModal
+          visible={showTokenGuide}
+          currentPlan={currentPlan}
+          tokensBalance={tokensBalance}
+          currentStreak={currentStreak}
+          onClose={() => setShowTokenGuide(false)}
+        />
       </CosmicBackdrop>
     </Modal>
   );
@@ -766,6 +787,18 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     gap: 7,
+  },
+  guideLinkRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 6,
+    alignSelf: 'flex-start',
+    paddingTop: 4,
+    paddingVertical: 2,
+  },
+  guideLinkText: {
+    fontSize: 12.5,
+    fontWeight: '700',
   },
   plusCard: {
     backgroundColor: COLORS.surface,
