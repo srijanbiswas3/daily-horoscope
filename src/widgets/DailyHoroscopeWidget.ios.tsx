@@ -18,9 +18,11 @@ const DailyHoroscopeWidget = createWidget<DailyHoroscopeWidgetProps>(
     'widget';
     const signName = props?.signName || 'AstroDrop';
     const streak = props?.streak ?? 0;
+    const dateLabel = props?.moonSummary || 'Today';
     const teaserLine =
       props?.teaserLine ||
       'Open AstroDrop once to load today’s personalized forecast.';
+    const cautionLine = (props?.cautionLine || '').trim();
     const deepLinkUrl = props?.deepLinkUrl || 'astrodrop://today?from=widget';
     const isSmall = environment.widgetFamily === 'systemSmall';
     const isAccessory = environment.widgetFamily === 'accessoryRectangular';
@@ -35,8 +37,8 @@ const DailyHoroscopeWidget = createWidget<DailyHoroscopeWidgetProps>(
           <Text modifiers={[font({ size: 13, weight: 'bold' }), lineLimit(1)]}>
             {`${signName} · 🔥 ${streak}d`}
           </Text>
-          <Text modifiers={[font({ size: 12, weight: 'medium' }), lineLimit(1)]}>
-            {teaserLine}
+          <Text modifiers={[font({ size: 12, weight: 'medium' }), lineLimit(2)]}>
+            {cautionLine ? `⚠️ ${cautionLine}` : teaserLine}
           </Text>
         </VStack>
       );
@@ -45,7 +47,7 @@ const DailyHoroscopeWidget = createWidget<DailyHoroscopeWidgetProps>(
     return (
       <VStack
         alignment="leading"
-        spacing={isSmall ? 8 : 10}
+        spacing={isSmall ? 6 : 8}
         modifiers={[
           padding({ all: 4 }),
           containerBackground(
@@ -97,17 +99,31 @@ const DailyHoroscopeWidget = createWidget<DailyHoroscopeWidgetProps>(
               lineLimit(1),
             ]}
           >
-            TODAY’S READING
+            {`✨ ${dateLabel.toUpperCase()}`}
           </Text>
           <Text
             modifiers={[
-              font({ size: isSmall ? 11.5 : 12.5, weight: 'medium' }),
+              font({ size: isSmall ? 11 : 12, weight: 'medium' }),
               foregroundStyle('#F5EFE6'),
-              lineLimit(isSmall ? 4 : 6),
+              lineLimit(cautionLine ? (isSmall ? 3 : 4) : isSmall ? 4 : 6),
             ]}
           >
             {teaserLine}
           </Text>
+          {cautionLine ? (
+            <Text
+              modifiers={[
+                font({ size: 10, weight: 'semibold' }),
+                foregroundStyle('#FDE68A'),
+                padding({ horizontal: 7, vertical: 4 }),
+                background('#3B2A0C'),
+                cornerRadius(8),
+                lineLimit(2),
+              ]}
+            >
+              {`⚠️ ${cautionLine}`}
+            </Text>
+          ) : null}
         </VStack>
       </VStack>
     );
@@ -115,8 +131,9 @@ const DailyHoroscopeWidget = createWidget<DailyHoroscopeWidgetProps>(
   {
     signName: 'AstroDrop',
     streak: 0,
-    moonSummary: '🌙 Today',
+    moonSummary: 'Today',
     teaserLine: 'Open AstroDrop once to load today’s personalized forecast.',
+    cautionLine: '',
     deepLinkUrl: 'astrodrop://today?from=widget',
   }
 );

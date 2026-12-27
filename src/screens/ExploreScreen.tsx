@@ -75,6 +75,7 @@ export function ExploreScreen({
   const labels = getAstrologyLabels(language);
   const [unlockedPairs, setUnlockedPairs] = useState<string[]>([]);
   const [checkingMatch, setCheckingMatch] = useState(false);
+  const [revealedKey, setRevealedKey] = useState<string | null>(null);
   const [compatMode, setCompatMode] = useState<'zodiac' | 'mulank' | 'kundli'>('zodiac');
   const [relType, setRelType] = useState<RelationshipType>('love');
   const [relStatus, setRelStatus] = useState<AnyRelationshipStatus>(DEFAULT_STATUS_BY_TYPE.love);
@@ -120,6 +121,8 @@ export function ExploreScreen({
       ? `kundli:${dobA}|${dobB}`
       : `mulank:${mulankAInfo.number}|${mulankBInfo.number}`;
   const isCurrentPairUnlocked = isPremium || unlockedPairs.includes(currentPairKey);
+  const activeSelectionKey = `${currentPairKey}:${relType}:${relStatus}:${genderA}:${genderB}`;
+  const showMatchResult = isCurrentPairUnlocked && revealedKey === activeSelectionKey;
   const relStrings = getRelationshipStrings(language);
   const baseActiveScore =
     compatMode === 'kundli' && kundliMatch ? kundliMatch.percentage : compatibility.score;
@@ -216,7 +219,7 @@ export function ExploreScreen({
                 }
               />
             </View>
-            {isCurrentPairUnlocked ? (
+            {showMatchResult ? (
               <Text
                 style={[
                   styles.compatScore,
@@ -686,7 +689,7 @@ export function ExploreScreen({
             </View>
           ) : null}
 
-          {isCurrentPairUnlocked ? (
+          {showMatchResult ? (
             <>
               <View
                 style={[
@@ -995,7 +998,19 @@ export function ExploreScreen({
           ) : (
             <View style={styles.compatGateActions}>
               <Text style={styles.compatGateHint}>
-                {compatMode === 'kundli'
+                {isCurrentPairUnlocked
+                  ? language === 'hi'
+                    ? 'चयन तैयार है — परिणाम और मीम देखने के लिए नीचे बटन दबाएं।'
+                    : language === 'bn'
+                    ? 'বাছাই সম্পন্ন — ফলাফল ও মিম দেখতে নিচের বোতামে ট্যাপ করুন।'
+                    : language === 'mr'
+                    ? 'निवड तयार आहे — निकाल आणि मीम पाहण्यासाठी खालील बटण दाबा.'
+                    : language === 'ta'
+                    ? 'தேர்வு தயாராக உள்ளது — முடிவு மற்றும் மீமைப் பார்க்க கீழே தட்டவும்.'
+                    : language === 'gu'
+                    ? 'પસંદગી તૈયાર છે — પરિણામ અને મીમ જોવા નીચેનું બટન દબાવો.'
+                    : 'Selection ready — tap below to view compatibility & meme.'
+                  : compatMode === 'kundli'
                   ? language === 'hi'
                     ? 'ऊपर दो जन्मतिथियाँ चुनें, फिर 5 Cosmic Tokens से 24 घंटे के लिए 36-गुण कुंडली मिलान खोलें (Plus में असीमित)।'
                     : language === 'bn'
@@ -1035,10 +1050,18 @@ export function ExploreScreen({
               </Text>
               <Pressable
                 accessibilityRole="button"
-                accessibilityLabel="Check compatibility match for 5 tokens"
+                accessibilityLabel={
+                  isCurrentPairUnlocked
+                    ? 'Find compatibility match'
+                    : 'Check compatibility match for 5 tokens'
+                }
                 style={[styles.checkMatchBtn, { backgroundColor: theme.accent }]}
                 disabled={checkingMatch}
                 onPress={async () => {
+                  if (isCurrentPairUnlocked) {
+                    setRevealedKey(activeSelectionKey);
+                    return;
+                  }
                   if (!onSpendToken || tokensBalance < 5) {
                     onOpenUpgrade();
                     return;
@@ -1050,6 +1073,7 @@ export function ExploreScreen({
                       setUnlockedPairs((prev) =>
                         prev.includes(currentPairKey) ? prev : [...prev, currentPairKey]
                       );
+                      setRevealedKey(activeSelectionKey);
                     } else {
                       onOpenUpgrade();
                     }
@@ -1058,42 +1082,56 @@ export function ExploreScreen({
                   }
                 }}
               >
-                <CosmicTokenIcon size={14} color={theme.isLight ? '#FFFFFF' : theme.bg} />
+                {isCurrentPairUnlocked ? (
+                  <Ionicons
+                    name="sparkles"
+                    size={15}
+                    color={theme.isLight ? '#FFFFFF' : theme.bg}
+                  />
+                ) : (
+                  <CosmicTokenIcon size={14} color={theme.isLight ? '#FFFFFF' : theme.bg} />
+                )}
                 <Text style={[styles.checkMatchBtnText, { color: theme.isLight ? '#FFFFFF' : theme.bg }]}>
                   {checkingMatch
                     ? '...'
-                    : tokensBalance >= 5
-                      ? `${
-                          language === 'en'
-                            ? `See ${relStrings.types[relType].toLowerCase()} match`
-                            : t.explore.checkMatch
-                        } · 5/${tokensBalance} tokens`
-                      : `${t.chart.needTokensPrefix} (${tokensBalance})`}
+                    : isCurrentPairUnlocked
+                      ? language === 'en'
+                        ? `Find ${relStrings.types[relType].toLowerCase()} compatibility`
+                        : t.explore.checkMatch
+                      : tokensBalance >= 5
+                        ? `${
+                            language === 'en'
+                              ? `See ${relStrings.types[relType].toLowerCase()} match`
+                              : t.explore.checkMatch
+                          } · 5/${tokensBalance} tokens`
+                        : `${t.chart.needTokensPrefix} (${tokensBalance})`}
                 </Text>
               </Pressable>
-              <Pressable
-                accessibilityRole="button"
-                accessibilityLabel="Unlock unlimited compatibility with Plus"
-                style={[
-                  styles.plusMatchBtn,
-                  { backgroundColor: theme.accentSoft, borderColor: theme.accentBorder },
-                ]}
-                onPress={onOpenUpgrade}
-              >
-                <Text style={[styles.plusMatchBtnText, { color: theme.accent }]}>
-                  {language === 'hi'
-                    ? 'Plus के साथ असीमित अनलॉक करें'
-                    : language === 'bn'
-                    ? 'Plus দিয়ে সীমাহীন আনলক করুন'
-                    : language === 'mr'
-                    ? 'Plus सह अमर्याद अनलॉक करा'
-                    : language === 'ta'
-                    ? 'Plus மூலம் வரம்பற்று திறக்கவும்'
-                    : language === 'gu'
-                    ? 'Plus સાથે અમર્યાદિત અનલોક કરો'
-                    : 'Unlock Unlimited with Plus'}
-                </Text>
-              </Pressable>
+              {!isCurrentPairUnlocked ? (
+                <Pressable
+                  accessibilityRole="button"
+                  accessibilityLabel="Unlock unlimited compatibility with Plus"
+                  style={[
+                    styles.plusMatchBtn,
+                    { backgroundColor: theme.accentSoft, borderColor: theme.accentBorder },
+                  ]}
+                  onPress={onOpenUpgrade}
+                >
+                  <Text style={[styles.plusMatchBtnText, { color: theme.accent }]}>
+                    {language === 'hi'
+                      ? 'Plus के साथ असीमित अनलॉक करें'
+                      : language === 'bn'
+                      ? 'Plus দিয়ে সীমাহীন আনলক করুন'
+                      : language === 'mr'
+                      ? 'Plus सह अमर्याद अनलॉक करा'
+                      : language === 'ta'
+                      ? 'Plus மூலம் வரம்பற்று திறக்கவும்'
+                      : language === 'gu'
+                      ? 'Plus સાથે અમર્યાદિત અનલોક કરો'
+                      : 'Unlock Unlimited with Plus'}
+                  </Text>
+                </Pressable>
+              ) : null}
             </View>
           )}
         </View>

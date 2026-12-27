@@ -17,10 +17,11 @@ const DailyHoroscopeWidget = createWidget<DailyHoroscopeWidgetProps>(
     'widget';
     const signName = props?.signName || 'AstroDrop';
     const streak = props?.streak ?? 0;
-    const moonSummary = props?.moonSummary || '🌙 Lunar Sky';
+    const dateLabel = props?.moonSummary || 'Today';
     const teaserLine =
       props?.teaserLine ||
       'Open AstroDrop once to load today’s personalized forecast.';
+    const cautionLine = (props?.cautionLine || '').trim();
 
     return (
       <Button
@@ -72,14 +73,14 @@ const DailyHoroscopeWidget = createWidget<DailyHoroscopeWidgetProps>(
               </Box>
             </Row>
 
-            <Column modifiers={[fillMaxWidth()]}>
+            <Column modifiers={[fillMaxWidth(), weight(1), padding(0, 6, 0, 4)]} verticalArrangement="center">
               <Row modifiers={[fillMaxWidth(), padding(0, 0, 0, 3)]} verticalAlignment="center">
                 <Text
                   color="#C8BDF2"
                   maxLines={1}
                   style={{ fontSize: 10, fontWeight: '700', letterSpacing: 0.8 }}
                 >
-                  TODAY’S FORECAST
+                  ✨ TODAY’S READING
                 </Text>
                 <Spacer modifiers={[weight(1)]} />
                 <Text
@@ -87,12 +88,12 @@ const DailyHoroscopeWidget = createWidget<DailyHoroscopeWidgetProps>(
                   maxLines={1}
                   style={{ fontSize: 10, fontWeight: '600' }}
                 >
-                  {moonSummary}
+                  {dateLabel}
                 </Text>
               </Row>
               <Text
                 color="#F8F3EC"
-                maxLines={6}
+                maxLines={cautionLine ? 4 : 6}
                 overflow="ellipsis"
                 style={{ fontSize: 12, fontWeight: '500', lineHeight: 16 }}
               >
@@ -100,15 +101,35 @@ const DailyHoroscopeWidget = createWidget<DailyHoroscopeWidgetProps>(
               </Text>
             </Column>
 
-            <Row modifiers={[fillMaxWidth()]} verticalAlignment="center">
-              <Text
-                color="#A699D9"
-                maxLines={1}
-                style={{ fontSize: 9.5, fontWeight: '600' }}
+            {cautionLine ? (
+              <Box
+                modifiers={[
+                  fillMaxWidth(),
+                  background('#3B2A0C'),
+                  cornerRadius(10),
+                  padding(8, 5, 8, 5),
+                ]}
               >
-                ✦ AstroDrop · Daily Forecast
-              </Text>
-            </Row>
+                <Text
+                  color="#FDE68A"
+                  maxLines={2}
+                  overflow="ellipsis"
+                  style={{ fontSize: 10.5, fontWeight: '600', lineHeight: 13.5 }}
+                >
+                  {`⚠️ ${cautionLine}`}
+                </Text>
+              </Box>
+            ) : (
+              <Row modifiers={[fillMaxWidth()]} verticalAlignment="center">
+                <Text
+                  color="#A699D9"
+                  maxLines={1}
+                  style={{ fontSize: 9.5, fontWeight: '600' }}
+                >
+                  ✦ AstroDrop · Daily Reading
+                </Text>
+              </Row>
+            )}
           </Column>
         </Box>
       </Button>
@@ -117,8 +138,9 @@ const DailyHoroscopeWidget = createWidget<DailyHoroscopeWidgetProps>(
   {
     signName: 'AstroDrop',
     streak: 0,
-    moonSummary: '🌙 Lunar Sky',
+    moonSummary: 'Today',
     teaserLine: 'Open AstroDrop once to load today’s personalized forecast.',
+    cautionLine: '',
     deepLinkUrl: 'astrodrop://today?from=widget',
   }
 );

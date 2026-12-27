@@ -41,7 +41,6 @@ import {
   PlanTier,
   TokenUnlockFeature,
 } from '../services/subscriptionService';
-import { loadWidgetTeaser, WidgetTeaserData } from '../services/widgetService';
 import {
   clearHoroscopeCache,
   ProfileExtraFields,
@@ -116,7 +115,6 @@ export function ProfileScreen({
 
   const [notifEnabled, setNotifEnabled] = useState(false);
   const [reminderTime, setReminderTime] = useState('08:00 AM');
-  const [widgetTeaser, setWidgetTeaser] = useState<WidgetTeaserData | null>(null);
   const [myReferralCode, setMyReferralCode] = useState<string>('');
   const [friendCodeInput, setFriendCodeInput] = useState<string>('');
   const [alreadyRedeemedRef, setAlreadyRedeemedRef] = useState<boolean>(false);
@@ -137,7 +135,6 @@ export function ProfileScreen({
   useEffect(() => {
     loadNotificationsEnabled().then(setNotifEnabled);
     loadReminderTime().then(setReminderTime);
-    loadWidgetTeaser().then(setWidgetTeaser);
     loadUserStats(userId).then(setUserStats).catch(() => {});
     if (userId) {
       getOrCreateReferralCode(userId).then(setMyReferralCode);
@@ -211,6 +208,7 @@ export function ProfileScreen({
       birthTime,
       lat: birthLat,
       lng: birthLng,
+      timezone: birthTimezone,
       system,
     })
     : null;
@@ -219,7 +217,8 @@ export function ProfileScreen({
     dob !== (profile?.dob ?? '') ||
     birthTime.trim() !== (profile?.birthTime ?? '') ||
     birthPlace.trim() !== (profile?.birthPlace ?? '') ||
-    birthLat !== profile?.birthLat;
+    birthLat !== profile?.birthLat ||
+    birthTimezone !== profile?.birthTimezone;
 
   const canSubmit = Boolean(name.trim()) && hasValidDob && !saving;
 
@@ -461,10 +460,10 @@ export function ProfileScreen({
               <Text
                 style={[
                   styles.systemPillText,
-                  system === 'vedic' && { color: theme.bg, fontWeight: '800' },
+                  system === 'vedic' && { color: ink.btnInk, fontWeight: '800' },
                 ]}
               >
-                {labels.systemVedic}
+                🪔 {labels.systemVedic}
               </Text>
             </Pressable>
             <Pressable
@@ -479,10 +478,10 @@ export function ProfileScreen({
               <Text
                 style={[
                   styles.systemPillText,
-                  system === 'western' && { color: theme.bg, fontWeight: '800' },
+                  system === 'western' && { color: ink.btnInk, fontWeight: '800' },
                 ]}
               >
-                {labels.systemWestern}
+                🌌 {labels.systemWestern}
               </Text>
             </Pressable>
           </View>
@@ -958,26 +957,15 @@ export function ProfileScreen({
 
       <View style={styles.card}>
         <View style={styles.headingWithInfo}>
-          <Text style={styles.sectionHeading}>Home Screen Widget</Text>
+          <Text style={styles.sectionHeading}>Home Screen Widgets</Text>
           <InfoTooltipButton
-            title="Home Screen Widget"
-            message="Displays your zodiac sign, daily streak, and a 1-line horoscope teaser on your home screen—tap it anytime to open Today’s full reading."
+            title="How to add AstroDrop Widgets"
+            message="On Android or iOS, long-press your home screen, open Widgets, and add AstroDrop: Daily Reading (+ Caution), Cosmic Big 3, or Daily Meme."
           />
         </View>
-        <Pressable
-          accessibilityRole="button"
-          accessibilityLabel="Tap widget preview to open Today reading"
-          style={styles.widgetPreview}
-          onPress={onJumpToToday}
-        >
-          <Text style={[styles.widgetPreviewTitle, { color: theme.accent }]}>
-            {widgetTeaser?.moonSummary ?? '🌙 AstroDrop'}
-          </Text>
-          <Text style={styles.widgetPreviewLine}>
-            {widgetTeaser?.teaserLine ??
-              '🔥 Keep your streak alive — tap to reveal today’s reading & claim +1 token'}
-          </Text>
-        </Pressable>
+        <Text style={styles.infoText}>
+          Add Daily Reading (with ⚠️ Caution), Cosmic Big 3, or Daily Meme directly to your phone’s home screen. Long-press your home screen → Widgets → AstroDrop.
+        </Text>
       </View>
 
       <View style={styles.card}>

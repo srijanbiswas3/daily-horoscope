@@ -2,6 +2,7 @@ import { Ionicons } from '@expo/vector-icons';
 import React, { useCallback, useRef, useState } from 'react';
 import {
   Modal,
+  Platform,
   Pressable,
   ScrollView,
   StyleSheet,
@@ -16,7 +17,11 @@ import { trackEvent } from '../services/analyticsService';
 import { COLORS, getThemeInk } from '../theme/colors';
 import { FONTS } from '../theme/fonts';
 import { useCosmicTheme } from '../theme/ThemeContext';
-import { ORDERED_ZODIAC_SIGNS, ZodiacSignInfo } from '../utils/zodiac';
+import {
+  getZodiacDateRange,
+  ORDERED_ZODIAC_SIGNS,
+  ZodiacSignInfo,
+} from '../utils/zodiac';
 import { HoroscopeCard } from './HoroscopeCard';
 import { SignBadge } from './SignBadge';
 import { ZodiacConstellation } from './ZodiacConstellation';
@@ -112,7 +117,7 @@ export function AllSignsSection() {
               <ZodiacGlyph signId={sign.id} size={15} color={theme.accent} />
               <Text style={styles.name}>{sign.name}</Text>
             </View>
-            <Text style={styles.range}>{sign.dateRange}</Text>
+            <Text style={styles.range}>{getZodiacDateRange(sign.id, system)}</Text>
           </Pressable>
         ))}
       </View>
@@ -147,13 +152,13 @@ export function AllSignsSection() {
                 <ZodiacConstellation
                   signId={selectedSign.id}
                   signName={selectedSign.name}
-                  dateRange={selectedSign.dateRange}
+                  dateRange={getZodiacDateRange(selectedSign.id, system)}
                 />
               ) : null}
 
               {selectedSign ? (
                 <Text style={styles.modalMeta}>
-                  {selectedSign.dateRange} · {selectedSign.element} ·{' '}
+                  {getZodiacDateRange(selectedSign.id, system)} · {selectedSign.element} ·{' '}
                   {language === 'hi'
                     ? 'स्वामी ग्रह '
                     : language === 'bn'
@@ -271,13 +276,21 @@ const styles = StyleSheet.create({
   modalBackdrop: {
     flex: 1,
     backgroundColor: 'rgba(5, 4, 14, 0.78)',
-    justifyContent: 'flex-end',
+    alignItems: 'center',
+    justifyContent: Platform.OS === 'web' ? 'center' : 'flex-end',
+    paddingHorizontal: Platform.OS === 'web' ? 20 : 0,
+    paddingVertical: Platform.OS === 'web' ? 24 : 0,
   },
   modalSheet: {
+    width: '100%',
+    maxWidth: 520,
     maxHeight: '88%',
     backgroundColor: COLORS.bg,
     borderTopLeftRadius: 24,
     borderTopRightRadius: 24,
+    borderBottomLeftRadius: Platform.OS === 'web' ? 24 : 0,
+    borderBottomRightRadius: Platform.OS === 'web' ? 24 : 0,
+    borderWidth: Platform.OS === 'web' ? 1 : 0,
     borderTopWidth: 1,
     borderColor: COLORS.border,
     padding: 20,

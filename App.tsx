@@ -27,6 +27,7 @@ import {
 } from 'react-native';
 import { SafeAreaProvider, SafeAreaView } from 'react-native-safe-area-context';
 import { AppTourOverlay, TOUR_TABS } from './src/components/AppTourOverlay';
+import { BrandLogo } from './src/components/BrandLogo';
 import { ConstellationLoader } from './src/components/ConstellationLoader';
 import { CosmicBackdrop } from './src/components/CosmicBackdrop';
 import { PaywallModal } from './src/components/PaywallModal';
@@ -374,6 +375,7 @@ export default function App() {
           <View style={styles.centeredShell}>
             {initializing || !fontsLoaded ? (
               <View style={styles.splash}>
+                <BrandLogo size={72} />
                 <ConstellationLoader size="large" />
                 <ThemedSplashPun text={getCosmicLoadingPun(0)} />
               </View>
@@ -503,16 +505,16 @@ export default function App() {
                   <TabButton
                     tabKey="chart"
                     label="Chart"
-                    icon="sunny-outline"
-                    activeIcon="sunny"
+                    icon="planet-outline"
+                    activeIcon="planet"
                     active={activeTab === 'vedic'}
                     onPress={() => handleSelectTab('vedic')}
                   />
                   <TabButton
                     tabKey="explore"
-                    label="Explore"
-                    icon="planet-outline"
-                    activeIcon="planet"
+                    label="Compatibility"
+                    icon="heart-outline"
+                    activeIcon="heart"
                     active={activeTab === 'explore'}
                     onPress={() => handleSelectTab('explore')}
                   />
@@ -571,7 +573,10 @@ export default function App() {
                     label="Close birth details form"
                     onPress={() => setShowOnboardingModal(false)}
                   />
-                  <OnboardingScreen onComplete={handleSaveProfile} />
+                  <OnboardingScreen
+                    initialProfile={profile}
+                    onComplete={handleSaveProfile}
+                  />
                 </View>
               </SafeAreaView>
             </CosmicBackdrop>
@@ -704,6 +709,9 @@ function TabButton({ tabKey, label, icon, activeIcon, active, onPress }: TabButt
         color={active ? theme.accent : ink.muted}
       />
       <Text
+        numberOfLines={1}
+        adjustsFontSizeToFit
+        minimumFontScale={0.78}
         style={[
           styles.tabLabel,
           { color: ink.muted },

@@ -8,7 +8,6 @@ import {
   calculateMoonSign,
   calculateRisingSign,
   calculateSunSign,
-  getMoonPhase,
 } from '../utils/astronomy';
 import { toLocalIsoDate } from '../utils/date';
 import { personalizeReadingText } from '../utils/personalizeReading';
@@ -16,7 +15,6 @@ import { getZodiacSignById, getZodiacSignFromDob, ZodiacSignId } from '../utils/
 import BigThreeWidget from '../widgets/BigThreeWidget';
 import DailyHoroscopeWidget from '../widgets/DailyHoroscopeWidget';
 import DailyMemeWidget from '../widgets/DailyMemeWidget';
-import MoonPhaseWidget from '../widgets/MoonPhaseWidget';
 import { loadUserStats } from './retentionService';
 
 const WIDGET_PAYLOAD_KEY = 'daily_horoscope_widget_teaser_v1';
@@ -27,6 +25,7 @@ const HOROSCOPE_CACHE_PREFIX = 'horoscope_cache_v1:';
 
 export interface WidgetTeaserData {
   signName: string;
+  sunSign?: string;
   userName?: string;
   moonSign?: string;
   risingSign?: string;
@@ -34,64 +33,82 @@ export interface WidgetTeaserData {
   streak: number;
   moonSummary: string;
   teaserLine: string;
+  cautionLine?: string;
   deepLinkUrl: string;
   updatedAt: string;
 }
 
-function formatWidgetReading(
+function getWidgetDateLabel(date: Date = new Date()): string {
+  try {
+    return date.toLocaleDateString('en-US', {
+      weekday: 'short',
+      month: 'short',
+      day: 'numeric',
+    });
+  } catch {
+    return 'Today';
+  }
+}
+
+function splitWidgetReading(
   readingText?: string,
   userName?: string | null,
   signName?: string | null
-): string {
-  const cleaned = (readingText ?? '').replace(/\s+/g, ' ').trim();
-  if (!cleaned) {
-    return 'Open AstroDrop once to load today’s personalized forecast.';
+): { teaserLine: string; cautionLine: string } {
+  const raw = (readingText ?? '').trim();
+  if (!raw) {
+    return {
+      teaserLine: 'Open AstroDrop once to load today’s personalized forecast.',
+      cautionLine: '',
+    };
   }
-  const personalized = personalizeReadingText(cleaned, {
+  const personalized = personalizeReadingText(raw, {
     userName,
     signName,
     period: 'daily',
   });
-  const maxChars = 320;
-  if (personalized.length <= maxChars) {
-    return personalized;
+  const cautionIdx = personalized.indexOf('⚠️');
+  const bodyRaw =
+    cautionIdx >= 0 ? personalized.slice(0, cautionIdx) : personalized;
+  const cautionRaw =
+    cautionIdx >= 0
+      ? personalized.slice(cautionIdx).replace(/^⚠️\s*/, '')
+      : '';
+
+  const body = bodyRaw.replace(/\s+/g, ' ').trim();
+  const cautionLine = cautionRaw.replace(/\s+/g, ' ').trim().slice(0, 140);
+
+  const maxChars = cautionLine ? 210 : 320;
+  if (body.length <= maxChars) {
+    return { teaserLine: body, cautionLine };
   }
-  // Prefer ending cleanly on a sentence boundary within maxChars.
-  const sliced = personalized.slice(0, maxChars);
+  const sliced = body.slice(0, maxChars);
   const lastSentenceEnd = Math.max(
     sliced.lastIndexOf('. '),
     sliced.lastIndexOf('! '),
     sliced.lastIndexOf('? '),
     sliced.lastIndexOf('। ')
   );
-  if (lastSentenceEnd >= 110) {
-    return sliced.slice(0, lastSentenceEnd + 1).trim();
-  }
-  return `${sliced.replace(/\s+\S*$/, '').trim()}…`;
+  const teaserLine =
+    lastSentenceEnd >= 90
+      ? sliced.slice(0, lastSentenceEnd + 1).trim()
+      : `${sliced.replace(/\s+\S*$/, '').trim()}…`;
+  return { teaserLine, cautionLine };
 }
 
 function pushToNativeWidget(payload: WidgetTeaserData): void {
-  const moon = getMoonPhase();
   try {
     const props = {
       signName: payload.signName,
       streak: payload.streak,
       moonSummary: payload.moonSummary,
       teaserLine: payload.teaserLine,
+      cautionLine: payload.cautionLine ?? '',
       deepLinkUrl: payload.deepLinkUrl,
     };
 
-    const moonProps = {
-      moonEmoji: moon.emoji,
-      moonName: moon.name,
-      illuminationPct: moon.illuminationPct,
-      streak: payload.streak,
-      signName: payload.signName,
-      deepLinkUrl: 'astrodrop://explore?from=moon_widget',
-    };
-
     const bigThreeProps = {
-      sunSign: payload.signName,
+      sunSign: payload.sunSign || payload.signName,
       moonSign: payload.moonSign || '—',
       risingSign: payload.risingSign || '—',
       systemLabel: payload.systemLabel || 'Vedic',
@@ -115,17 +132,17 @@ function pushToNativeWidget(payload: WidgetTeaserData): void {
           date: midnight,
           props: {
             ...props,
+            moonSummary: getWidgetDateLabel(midnight),
             teaserLine: `New day for ${payload.signName} — open AstroDrop to sync today’s forecast.`,
+            cautionLine: '',
           },
         },
       ]);
-      MoonPhaseWidget.updateSnapshot(moonProps);
       BigThreeWidget.updateSnapshot(bigThreeProps);
       return;
     }
 
     DailyHoroscopeWidget.updateSnapshot(props);
-    MoonPhaseWidget.updateSnapshot(moonProps);
     BigThreeWidget.updateSnapshot(bigThreeProps);
   } catch {
     // Ignore when native widget module isn't available (e.g., Expo Go or Web).
@@ -133,11 +150,12 @@ function pushToNativeWidget(payload: WidgetTeaserData): void {
 }
 
 /**
- * Stores today's personalized reading & Big 3 snapshot for Android/iOS home-screen widgets
+ * Stores today's personalized reading, caution note, & Big 3 snapshot for Android/iOS home-screen widgets
  * so the actual forecast is readable directly on the widget (no "tap to reveal" gate).
  */
 export async function updateWidgetTeaser(params: {
   signName: string;
+  sunSign?: string | null;
   userName?: string | null;
   streak: number;
   readingText?: string;
@@ -145,20 +163,22 @@ export async function updateWidgetTeaser(params: {
   risingSign?: string | null;
   systemLabel?: string;
 }): Promise<WidgetTeaserData> {
-  const moon = getMoonPhase();
+  const { teaserLine, cautionLine } = splitWidgetReading(
+    params.readingText,
+    params.userName,
+    params.signName
+  );
   const payload: WidgetTeaserData = {
     signName: params.signName,
+    sunSign: params.sunSign ?? params.signName,
     userName: params.userName ?? undefined,
     moonSign: params.moonSign ?? undefined,
     risingSign: params.risingSign ?? undefined,
     systemLabel: params.systemLabel ?? undefined,
     streak: params.streak,
-    moonSummary: `${moon.emoji} ${moon.name}`,
-    teaserLine: formatWidgetReading(
-      params.readingText,
-      params.userName,
-      params.signName
-    ),
+    moonSummary: getWidgetDateLabel(),
+    teaserLine,
+    cautionLine,
     deepLinkUrl: 'astrodrop://today?from=widget',
     updatedAt: new Date().toISOString(),
   };
@@ -326,7 +346,6 @@ export async function syncNativeWidgetFromStorage(): Promise<void> {
       AsyncStorage.getItem(ASTROLOGY_SYSTEM_KEY),
     ]);
     const system: 'vedic' | 'western' = rawSystem === 'western' ? 'western' : 'vedic';
-    const moon = getMoonPhase();
 
     if (profile?.dob) {
       const sunCalc = calculateSunSign({
@@ -349,19 +368,22 @@ export async function syncNativeWidgetFromStorage(): Promise<void> {
               birthTime: profile.birthTime,
               lat: profile.birthLat,
               lng: profile.birthLng,
+              timezone: profile.birthTimezone,
               system,
             })
           : null;
+      const actualSunSign = sunCalc?.sign ?? fallbackSign?.name ?? 'Aries';
       const signName =
         system === 'vedic'
-          ? risingCalc?.sign ?? moonCalc?.sign ?? sunCalc?.sign ?? fallbackSign?.name ?? 'Aries'
-          : sunCalc?.sign ?? fallbackSign?.name ?? 'Aries';
+          ? risingCalc?.sign ?? moonCalc?.sign ?? actualSunSign
+          : actualSunSign;
 
       const cachedDailyText = await readCachedDailyReading(signName, system);
       const readingText = cachedDailyText || cached?.teaserLine;
 
       await updateWidgetTeaser({
         signName,
+        sunSign: actualSunSign,
         userName: profile.name,
         streak: stats.currentStreak,
         readingText,
@@ -381,12 +403,14 @@ export async function syncNativeWidgetFromStorage(): Promise<void> {
 
     pushToNativeWidget({
       signName: 'AstroDrop',
+      sunSign: '—',
       moonSign: '—',
       risingSign: '—',
       systemLabel: system === 'vedic' ? 'Vedic' : 'Western',
       streak: stats.currentStreak,
-      moonSummary: `${moon.emoji} ${moon.name}`,
-      teaserLine: `Tonight is ${moon.name} (${moon.illuminationPct}% illuminated). Add your birth date in AstroDrop for your daily forecast.`,
+      moonSummary: getWidgetDateLabel(),
+      teaserLine: 'Add your birth date in AstroDrop to display your daily reading right here.',
+      cautionLine: '',
       deepLinkUrl: 'astrodrop://today?from=widget',
       updatedAt: new Date().toISOString(),
     });

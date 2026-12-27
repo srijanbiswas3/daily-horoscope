@@ -505,10 +505,10 @@ export function VedicKundliCard({
               <Text
                 style={[
                   styles.modePillText,
-                  system === 'vedic' && { color: theme.bg, fontWeight: '800' },
+                  system === 'vedic' && { color: theme.isLight ? '#FFFFFF' : theme.bg, fontWeight: '800' },
                 ]}
               >
-                {labels.systemVedic}
+                🪔 {labels.systemVedic}
               </Text>
             </Pressable>
             <Pressable
@@ -523,10 +523,10 @@ export function VedicKundliCard({
               <Text
                 style={[
                   styles.modePillText,
-                  system === 'western' && { color: theme.bg, fontWeight: '800' },
+                  system === 'western' && { color: theme.isLight ? '#FFFFFF' : theme.bg, fontWeight: '800' },
                 ]}
               >
-                {labels.systemWestern}
+                🌌 {labels.systemWestern}
               </Text>
             </Pressable>
           </View>

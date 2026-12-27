@@ -9,11 +9,6 @@ const WIDGET_PROVIDERS = [
     deepLinkUrl: 'astrodrop://today?from=widget',
   },
   {
-    fileName: 'MoonPhaseWidgetProvider.kt',
-    widgetName: 'MoonPhaseWidget',
-    deepLinkUrl: 'astrodrop://explore?from=moon_widget',
-  },
-  {
     fileName: 'BigThreeWidgetProvider.kt',
     widgetName: 'BigThreeWidget',
     deepLinkUrl: 'astrodrop://chart?from=big3_widget',
@@ -22,7 +17,6 @@ const WIDGET_PROVIDERS = [
 
 const WIDGET_INFO_XMLS = [
   'daily_horoscope_widget_info.xml',
-  'moon_phase_widget_info.xml',
   'big_three_widget_info.xml',
 ];
 
@@ -37,18 +31,6 @@ const WIDGET_GRADIENT_DRAWABLES = {
     android:endColor="#09071A" />
   <corners android:radius="22dp" />
   <stroke android:width="1.5dp" android:color="#6D52B5" />
-</shape>
-`,
-  'widget_bg_moon.xml': `<?xml version="1.0" encoding="utf-8"?>
-<shape xmlns:android="http://schemas.android.com/apk/res/android" android:shape="rectangle">
-  <gradient
-    android:type="linear"
-    android:angle="315"
-    android:startColor="#1E2B68"
-    android:centerColor="#11153B"
-    android:endColor="#08071A" />
-  <corners android:radius="22dp" />
-  <stroke android:width="1.5dp" android:color="#5368B8" />
 </shape>
 `,
   'widget_bg_big3.xml': `<?xml version="1.0" encoding="utf-8"?>

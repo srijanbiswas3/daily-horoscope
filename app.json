@@ -85,32 +85,6 @@
               }
             },
             {
-              "name": "MoonPhaseWidget",
-              "displayName": "Moon Phase & Streak",
-              "description": "Shows tonight’s lunar phase, illumination, and your daily streak.",
-              "supportedFamilies": [
-                "systemSmall",
-                "systemMedium",
-                "accessoryRectangular"
-              ],
-              "ios": {
-                "supportedFamilies": [
-                  "systemSmall",
-                  "systemMedium",
-                  "accessoryRectangular"
-                ],
-                "initialLayout": "./src/widgets/MoonPhaseWidget.ios.tsx"
-              },
-              "android": {
-                "minWidth": 140,
-                "minHeight": 100,
-                "targetCellWidth": 2,
-                "targetCellHeight": 2,
-                "resizeMode": "both",
-                "initialLayout": "./src/widgets/MoonPhaseWidget.android.tsx"
-              }
-            },
-            {
               "name": "BigThreeWidget",
               "displayName": "Cosmic Big 3",
               "description": "Displays your Sun, Moon, and Rising signs in Vedic or Western mode.",

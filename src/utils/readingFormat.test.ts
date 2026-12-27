@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { splitReadingIntoBullets } from './readingFormat';
+import { classifyReadingBullet, splitReadingIntoBullets } from './readingFormat';
 
 test('splitReadingIntoBullets splits English multi-sentence readings cleanly', () => {
   const input =
@@ -34,4 +34,17 @@ test('splitReadingIntoBullets handles Indic danda and newline bullets', () => {
     'Focus on clarity',
     'Protect your peace',
   ]);
+});
+
+test('classifyReadingBullet assigns color-coded tones and emojis across languages', () => {
+  assert.equal(classifyReadingBullet('Be careful with impulsive replies today.').tone, 'caution');
+  assert.equal(classifyReadingBullet('Caution: avoid rushing decisions.').emoji, '⚠️');
+  assert.equal(classifyReadingBullet('Romance sparkles with your partner tonight.').tone, 'love');
+  assert.equal(classifyReadingBullet('A coworker pings you about a project.').tone, 'career');
+  assert.equal(classifyReadingBullet('Keep your budget steady this week.').tone, 'money');
+  assert.equal(classifyReadingBullet('Protect your sleep and recharge your energy.').tone, 'wellness');
+  assert.equal(classifyReadingBullet('Text a friend back for dinner plans.').tone, 'social');
+  assert.equal(classifyReadingBullet('आज सावधान रहें और जल्दबाजी न करें।').tone, 'caution');
+  assert.equal(classifyReadingBullet('आज प्रेम और रिश्तों में मधुरता रहेगी।').tone, 'love');
+  assert.equal(classifyReadingBullet('Step into your moment today.', 1).tone, 'general');
 });

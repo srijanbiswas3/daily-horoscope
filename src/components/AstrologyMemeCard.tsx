@@ -3,6 +3,7 @@ import { Ionicons } from '@expo/vector-icons';
 import React, { useCallback, useEffect, useRef, useState } from 'react';
 import {
   Alert,
+  AppState,
   Image,
   Linking,
   Platform,
@@ -18,6 +19,7 @@ import { updateDailyMemeWidget } from '../services/widgetService';
 import { COLORS } from '../theme/colors';
 import { FONTS } from '../theme/fonts';
 import { useCosmicTheme } from '../theme/ThemeContext';
+import { toLocalIsoDate } from '../utils/date';
 import { shareRemoteImage } from '../utils/shareImage';
 import { ConstellationLoader } from './ConstellationLoader';
 
@@ -43,6 +45,7 @@ export function AstrologyMemeCard({
   const [collapsed, setCollapsed] = useState(false);
   const [imageRatio, setImageRatio] = useState(1);
   const memeViewRef = useRef<React.ComponentRef<typeof View> | null>(null);
+  const lastLoadedDateRef = useRef<string>(toLocalIsoDate(new Date()));
 
   useEffect(() => {
     AsyncStorage.getItem(MEME_COLLAPSED_KEY)
@@ -93,7 +96,21 @@ export function AstrologyMemeCard({
   );
 
   useEffect(() => {
+    lastLoadedDateRef.current = toLocalIsoDate(new Date());
     void loadMeme(false);
+  }, [loadMeme]);
+
+  useEffect(() => {
+    const sub = AppState.addEventListener('change', (nextState) => {
+      if (nextState === 'active') {
+        const currentIso = toLocalIsoDate(new Date());
+        if (currentIso !== lastLoadedDateRef.current) {
+          lastLoadedDateRef.current = currentIso;
+          void loadMeme(false);
+        }
+      }
+    });
+    return () => sub.remove();
   }, [loadMeme]);
 
   useEffect(() => {

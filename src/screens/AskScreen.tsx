@@ -1,5 +1,5 @@
 import { Ionicons } from '@expo/vector-icons';
-import React, { useEffect, useMemo, useState } from 'react';
+import React, { useEffect, useMemo } from 'react';
 import {
   Pressable,
   ScrollView,
@@ -9,18 +9,13 @@ import {
 } from 'react-native';
 import { AllSignsSection } from '../components/AllSignsSection';
 import { AskStarsCard } from '../components/AskStarsCard';
-import { RetentionBar } from '../components/RetentionBar';
 import { SignBadge } from '../components/SignBadge';
 import { useAstrologySystem } from '../context/AstrologyContext';
 import { useLanguage } from '../context/LanguageContext';
 import { trackEvent } from '../services/analyticsService';
 import {
-  AccuracyVote,
   incrementAiQuestionCount,
-  loadTodayFeedback,
   loadUserStats,
-  saveReadingFeedback,
-  UserStats,
 } from '../services/retentionService';
 import { UserProfile } from '../storage/profileStorage';
 import { COLORS, getThemeInk } from '../theme/colors';
@@ -58,14 +53,6 @@ export function AskScreen({
   const { system } = useAstrologySystem();
   const { language, t } = useLanguage();
   const labels = getAstrologyLabels(language);
-  const [stats, setStats] = useState<UserStats>({
-    totalReadingsCount: 0,
-    aiQuestionsCount: 0,
-    currentStreak: 0,
-    longestStreak: 0,
-    lastCheckInDate: null,
-  });
-  const [vote, setVote] = useState<AccuracyVote | null>(null);
 
   const sign = useMemo(() => {
     if (!profile) return null;
@@ -87,6 +74,7 @@ export function AskScreen({
           birthTime: profile.birthTime,
           lat: profile.birthLat,
           lng: profile.birthLng,
+          timezone: profile.birthTimezone,
           system,
         })
       : null;
@@ -101,37 +89,15 @@ export function AskScreen({
 
   useEffect(() => {
     if (!profile) return;
-    loadUserStats(userId).then(setStats).catch(() => {});
+    loadUserStats(userId).catch(() => {});
   }, [profile, userId]);
-
-  useEffect(() => {
-    if (!sign) return;
-    loadTodayFeedback(sign.id, 'daily').then(setVote).catch(() => {});
-  }, [sign?.id]);
 
   const handleQuestionAsked = async () => {
     if (sign) {
       trackEvent('ai_question_asked', { sign: sign.id });
     }
-    const next = await incrementAiQuestionCount(userId);
-    setStats(next);
+    await incrementAiQuestionCount(userId);
     onQuestionAsked?.();
-  };
-
-  const handleVote = async (nextVote: AccuracyVote) => {
-    if (!sign) return;
-    setVote(nextVote);
-    trackEvent('reading_feedback', {
-      accurate: nextVote,
-      sign: sign.id,
-      source: 'ask_tab',
-    });
-    await saveReadingFeedback({
-      userId,
-      sign: sign.id,
-      period: 'daily',
-      accurate: nextVote,
-    });
   };
 
   return (
@@ -216,7 +182,6 @@ export function AskScreen({
             onRequestAuth={onRequestAuth}
             onQuestionAsked={handleQuestionAsked}
           />
-          <RetentionBar stats={stats} vote={vote} onVote={handleVote} showStats={false} />
         </>
       )}
 

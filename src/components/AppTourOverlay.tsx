@@ -48,12 +48,13 @@ const TOUR_STEPS: Record<AppLanguage, TourStepContent[]> = {
         'Start with 15 free Cosmic Tokens (3 free questions on sign-up)',
         'Share answers as a styled quote card',
         'Browse your past saved Q&A history anytime',
+        'Tap any of the 12 zodiac signs below for quick readings',
       ],
     },
     {
       tab: 'vedic',
       tabLabel: 'Chart',
-      icon: 'sunny',
+      icon: 'planet',
       title: 'Chart · Kundli, Doshas & Yogas',
       items: [
         'North-Indian Vedic Kundli (D1, D4, D7, D9, D10, D12)',
@@ -64,9 +65,9 @@ const TOUR_STEPS: Record<AppLanguage, TourStepContent[]> = {
     },
     {
       tab: 'explore',
-      tabLabel: 'Explore',
-      icon: 'planet',
-      title: 'Explore · Compatibility & Kundli Match',
+      tabLabel: 'Compatibility',
+      icon: 'heart',
+      title: 'Compatibility · Matches & Kundli Milan',
       items: [
         'Love, Marriage, Work, Friendship & Family match modes',
         'Unique scores, Green/Red Flags, conflict tips & meme cards',
@@ -115,7 +116,7 @@ const TOUR_STEPS: Record<AppLanguage, TourStepContent[]> = {
     {
       tab: 'vedic',
       tabLabel: 'Chart',
-      icon: 'sunny',
+      icon: 'planet',
       title: 'Chart · कुंडली, दोष और योग',
       items: [
         'उत्तर-भारतीय वैदिक कुंडली (D1, D4, D7, D9, D10, D12)',
@@ -126,9 +127,9 @@ const TOUR_STEPS: Record<AppLanguage, TourStepContent[]> = {
     },
     {
       tab: 'explore',
-      tabLabel: 'Explore',
-      icon: 'planet',
-      title: 'Explore · मिलान और गुण मिलान',
+      tabLabel: 'मिलान',
+      icon: 'heart',
+      title: 'मिलान · प्रेम, काम और गुण मिलान',
       items: [
         'लव, मैरिज, वर्क, फ्रेंडशिप और फैमिली मिलान',
         'अलग-अलग स्कोर, Green/Red Flags, टिप्स और मीम कार्ड',
@@ -177,7 +178,7 @@ const TOUR_STEPS: Record<AppLanguage, TourStepContent[]> = {
     {
       tab: 'vedic',
       tabLabel: 'Chart',
-      icon: 'sunny',
+      icon: 'planet',
       title: 'Chart · কুষ্ঠি, দোষ ও যোগ',
       items: [
         'বৈদিক কুষ্ঠি (D1, D4, D7, D9, D10, D12)',
@@ -188,9 +189,9 @@ const TOUR_STEPS: Record<AppLanguage, TourStepContent[]> = {
     },
     {
       tab: 'explore',
-      tabLabel: 'Explore',
-      icon: 'planet',
-      title: 'Explore · মিলন ও গুণ মিলন',
+      tabLabel: 'মিলন',
+      icon: 'heart',
+      title: 'মিলন · প্রেম, কাজ ও গুণ মিলন',
       items: [
         'প্রেম, বিবাহ, কাজ, বন্ধুত্ব ও পরিবার মিলন',
         'আলাদা স্কোর, Green/Red Flags ও মিম কার্ড',
@@ -239,7 +240,7 @@ const TOUR_STEPS: Record<AppLanguage, TourStepContent[]> = {
     {
       tab: 'vedic',
       tabLabel: 'Chart',
-      icon: 'sunny',
+      icon: 'planet',
       title: 'Chart · कुंडली, दोष व योग',
       items: [
         'वैदिक कुंडली (D1, D4, D7, D9, D10, D12)',
@@ -250,9 +251,9 @@ const TOUR_STEPS: Record<AppLanguage, TourStepContent[]> = {
     },
     {
       tab: 'explore',
-      tabLabel: 'Explore',
-      icon: 'planet',
-      title: 'Explore · जुळवणी व गुण मिलन',
+      tabLabel: 'जुळवणी',
+      icon: 'heart',
+      title: 'जुळवणी · प्रेम, काम व गुण मिलन',
       items: [
         'प्रेम, विवाह, काम, मैत्री व कुटुंब जुळवणी',
         'वेगळा स्कोर, Green/Red Flags व मीम कार्ड',
@@ -301,7 +302,7 @@ const TOUR_STEPS: Record<AppLanguage, TourStepContent[]> = {
     {
       tab: 'vedic',
       tabLabel: 'Chart',
-      icon: 'sunny',
+      icon: 'planet',
       title: 'Chart · ஜாதகம், தோஷம் & யோகம்',
       items: [
         'வேத ஜாதகம் (D1, D4, D7, D9, D10, D12)',
@@ -312,9 +313,9 @@ const TOUR_STEPS: Record<AppLanguage, TourStepContent[]> = {
     },
     {
       tab: 'explore',
-      tabLabel: 'Explore',
-      icon: 'planet',
-      title: 'Explore · பொருத்தம் & குண பொருத்தம்',
+      tabLabel: 'பொருத்தம்',
+      icon: 'heart',
+      title: 'பொருத்தம் · காதல் & குண பொருத்தம்',
       items: [
         'காதல், திருமணம், வேலை, நட்பு & குடும்ப பொருத்தம்',
         'தனி மதிப்பெண், Green/Red Flags & மீம் அட்டை',
@@ -363,7 +364,7 @@ const TOUR_STEPS: Record<AppLanguage, TourStepContent[]> = {
     {
       tab: 'vedic',
       tabLabel: 'Chart',
-      icon: 'sunny',
+      icon: 'planet',
       title: 'Chart · કુંડળી, દોષ અને યોગ',
       items: [
         'વૈદિક કુંડળી (D1, D4, D7, D9, D10, D12)',
@@ -374,9 +375,9 @@ const TOUR_STEPS: Record<AppLanguage, TourStepContent[]> = {
     },
     {
       tab: 'explore',
-      tabLabel: 'Explore',
-      icon: 'planet',
-      title: 'Explore · મિલન અને ગુણ મિલન',
+      tabLabel: 'મિલન',
+      icon: 'heart',
+      title: 'મિલન · પ્રેમ, કામ અને ગુણ મિલન',
       items: [
         'પ્રેમ, લગ્ન, કામ, મિત્રતા અને પરિવાર મિલન',
         'અલગ સ્કોર, Green/Red Flags અને મીમ કાર્ડ',

@@ -49,3 +49,17 @@ test('calculateRisingSign applies Lahiri ayanamsa in Vedic mode', () => {
   // 0° Aries minus ~24.2° Lahiri ayanamsa wraps into Pisces
   assert.equal(vedic.sign, 'Pisces');
 });
+
+test('calculateRisingSign resolves IANA timezone accurately (Sneha Kolkata chart)', () => {
+  const res = calculateRisingSign({
+    dobIso: '1994-01-03',
+    birthTime: '09:54 AM',
+    lat: 22.5726,
+    lng: 88.3639,
+    system: 'vedic',
+    timezone: 'Asia/Kolkata',
+  });
+  assert.ok(res);
+  assert.equal(res.sign, 'Aquarius');
+  assert.ok(Math.abs(res.degree - 19) <= 1.5, `Expected ~19° Aquarius, got ${res.degree}`);
+});

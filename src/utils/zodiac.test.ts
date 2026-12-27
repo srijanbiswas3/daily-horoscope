@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { getZodiacSignFromDob } from './zodiac';
+import { getZodiacDateRange, getZodiacSignFromDob } from './zodiac';
 
 test('getZodiacSignFromDob handles Capricorn year boundary accurately', () => {
   assert.equal(getZodiacSignFromDob('1995-12-22').id, 'capricorn');
@@ -19,4 +19,11 @@ test('getZodiacSignFromDob handles sign cusp transitions', () => {
   assert.equal(getZodiacSignFromDob('2000-04-20').id, 'taurus');
   assert.equal(getZodiacSignFromDob('2000-10-23').id, 'scorpio');
   assert.equal(getZodiacSignFromDob('2000-11-22').id, 'sagittarius');
+});
+
+test('getZodiacDateRange returns Tropical vs Sidereal Vedic ranges', () => {
+  assert.equal(getZodiacDateRange('aquarius', 'western'), 'Jan 20 – Feb 18');
+  assert.equal(getZodiacDateRange('aquarius', 'vedic'), 'Feb 13 – Mar 14');
+  assert.equal(getZodiacDateRange('capricorn', 'western'), 'Dec 22 – Jan 19');
+  assert.equal(getZodiacDateRange('capricorn', 'vedic'), 'Jan 14 – Feb 12');
 });

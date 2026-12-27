@@ -14,7 +14,10 @@ import { COLORS } from '../theme/colors';
 import { FONTS } from '../theme/fonts';
 import { useCosmicTheme } from '../theme/ThemeContext';
 import { formatHumanPeriodLabel } from '../utils/date';
-import { splitReadingIntoBullets } from '../utils/readingFormat';
+import {
+  classifyReadingBullet,
+  splitReadingIntoBullets,
+} from '../utils/readingFormat';
 
 interface HoroscopeCardProps {
   reading: HoroscopeReading | null;
@@ -150,14 +153,31 @@ export function HoroscopeCard({
 
       {aiInsight?.aiConfigured && displayVibeCheck ? (
         <View style={styles.aiSection}>
-          {vibeBullets.length > 1 ? (
+          {vibeBullets.length > 0 ? (
             <View style={styles.bulletList}>
-              {vibeBullets.map((line, idx) => (
-                <View key={idx} style={styles.bulletRow}>
-                  <Text style={[styles.bulletDot, { color: theme.accent }]}>•</Text>
-                  <Text style={[styles.readingText, styles.bulletText]}>{line}</Text>
-                </View>
-              ))}
+              {vibeBullets.map((line, idx) => {
+                const bulletStyle = classifyReadingBullet(
+                  line,
+                  idx,
+                  theme.accent,
+                  theme.accentSoft
+                );
+                return (
+                  <View
+                    key={idx}
+                    style={[
+                      styles.bulletRow,
+                      {
+                        backgroundColor: bulletStyle.bg,
+                        borderLeftColor: bulletStyle.color,
+                      },
+                    ]}
+                  >
+                    <Text style={styles.bulletEmoji}>{bulletStyle.emoji}</Text>
+                    <Text style={[styles.readingText, styles.bulletText]}>{line}</Text>
+                  </View>
+                );
+              })}
             </View>
           ) : (
             <Text style={styles.readingText}>{displayVibeCheck}</Text>
@@ -193,21 +213,38 @@ export function HoroscopeCard({
         </View>
       ) : (
         <View style={styles.aiSection}>
-          {readingBullets.length > 1 ? (
+          {readingBullets.length > 0 ? (
             <View style={styles.bulletList}>
-              {readingBullets.map((line, idx) => (
-                <View key={idx} style={styles.bulletRow}>
-                  <Text style={[styles.bulletDot, { color: theme.accent }]}>•</Text>
-                  <Text style={[styles.readingText, styles.bulletText]}>{line}</Text>
-                </View>
-              ))}
+              {readingBullets.map((line, idx) => {
+                const bulletStyle = classifyReadingBullet(
+                  line,
+                  idx,
+                  theme.accent,
+                  theme.accentSoft
+                );
+                return (
+                  <View
+                    key={idx}
+                    style={[
+                      styles.bulletRow,
+                      {
+                        backgroundColor: bulletStyle.bg,
+                        borderLeftColor: bulletStyle.color,
+                      },
+                    ]}
+                  >
+                    <Text style={styles.bulletEmoji}>{bulletStyle.emoji}</Text>
+                    <Text style={[styles.readingText, styles.bulletText]}>{line}</Text>
+                  </View>
+                );
+              })}
             </View>
           ) : (
             <Text style={styles.readingText}>{mainReadingBody}</Text>
           )}
           {cautionCallout ? (
             <View style={styles.cautionBox}>
-              <Ionicons name="warning-outline" size={16} color="#FBBF24" style={styles.cautionIcon} />
+              <Text style={styles.bulletEmoji}>⚠️</Text>
               <Text style={styles.cautionText}>{cautionCallout}</Text>
             </View>
           ) : null}
@@ -315,8 +352,10 @@ const styles = StyleSheet.create({
   cautionBox: {
     flexDirection: 'row',
     alignItems: 'flex-start',
-    gap: 8,
-    backgroundColor: 'rgba(245, 158, 11, 0.12)',
+    gap: 10,
+    backgroundColor: 'rgba(251, 191, 36, 0.14)',
+    borderLeftWidth: 3,
+    borderLeftColor: '#FBBF24',
     borderRadius: 12,
     paddingHorizontal: 12,
     paddingVertical: 10,
@@ -328,8 +367,8 @@ const styles = StyleSheet.create({
   cautionText: {
     flex: 1,
     fontFamily: FONTS.bodyMedium,
-    fontSize: 13.5,
-    lineHeight: 20,
+    fontSize: 14,
+    lineHeight: 21,
     color: '#FDE68A',
     fontWeight: '600',
   },
@@ -337,20 +376,25 @@ const styles = StyleSheet.create({
     gap: 12,
   },
   bulletList: {
-    gap: 8,
+    gap: 9,
   },
   bulletRow: {
     flexDirection: 'row',
     alignItems: 'flex-start',
-    gap: 8,
+    gap: 10,
+    borderLeftWidth: 3,
+    borderRadius: 12,
+    paddingHorizontal: 12,
+    paddingVertical: 9,
   },
-  bulletDot: {
-    fontSize: 16,
+  bulletEmoji: {
+    fontSize: 15,
     lineHeight: 23,
-    fontWeight: '800',
   },
   bulletText: {
     flex: 1,
+    fontSize: 15,
+    lineHeight: 23,
   },
   aiPendingRow: {
     paddingTop: 4,

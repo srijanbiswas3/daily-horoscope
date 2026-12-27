@@ -1,5 +1,5 @@
 import { Ionicons } from '@expo/vector-icons';
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import {
   KeyboardAvoidingView,
   Platform,
@@ -11,39 +11,69 @@ import {
   View,
 } from 'react-native';
 import { BirthPlaceField } from '../components/BirthPlaceField';
+import { BrandLogo } from '../components/BrandLogo';
 import { BirthTimeField } from '../components/BirthTimeField';
 import { DobField } from '../components/DobField';
 import { SignBadge } from '../components/SignBadge';
 import { ZodiacConstellation } from '../components/ZodiacConstellation';
-import { ProfileExtraFields } from '../storage/profileStorage';
+import { ProfileExtraFields, UserProfile } from '../storage/profileStorage';
 import { COLORS, getThemeInk } from '../theme/colors';
 import { FONTS } from '../theme/fonts';
+import { useAstrologySystem } from '../context/AstrologyContext';
 import { useLanguage } from '../context/LanguageContext';
 import { useCosmicTheme } from '../theme/ThemeContext';
+import { calculateSunSign } from '../utils/astronomy';
 import { getLifePathNumber } from '../utils/numerology';
 import { isAtLeastAge } from '../utils/date';
-import { getZodiacSignFromDob } from '../utils/zodiac';
+import {
+  getZodiacDateRange,
+  getZodiacSignById,
+  getZodiacSignFromDob,
+  ZodiacSignId,
+} from '../utils/zodiac';
 
 interface OnboardingScreenProps {
+  initialProfile?: UserProfile | null;
   onComplete: (name: string, dob: string, extra?: ProfileExtraFields) => Promise<void>;
 }
 
-export function OnboardingScreen({ onComplete }: OnboardingScreenProps) {
+export function OnboardingScreen({ initialProfile, onComplete }: OnboardingScreenProps) {
   const { theme } = useCosmicTheme();
   const ink = getThemeInk(theme);
+  const { system } = useAstrologySystem();
   const { t } = useLanguage();
-  const [name, setName] = useState('');
-  const [dob, setDob] = useState('');
-  const [birthTime, setBirthTime] = useState('');
-  const [birthPlace, setBirthPlace] = useState('');
-  const [birthLat, setBirthLat] = useState<number | undefined>();
-  const [birthLng, setBirthLng] = useState<number | undefined>();
-  const [birthTimezone, setBirthTimezone] = useState<string | undefined>();
+  const isEditing = Boolean(initialProfile);
+  const [name, setName] = useState(initialProfile?.name ?? '');
+  const [dob, setDob] = useState(initialProfile?.dob ?? '');
+  const [birthTime, setBirthTime] = useState(initialProfile?.birthTime ?? '');
+  const [birthPlace, setBirthPlace] = useState(initialProfile?.birthPlace ?? '');
+  const [birthLat, setBirthLat] = useState<number | undefined>(initialProfile?.birthLat);
+  const [birthLng, setBirthLng] = useState<number | undefined>(initialProfile?.birthLng);
+  const [birthTimezone, setBirthTimezone] = useState<string | undefined>(
+    initialProfile?.birthTimezone
+  );
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
+  useEffect(() => {
+    setName(initialProfile?.name ?? '');
+    setDob(initialProfile?.dob ?? '');
+    setBirthTime(initialProfile?.birthTime ?? '');
+    setBirthPlace(initialProfile?.birthPlace ?? '');
+    setBirthLat(initialProfile?.birthLat);
+    setBirthLng(initialProfile?.birthLng);
+    setBirthTimezone(initialProfile?.birthTimezone);
+  }, [initialProfile]);
+
   const hasValidDob = /^\d{4}-\d{2}-\d{2}$/.test(dob);
-  const detectedSign = hasValidDob ? getZodiacSignFromDob(dob) : null;
+  const detectedSun = hasValidDob
+    ? calculateSunSign({ dobIso: dob, birthTime, system })
+    : null;
+  const detectedSign = hasValidDob
+    ? system === 'vedic' && detectedSun
+      ? getZodiacSignById(detectedSun.sign.toLowerCase() as ZodiacSignId)
+      : getZodiacSignFromDob(dob)
+    : null;
   const lifePath = hasValidDob ? getLifePathNumber(dob) : null;
 
   const handleSubmit = async () => {
@@ -87,12 +117,14 @@ export function OnboardingScreen({ onComplete }: OnboardingScreenProps) {
         keyboardShouldPersistTaps="handled"
       >
         <View style={styles.header}>
-          <View style={[styles.iconCircle, { backgroundColor: theme.accentSoft, borderColor: theme.accentBorder }]}>
-            <Ionicons name="sparkles" size={28} color={theme.accent} />
-          </View>
-          <Text style={[styles.title, { color: ink.primary }]}>{t.onboarding.title}</Text>
+          <BrandLogo size={60} style={{ marginBottom: 4 }} />
+          <Text style={[styles.title, { color: ink.primary }]}>
+            {isEditing ? 'Update Birth Details' : t.onboarding.title}
+          </Text>
           <Text style={[styles.subtitle, { color: ink.secondary }]}>
-            {t.onboarding.subtitle}
+            {isEditing
+              ? 'Your saved details are pre-filled — just add your birth time or city for exact accuracy.'
+              : t.onboarding.subtitle}
           </Text>
         </View>
 
@@ -143,12 +175,14 @@ export function OnboardingScreen({ onComplete }: OnboardingScreenProps) {
           {detectedSign && lifePath ? (
             <View style={styles.previewCard}>
               <View style={styles.previewHeader}>
-                <Text style={styles.previewLabel}>Detected Sign</Text>
+                <Text style={styles.previewLabel}>
+                  {system === 'vedic' ? 'Detected Sun Sign (Vedic)' : 'Detected Sign'}
+                </Text>
                 <SignBadge sign={detectedSign} compact />
               </View>
               <ZodiacConstellation signId={detectedSign.id} compact />
               <Text style={styles.previewMeta}>
-                {detectedSign.dateRange} · {detectedSign.element} · Ruled by{' '}
+                {getZodiacDateRange(detectedSign.id, system)} · {detectedSign.element} · Ruled by{' '}
                 {detectedSign.rulingPlanet}
               </Text>
               <Text style={styles.previewMeta}>
@@ -161,7 +195,7 @@ export function OnboardingScreen({ onComplete }: OnboardingScreenProps) {
 
           <Pressable
             accessibilityRole="button"
-            accessibilityLabel="Reveal My Horoscope"
+            accessibilityLabel={isEditing ? 'Save birth details' : 'Reveal My Horoscope'}
             style={({ pressed }) => [
               styles.ctaButton,
               { backgroundColor: theme.accent },
@@ -171,10 +205,14 @@ export function OnboardingScreen({ onComplete }: OnboardingScreenProps) {
             disabled={submitting}
             onPress={handleSubmit}
           >
-            <Text style={[styles.ctaText, { color: theme.bg }]}>
-              {submitting ? t.profile.saving : t.onboarding.submitBtn}
+            <Text style={[styles.ctaText, { color: ink.btnInk }]}>
+              {submitting
+                ? t.profile.saving
+                : isEditing
+                  ? t.profile.saveChanges
+                  : t.onboarding.submitBtn}
             </Text>
-            <Ionicons name="arrow-forward" size={18} color={theme.bg} />
+            <Ionicons name="arrow-forward" size={18} color={ink.btnInk} />
           </Pressable>
         </View>
       </ScrollView>

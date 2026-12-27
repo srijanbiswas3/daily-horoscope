@@ -72,6 +72,28 @@ function getLahiriAyanamsa(jd: number): number {
 }
 
 /**
+ * Resolves a timezone IANA name (e.g. "Asia/Kolkata") into a UTC offset in minutes.
+ * Returns undefined if unavailable or invalid.
+ */
+export function resolveUtcOffsetMinutes(timezone?: string): number | undefined {
+  if (!timezone) return undefined;
+  try {
+    const parts = new Intl.DateTimeFormat('en-US', {
+      timeZone: timezone,
+      timeZoneName: 'shortOffset',
+    }).formatToParts(new Date());
+    const offsetStr = parts.find((p) => p.type === 'timeZoneName')?.value ?? '';
+    const match = offsetStr.match(/^GMT([+-]\d{1,2})(?::(\d{2}))?$/i);
+    if (!match) return offsetStr.toUpperCase() === 'GMT' ? 0 : undefined;
+    const hours = Number(match[1]);
+    const mins = match[2] ? Number(match[2]) : 0;
+    return hours * 60 + (hours < 0 ? -mins : mins);
+  } catch {
+    return undefined;
+  }
+}
+
+/**
  * Computes Ascendant (Rising Sign) from DOB, birth time, and coordinates.
  * Supports both Western (Tropical) and Vedic (Sidereal Lahiri).
  * Returns null if birth time or coordinates are missing.
@@ -83,15 +105,21 @@ export function calculateRisingSign(params: {
   lng?: number;
   system?: 'vedic' | 'western';
   utcOffsetMinutes?: number;
+  timezone?: string;
 }): { sign: string; degree: number } | null {
   const parsedTime = parseBirthTime(params.birthTime);
   if (!parsedTime || typeof params.lat !== 'number' || typeof params.lng !== 'number') {
     return null;
   }
 
+  const effectiveOffset =
+    typeof params.utcOffsetMinutes === 'number'
+      ? params.utcOffsetMinutes
+      : resolveUtcOffsetMinutes(params.timezone);
+
   const d = parseLocalIsoDate(params.dobIso);
   const localInstant =
-    typeof params.utcOffsetMinutes === 'number'
+    typeof effectiveOffset === 'number'
       ? new Date(
           Date.UTC(
             d.getFullYear(),
@@ -101,7 +129,7 @@ export function calculateRisingSign(params: {
             parsedTime.minutes,
             0
           ) -
-            params.utcOffsetMinutes * 60 * 1000
+            effectiveOffset * 60 * 1000
         )
       : new Date(
           d.getFullYear(),

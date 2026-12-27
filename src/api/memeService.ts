@@ -32,7 +32,30 @@ const IMAGE_URL_RE = /^https:\/\/.+\.(jpg|jpeg|png|webp)(\?.*)?$/i;
 const MEME_API_BASE = 'https://meme-api.com/gimme';
 const DAILY_MEME_KEY_PREFIX = 'astrodrop_daily_meme_v1:';
 const SEEN_MEMES_KEY_PREFIX = 'astrodrop_seen_memes_v1:';
-const MAX_SEEN_URLS = 40;
+const SEEN_TITLES_KEY_PREFIX = 'astrodrop_seen_meme_titles_v1:';
+const MAX_SEEN_URLS = 60;
+
+function normalizeMemeUrl(url: string): string {
+  return url.trim().split('?')[0].toLowerCase();
+}
+
+function normalizeMemeTitle(title: string): string {
+  return title.trim().toLowerCase().replace(/[^a-z0-9]+/g, ' ').trim();
+}
+
+function getYesterdayIso(): string {
+  const now = new Date();
+  return toLocalIsoDate(new Date(now.getFullYear(), now.getMonth(), now.getDate() - 1));
+}
+
+function hashSeed(input: string): number {
+  let h = 2166136261;
+  for (let i = 0; i < input.length; i += 1) {
+    h ^= input.charCodeAt(i);
+    h = Math.imul(h, 16777619);
+  }
+  return Math.abs(h);
+}
 
 export async function hideAstrologyMeme(signId: string, memeUrl: string): Promise<void> {
   const userSignId = signId.toLowerCase();
@@ -176,10 +199,33 @@ export async function getDailyAstrologyMeme(params: {
 }): Promise<AstrologyMeme | null> {
   const userSignId = params.signId.toLowerCase();
   const todayIso = toLocalIsoDate(new Date());
+  const yesterdayIso = getYesterdayIso();
   const dailyKey = `${DAILY_MEME_KEY_PREFIX}${userSignId}:${todayIso}`;
+  const yesterdayKey = `${DAILY_MEME_KEY_PREFIX}${userSignId}:${yesterdayIso}`;
   const seenKey = `${SEEN_MEMES_KEY_PREFIX}${userSignId}`;
+  const seenTitlesKey = `${SEEN_TITLES_KEY_PREFIX}${userSignId}`;
 
-  // 1. Always show the exact same 1 meme for the whole day (unless retrying after failure).
+  // Load yesterday's meme so today's pick never repeats it (by URL, postLink, or title).
+  let yesterdayMeme: AstrologyMeme | null = null;
+  try {
+    const rawYesterday = await AsyncStorage.getItem(yesterdayKey);
+    if (rawYesterday) {
+      yesterdayMeme = JSON.parse(rawYesterday) as AstrologyMeme;
+    }
+  } catch {
+    yesterdayMeme = null;
+  }
+
+  const matchesYesterday = (m: AstrologyMeme): boolean => {
+    if (!yesterdayMeme) return false;
+    if (normalizeMemeUrl(m.url) === normalizeMemeUrl(yesterdayMeme.url)) return true;
+    if (m.postLink && yesterdayMeme.postLink && m.postLink === yesterdayMeme.postLink) return true;
+    const tA = normalizeMemeTitle(m.title);
+    const tB = normalizeMemeTitle(yesterdayMeme.title);
+    return Boolean(tA && tB && tA === tB);
+  };
+
+  // 1. Always show the exact same 1 meme for the whole day (unless retrying or stale repeat of yesterday).
   if (!params.forceRefresh) {
     try {
       const saved = await AsyncStorage.getItem(dailyKey);
@@ -189,7 +235,8 @@ export async function getDailyAstrologyMeme(params: {
           parsed &&
           parsed.url &&
           parsed.title &&
-          isSafeMemePost({ title: parsed.title, subreddit: parsed.subreddit })
+          isSafeMemePost({ title: parsed.title, subreddit: parsed.subreddit }) &&
+          !matchesYesterday(parsed)
         ) {
           return parsed;
         }
@@ -200,24 +247,34 @@ export async function getDailyAstrologyMeme(params: {
   }
 
   let seenUrls: string[] = [];
+  let seenTitles: string[] = [];
   try {
-    const rawSeen = await AsyncStorage.getItem(seenKey);
+    const [rawSeen, rawTitles] = await Promise.all([
+      AsyncStorage.getItem(seenKey),
+      AsyncStorage.getItem(seenTitlesKey),
+    ]);
     const parsedSeen = rawSeen ? (JSON.parse(rawSeen) as unknown) : [];
+    const parsedTitles = rawTitles ? (JSON.parse(rawTitles) as unknown) : [];
     if (Array.isArray(parsedSeen)) {
       seenUrls = parsedSeen.filter((u): u is string => typeof u === 'string');
     }
+    if (Array.isArray(parsedTitles)) {
+      seenTitles = parsedTitles.filter((t): t is string => typeof t === 'string');
+    }
   } catch {
     seenUrls = [];
+    seenTitles = [];
   }
-  const seenSet = new Set(seenUrls);
+  const seenUrlSet = new Set(seenUrls.map(normalizeMemeUrl));
+  const seenTitleSet = new Set(seenTitles.map(normalizeMemeTitle));
 
   const signSub = SIGN_SUBREDDITS[userSignId];
   const jobs: Promise<RawMeme[]>[] = [
-    fetchSubredditMemes('zodiacmemes', 30),
-    fetchSubredditMemes('astrologymemes', 20),
+    fetchSubredditMemes('zodiacmemes', 40),
+    fetchSubredditMemes('astrologymemes', 35),
   ];
   if (signSub) {
-    jobs.unshift(fetchSubredditMemes(signSub, 15));
+    jobs.unshift(fetchSubredditMemes(signSub, 20));
   }
 
   const settled = await Promise.all(jobs);
@@ -227,6 +284,7 @@ export async function getDailyAstrologyMeme(params: {
   }
 
   const uniqueUrls = new Set<string>();
+  const uniqueTitles = new Set<string>();
   const signAndGeneralCandidates: Array<{ meme: AstrologyMeme; priority: number }> = [];
   const fallbackCandidates: Array<{ meme: AstrologyMeme; priority: number }> = [];
 
@@ -234,9 +292,13 @@ export async function getDailyAstrologyMeme(params: {
     if (!item || !isSafeMemePost(item)) continue;
     const url = item.url?.trim() ?? '';
     const title = item.title?.trim() ?? '';
-    if (!url || !title || !IMAGE_URL_RE.test(url) || uniqueUrls.has(url)) continue;
+    const normUrl = normalizeMemeUrl(url);
+    const normTitle = normalizeMemeTitle(title);
+    if (!url || !title || !IMAGE_URL_RE.test(url)) continue;
+    if (uniqueUrls.has(normUrl) || (normTitle && uniqueTitles.has(normTitle))) continue;
     if (isConflictingOtherSignMeme(item, userSignId)) continue;
-    uniqueUrls.add(url);
+    uniqueUrls.add(normUrl);
+    if (normTitle) uniqueTitles.add(normTitle);
 
     const { matchesSign, score } = scoreMemeForUser(
       item,
@@ -262,33 +324,56 @@ export async function getDailyAstrologyMeme(params: {
     }
   }
 
-  const candidates =
+  const pool =
     signAndGeneralCandidates.length > 0
       ? signAndGeneralCandidates
       : fallbackCandidates;
 
-  if (candidates.length === 0) {
+  if (pool.length === 0) {
     return null;
   }
 
+  // Strongly exclude yesterday's meme when any alternative exists.
+  const withoutYesterday = pool.filter((c) => !matchesYesterday(c.meme));
+  const candidates = withoutYesterday.length > 0 ? withoutYesterday : pool;
+
+  const isUnseen = (m: AstrologyMeme) =>
+    !seenUrlSet.has(normalizeMemeUrl(m.url)) &&
+    !seenTitleSet.has(normalizeMemeTitle(m.title));
+
   // Prefer unseen memes first, then sign/planet match, then upvotes.
   candidates.sort((a, b) => {
-    const aUnseen = seenSet.has(a.meme.url) ? 0 : 1;
-    const bUnseen = seenSet.has(b.meme.url) ? 0 : 1;
+    const aUnseen = isUnseen(a.meme) ? 1 : 0;
+    const bUnseen = isUnseen(b.meme) ? 1 : 0;
     if (aUnseen !== bUnseen) return bUnseen - aUnseen;
     if (a.priority !== b.priority) return b.priority - a.priority;
     return b.meme.ups - a.meme.ups;
   });
 
-  const picked = candidates[0].meme;
+  // Rotate deterministically by date across top unseen candidates so every day feels fresh.
+  const unseenCount = candidates.filter((c) => isUnseen(c.meme)).length;
+  const pickPoolSize =
+    unseenCount > 1 ? Math.min(8, unseenCount) : Math.min(8, candidates.length);
+  const pickIdx = hashSeed(`${userSignId}:${todayIso}`) % Math.max(1, pickPoolSize);
+  const picked = candidates[pickIdx].meme;
 
-  // Save today's single meme & remember its URL so tomorrow picks a different one.
-  const nextSeen = [...seenUrls.filter((u) => u !== picked.url), picked.url].slice(
-    -MAX_SEEN_URLS
-  );
+  // Save today's single meme & remember URL + title so future days pick a different one.
+  const nextSeenUrls = [
+    ...seenUrls.filter((u) => normalizeMemeUrl(u) !== normalizeMemeUrl(picked.url)),
+    picked.url,
+  ].slice(-MAX_SEEN_URLS);
+  const normPickedTitle = normalizeMemeTitle(picked.title);
+  const nextSeenTitles = normPickedTitle
+    ? [
+        ...seenTitles.filter((t) => normalizeMemeTitle(t) !== normPickedTitle),
+        normPickedTitle,
+      ].slice(-MAX_SEEN_URLS)
+    : seenTitles;
+
   await Promise.all([
     AsyncStorage.setItem(dailyKey, JSON.stringify(picked)).catch(() => {}),
-    AsyncStorage.setItem(seenKey, JSON.stringify(nextSeen)).catch(() => {}),
+    AsyncStorage.setItem(seenKey, JSON.stringify(nextSeenUrls)).catch(() => {}),
+    AsyncStorage.setItem(seenTitlesKey, JSON.stringify(nextSeenTitles)).catch(() => {}),
   ]);
 
   return picked;

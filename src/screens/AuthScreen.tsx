@@ -11,6 +11,7 @@ import {
   TextInput,
   View,
 } from 'react-native';
+import { BrandLogo } from '../components/BrandLogo';
 import { LegalModal, LegalTab } from '../components/LegalModal';
 import { isTurnstileActive, TurnstileWidget } from '../components/TurnstileWidget';
 import { useLanguage } from '../context/LanguageContext';
@@ -159,9 +160,7 @@ export function AuthScreen({ onAuthenticated, onContinueLocal }: AuthScreenProps
     >
       <ScrollView contentContainerStyle={styles.container} keyboardShouldPersistTaps="handled">
         <View style={styles.header}>
-          <View style={[styles.iconCircle, { backgroundColor: theme.accentSoft, borderColor: theme.accentBorder }]}>
-            <Ionicons name="shield-checkmark-outline" size={28} color={theme.accent} />
-          </View>
+          <BrandLogo size={60} style={{ marginBottom: 4 }} />
           <Text style={[styles.title, { color: ink.primary }]}>{t.auth.title}</Text>
           <Text style={[styles.subtitle, { color: ink.secondary }]}>
             {t.auth.subtitle}

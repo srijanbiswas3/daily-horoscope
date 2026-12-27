@@ -7,6 +7,7 @@ import {
   Text,
   View,
 } from 'react-native';
+import { BrandLogo } from '../components/BrandLogo';
 import { LegalModal, LegalTab } from '../components/LegalModal';
 import { AppLanguage, SUPPORTED_LANGUAGES, useLanguage } from '../context/LanguageContext';
 import { COLORS } from '../theme/colors';
@@ -297,7 +298,7 @@ export function WelcomeScreen({
             { backgroundColor: theme.accentSoft, borderColor: theme.accentBorder },
           ]}
         >
-          <Ionicons name="planet" size={14} color={theme.accent} />
+          <BrandLogo size={18} />
           <Text style={[styles.brandText, { color: theme.accent }]}>ASTRODROP</Text>
         </View>
 

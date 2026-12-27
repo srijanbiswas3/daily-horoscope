@@ -233,3 +233,32 @@ export function getZodiacSignById(id: ZodiacSignId): ZodiacSignInfo {
   }
   return found;
 }
+
+/**
+ * Approximate Sidereal (Lahiri) solar ingress date ranges used in Vedic astrology
+ * (shifted ~24 days later than Western Tropical Sun-sign dates).
+ */
+export const VEDIC_DATE_RANGES: Record<ZodiacSignId, string> = {
+  aries: 'Apr 14 – May 14',
+  taurus: 'May 15 – Jun 14',
+  gemini: 'Jun 15 – Jul 15',
+  cancer: 'Jul 16 – Aug 16',
+  leo: 'Aug 17 – Sep 16',
+  virgo: 'Sep 17 – Oct 16',
+  libra: 'Oct 17 – Nov 15',
+  scorpio: 'Nov 16 – Dec 15',
+  sagittarius: 'Dec 16 – Jan 13',
+  capricorn: 'Jan 14 – Feb 12',
+  aquarius: 'Feb 13 – Mar 14',
+  pisces: 'Mar 15 – Apr 13',
+};
+
+export function getZodiacDateRange(
+  signId: ZodiacSignId,
+  system: 'vedic' | 'western' = 'western'
+): string {
+  if (system === 'vedic') {
+    return VEDIC_DATE_RANGES[signId];
+  }
+  return getZodiacSignById(signId).dateRange;
+}

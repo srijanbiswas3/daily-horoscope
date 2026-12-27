@@ -16,17 +16,13 @@ import { HoroscopePeriod, HoroscopeReading } from '../api/types';
 import { AstrologyMemeCard } from '../components/AstrologyMemeCard';
 import { PlanetIcon } from '../components/CosmicIcons';
 import { HoroscopeCard } from '../components/HoroscopeCard';
-import { RetentionBar } from '../components/RetentionBar';
 import { ShareReadingData, ShareReadingModal } from '../components/ShareReadingModal';
 import { SignBadge } from '../components/SignBadge';
 import { ZodiacConstellation } from '../components/ZodiacConstellation';
 import { trackEvent } from '../services/analyticsService';
 import {
-  AccuracyVote,
-  loadTodayFeedback,
   loadUserStats,
   recordDailyReadingCheckIn,
-  saveReadingFeedback,
   UserStats,
 } from '../services/retentionService';
 import { updateWidgetTeaser } from '../services/widgetService';
@@ -45,7 +41,12 @@ import {
 import { formatDisplayDate, formatHumanPeriodLabel, getTimeGreeting, toLocalIsoDate } from '../utils/date';
 import { personalizeReadingText } from '../utils/personalizeReading';
 import { getDestinyNumber, getLifePathNumber } from '../utils/numerology';
-import { getZodiacSignById, getZodiacSignFromDob, ZodiacSignId } from '../utils/zodiac';
+import {
+  getZodiacDateRange,
+  getZodiacSignById,
+  getZodiacSignFromDob,
+  ZodiacSignId,
+} from '../utils/zodiac';
 
 interface TodayScreenProps {
   profile: UserProfile | null;
@@ -85,7 +86,7 @@ export function TodayScreen({
 }: TodayScreenProps) {
   const { theme } = useCosmicTheme();
   const ink = getThemeInk(theme);
-  const { system, toggleSystem } = useAstrologySystem();
+  const { system, setSystem, toggleSystem } = useAstrologySystem();
   const { language, t } = useLanguage();
   const labels = getAstrologyLabels(language);
   const greetingText = (() => {
@@ -111,7 +112,6 @@ export function TodayScreen({
     longestStreak: 0,
     lastCheckInDate: null,
   });
-  const [vote, setVote] = useState<AccuracyVote | null>(null);
 
   const westernSign = profile ? getZodiacSignFromDob(profile.dob) : null;
   const fallbackSun = profile
@@ -127,6 +127,7 @@ export function TodayScreen({
       birthTime: profile.birthTime,
       lat: profile.birthLat,
       lng: profile.birthLng,
+      timezone: profile.birthTimezone,
       system,
     })
     : null;
@@ -191,6 +192,7 @@ export function TodayScreen({
         if (activeTimeframe.period === 'daily') {
           updateWidgetTeaser({
             signName: sign.name,
+            sunSign: system === 'vedic' ? vedicSunName ?? sign.name : sign.name,
             userName: profile.name,
             streak: stats.currentStreak,
             readingText: result.text,
@@ -206,6 +208,7 @@ export function TodayScreen({
         if (activeTimeframe.period === 'daily') {
           updateWidgetTeaser({
             signName: sign.name,
+            sunSign: system === 'vedic' ? vedicSunName ?? sign.name : sign.name,
             userName: profile.name,
             streak: checkIn.stats.currentStreak,
             readingText: result.text,
@@ -227,9 +230,6 @@ export function TodayScreen({
               : `☀️ Daily check-in complete: +1 Cosmic Token earned!`
           );
         }
-
-        const existingVote = await loadTodayFeedback(sign.id, activeTimeframe.period);
-        setVote(existingVote);
 
         const chart = await chartPromise;
         setChartData(chart);
@@ -329,18 +329,6 @@ export function TodayScreen({
     });
     return () => sub.remove();
   }, [loadReading]);
-
-  const handleVote = async (nextVote: AccuracyVote) => {
-    if (!sign) return;
-    setVote(nextVote);
-    trackEvent('reading_feedback', { accurate: nextVote, sign: sign.id });
-    await saveReadingFeedback({
-      userId,
-      sign: sign.id,
-      period: activeTimeframe.period,
-      accurate: nextVote,
-    });
-  };
 
   const handleShare = () => {
     if (!reading || !sign) return;
@@ -478,23 +466,70 @@ export function TodayScreen({
               </Text>
             </View>
           ) : null}
-          <Pressable
-            accessibilityRole="button"
-            accessibilityLabel={`Zodiac system: ${system === 'vedic' ? 'Vedic' : 'Western'}. Tap to switch`}
+        </View>
+
+        <View
+          style={[
+            styles.systemSwitchRow,
+            {
+              backgroundColor: ink.isLight ? 'rgba(30,22,51,0.06)' : 'rgba(255,255,255,0.05)',
+              borderColor: ink.chipBorder,
+            },
+          ]}
+        >
+          <Text style={[styles.systemSwitchLabel, { color: ink.muted }]}>
+            {t.chart.systemLabel}
+          </Text>
+          <View
             style={[
-              styles.triadChip,
+              styles.systemSwitchTrack,
               {
-                borderColor: theme.accentBorder,
-                backgroundColor: theme.accentSoft,
+                backgroundColor: ink.isLight ? 'rgba(255,255,255,0.9)' : 'rgba(9,7,26,0.6)',
+                borderColor: ink.chipBorder,
               },
             ]}
-            onPress={toggleSystem}
           >
-            <Ionicons name="swap-horizontal" size={12} color={theme.accent} />
-            <Text style={[styles.triadText, { color: theme.accent, fontWeight: '700' }]}>
-              {system === 'vedic' ? labels.systemVedic : labels.systemWestern}
-            </Text>
-          </Pressable>
+            <Pressable
+              accessibilityRole="tab"
+              accessibilityState={{ selected: system === 'vedic' }}
+              accessibilityLabel="Switch to Vedic Sidereal astrology"
+              style={[
+                styles.systemSwitchBtn,
+                system === 'vedic' && { backgroundColor: theme.accent },
+              ]}
+              onPress={() => setSystem('vedic')}
+            >
+              <Text
+                style={[
+                  styles.systemSwitchText,
+                  { color: system === 'vedic' ? ink.btnInk : ink.secondary },
+                  system === 'vedic' && { fontFamily: FONTS.bodyBold },
+                ]}
+              >
+                🪔 {labels.systemVedic}
+              </Text>
+            </Pressable>
+            <Pressable
+              accessibilityRole="tab"
+              accessibilityState={{ selected: system === 'western' }}
+              accessibilityLabel="Switch to Western Tropical astrology"
+              style={[
+                styles.systemSwitchBtn,
+                system === 'western' && { backgroundColor: theme.accent },
+              ]}
+              onPress={() => setSystem('western')}
+            >
+              <Text
+                style={[
+                  styles.systemSwitchText,
+                  { color: system === 'western' ? ink.btnInk : ink.secondary },
+                  system === 'western' && { fontFamily: FONTS.bodyBold },
+                ]}
+              >
+                🌌 {labels.systemWestern}
+              </Text>
+            </Pressable>
+          </View>
         </View>
 
         <Pressable
@@ -544,7 +579,15 @@ export function TodayScreen({
       <ZodiacConstellation
         signId={sign.id}
         signName={sign.name}
-        dateRange={sign.dateRange}
+        dateRange={
+          system === 'vedic'
+            ? hasBirthTime && rising?.sign
+              ? 'Lagna (Ascendant)'
+              : natalMoonSign
+              ? `Chandra Rashi (${labels.moonLabel})`
+              : getZodiacDateRange(sign.id, 'vedic')
+            : getZodiacDateRange(sign.id, 'western')
+        }
       />
 
       <AstrologyMemeCard
@@ -616,10 +659,6 @@ export function TodayScreen({
         <View style={[styles.rewardBanner, { backgroundColor: theme.accentSoft, borderColor: theme.accentBorder }]}>
           <Text style={[styles.rewardText, { color: theme.accent }]}>{rewardBanner}</Text>
         </View>
-      ) : null}
-
-      {reading ? (
-        <RetentionBar stats={stats} vote={vote} onVote={handleVote} showStats={false} />
       ) : null}
 
       <ShareReadingModal
@@ -707,6 +746,45 @@ const styles = StyleSheet.create({
     fontSize: 12,
     color: COLORS.textMuted,
     marginTop: 2,
+  },
+  systemSwitchRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    gap: 10,
+    borderWidth: 1,
+    borderRadius: 14,
+    paddingVertical: 6,
+    paddingLeft: 12,
+    paddingRight: 6,
+    marginTop: 2,
+  },
+  systemSwitchLabel: {
+    fontFamily: FONTS.bodySemiBold,
+    fontSize: 12,
+    textTransform: 'uppercase',
+    letterSpacing: 0.7,
+  },
+  systemSwitchTrack: {
+    flex: 1,
+    flexDirection: 'row',
+    maxWidth: 230,
+    borderWidth: 1,
+    borderRadius: 999,
+    padding: 3,
+    gap: 3,
+  },
+  systemSwitchBtn: {
+    flex: 1,
+    minHeight: 32,
+    borderRadius: 999,
+    alignItems: 'center',
+    justifyContent: 'center',
+    paddingHorizontal: 10,
+  },
+  systemSwitchText: {
+    fontFamily: FONTS.bodySemiBold,
+    fontSize: 12.5,
   },
   timeframeRow: {
     flexDirection: 'row',

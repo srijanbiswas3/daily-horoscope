@@ -211,7 +211,7 @@ export interface TranslationStrings {
 
 const TRANSLATIONS: Record<AppLanguage, TranslationStrings> = {
   en: {
-    tabs: { today: 'Today', ask: 'Ask', chart: 'Chart', explore: 'Explore', you: 'You' },
+    tabs: { today: 'Today', ask: 'Ask', chart: 'Chart', explore: 'Compatibility', you: 'You' },
     greetings: {
       morning: '🌅 Good Morning',
       afternoon: '☀️ Good Afternoon',
@@ -301,8 +301,8 @@ const TRANSLATIONS: Record<AppLanguage, TranslationStrings> = {
       unlockAll5: '✨ Unlock All 5 with Cosmic Plus',
     },
     explore: {
-      title: '🌌 Explore',
-      subtitle: 'Sign compatibility and today’s readings for all 12 signs. ✨',
+      title: '💕 Compatibility',
+      subtitle: 'Check Love, Marriage, Work, Friendship, Family & 36-Guna Kundli matches. ✨',
       lunarPhase: 'Lunar Phase',
       illuminatedTonight: 'illuminated tonight',
       compatibility: '💕 Compatibility',
@@ -399,7 +399,7 @@ const TRANSLATIONS: Record<AppLanguage, TranslationStrings> = {
     },
   },
   hi: {
-    tabs: { today: 'आज', ask: 'पूछें', chart: 'कुंडली', explore: 'खोजें', you: 'आप' },
+    tabs: { today: 'आज', ask: 'पूछें', chart: 'कुंडली', explore: 'मिलान', you: 'आप' },
     greetings: {
       morning: '🌅 सुप्रभात',
       afternoon: '☀️ शुभ दोपहर',
@@ -489,8 +489,8 @@ const TRANSLATIONS: Record<AppLanguage, TranslationStrings> = {
       unlockAll5: '✨ Cosmic Plus के साथ सभी 5 अनलॉक करें',
     },
     explore: {
-      title: '🌌 खोजें',
-      subtitle: 'राशि मिलान और सभी 12 राशियों का आज का राशिफल। ✨',
+      title: '💕 मिलान',
+      subtitle: 'प्रेम, विवाह, काम, दोस्ती, परिवार और 36-गुण कुंडली मिलान देखें। ✨',
       lunarPhase: 'चंद्र कला',
       illuminatedTonight: 'आज रात प्रकाशित',
       compatibility: '💕 मिलान (Compatibility)',
@@ -587,7 +587,7 @@ const TRANSLATIONS: Record<AppLanguage, TranslationStrings> = {
     },
   },
   bn: {
-    tabs: { today: 'আজ', ask: 'প্রশ্ন', chart: 'কুষ্ঠি', explore: 'অন্বেষণ', you: 'আপনি' },
+    tabs: { today: 'আজ', ask: 'প্রশ্ন', chart: 'কুষ্ঠি', explore: 'মিলন', you: 'আপনি' },
     greetings: { morning: '🌅 সুপ্রভাত', afternoon: '☀️ শুভ অপরাহ্ন', evening: '🌙 শুভ সন্ধ্যা' },
     today: {
       daily: '✨ দৈনিক', weekly: '📅 সাপ্তাহিক', monthly: '🗓️ মাসিক', forecast: 'আজকের রাশিফল',
@@ -627,7 +627,7 @@ const TRANSLATIONS: Record<AppLanguage, TranslationStrings> = {
       healthBattery: '🧘 স্বাস্থ্য ও শক্তি', wealthOpps: '💸 অর্থ ও সুযোগ', obstaclesTwists: '🌪️ বাধা ও পরিবর্তন', unlockAll5: '✨ Cosmic Plus দিয়ে সব 5টি খুলুন',
     },
     explore: {
-      title: '🌌 অন্বেষণ', subtitle: 'মিলন ও ১২টি রাশির আজকের রাশিফল। ✨',
+      title: '💕 মিলন', subtitle: 'প্রেম, বিবাহ, কাজ, বন্ধুত্ব, পরিবার ও ৩৬-গুণ কুষ্ঠি মিলন দেখুন। ✨',
       lunarPhase: 'চন্দ্রকলা', illuminatedTonight: 'আজ রাতে আলোকিত', compatibility: '💕 মিলন',
       signCompat: 'রাশি মিলন', mulankCompat: 'Mulank মিলন', birthNoCompat: 'Birth Number মিলন',
       zodiacTab: 'রাশি', mulankTab: 'Mulank', birthNumberTab: 'Birth No.',
@@ -668,7 +668,7 @@ const TRANSLATIONS: Record<AppLanguage, TranslationStrings> = {
     },
   },
   mr: {
-    tabs: { today: 'आज', ask: 'विचारा', chart: 'कुंडली', explore: 'अन्वेषण', you: 'तुम्ही' },
+    tabs: { today: 'आज', ask: 'विचारा', chart: 'कुंडली', explore: 'जुळवणी', you: 'तुम्ही' },
     greetings: { morning: '🌅 शुभ सकाळ', afternoon: '☀️ शुभ दुपार', evening: '🌙 शुभ संध्याकाळ' },
     today: {
       daily: '✨ दैनिक', weekly: '📅 साप्ताहिक', monthly: '🗓️ मासिक', forecast: 'आजचे राशिभविष्य',
@@ -708,7 +708,7 @@ const TRANSLATIONS: Record<AppLanguage, TranslationStrings> = {
       healthBattery: '🧘 आरोग्य आणि ऊर्जा', wealthOpps: '💸 संपत्ती आणि संधी', obstaclesTwists: '🌪️ अडथळे आणि वळणे', unlockAll5: '✨ Cosmic Plus सह सर्व 5 अनलॉक करा',
     },
     explore: {
-      title: '🌌 अन्वेषण', subtitle: 'जुळवणी आणि सर्व १२ राशींचे आजचे भविष्य. ✨',
+      title: '💕 जुळवणी', subtitle: 'प्रेम, विवाह, काम, मैत्री, कुटुंब आणि ३६-गुण कुंडली मिलन पहा. ✨',
       lunarPhase: 'चंद्रकला', illuminatedTonight: 'आज रात्री प्रकाशित', compatibility: '💕 जुळवणी',
       signCompat: 'राशी जुळवणी', mulankCompat: 'Mulank जुळवणी', birthNoCompat: 'Birth Number जुळवणी',
       zodiacTab: 'राशी', mulankTab: 'Mulank', birthNumberTab: 'Birth No.',
@@ -749,7 +749,7 @@ const TRANSLATIONS: Record<AppLanguage, TranslationStrings> = {
     },
   },
   ta: {
-    tabs: { today: 'இன்று', ask: 'கேள்', chart: 'ஜாதகம்', explore: 'ஆய்வு', you: 'நீங்கள்' },
+    tabs: { today: 'இன்று', ask: 'கேள்', chart: 'ஜாதகம்', explore: 'பொருத்தம்', you: 'நீங்கள்' },
     greetings: { morning: '🌅 காலை வணக்கம்', afternoon: '☀️ மதிய வணக்கம்', evening: '🌙 மாலை வணக்கம்' },
     today: {
       daily: '✨ தினசரி', weekly: '📅 வாராந்திரம்', monthly: '🗓️ மாதாந்திரம்', forecast: 'இன்றைய ராசிபலன்',
@@ -789,7 +789,7 @@ const TRANSLATIONS: Record<AppLanguage, TranslationStrings> = {
       healthBattery: '🧘 உடல்நலம் & ஆற்றல்', wealthOpps: '💸 செல்வம் & வாய்ப்புகள்', obstaclesTwists: '🌪️ தடைகள் & திருப்பங்கள்', unlockAll5: '✨ Cosmic Plus மூலம் 5-ஐயும் திறக்கவும்',
     },
     explore: {
-      title: '🌌 ஆய்வு', subtitle: 'பொருத்தம் மற்றும் 12 ராசிகளின் இன்றைய பலன். ✨',
+      title: '💕 பொருத்தம்', subtitle: 'காதல், திருமணம், வேலை, நட்பு, குடும்பம் & 36-குண குண்டலி பொருத்தம். ✨',
       lunarPhase: 'சந்திர கலை', illuminatedTonight: 'இன்று இரவு ஒளிரும்', compatibility: '💕 பொருத்தம்',
       signCompat: 'ராசி பொருத்தம்', mulankCompat: 'Mulank பொருத்தம்', birthNoCompat: 'Birth Number பொருத்தம்',
       zodiacTab: 'ராசி', mulankTab: 'Mulank', birthNumberTab: 'Birth No.',
@@ -830,7 +830,7 @@ const TRANSLATIONS: Record<AppLanguage, TranslationStrings> = {
     },
   },
   gu: {
-    tabs: { today: 'આજ', ask: 'પૂછો', chart: 'કુંડળી', explore: 'શોધો', you: 'તમે' },
+    tabs: { today: 'આજ', ask: 'પૂછો', chart: 'કુંડળી', explore: 'મિલન', you: 'તમે' },
     greetings: { morning: '🌅 શુભ સવાર', afternoon: '☀️ શુભ બપોર', evening: '🌙 શુભ સાંજ' },
     today: {
       daily: '✨ દૈનિક', weekly: '📅 સાપ્તાહિક', monthly: '🗓️ માસિક', forecast: 'આજનું રાશિફળ',
@@ -870,7 +870,7 @@ const TRANSLATIONS: Record<AppLanguage, TranslationStrings> = {
       healthBattery: '🧘 સ્વાસ્થ્ય અને ઊર્જા', wealthOpps: '💸 સંપત્તિ અને તકો', obstaclesTwists: '🌪️ અવરોધો અને વળાંકો', unlockAll5: '✨ Cosmic Plus થી બધા 5 અનલોક કરો',
     },
     explore: {
-      title: '🌌 શોધો', subtitle: 'મિલન અને બધી ૧૨ રાશિઓનું આજનું રાશિફળ. ✨',
+      title: '💕 મિલન', subtitle: 'પ્રેમ, લગ્ન, કામ, મિત્રતા, પરિવાર અને 36-ગુણ કુંડળી મિલન જુઓ. ✨',
       lunarPhase: 'ચંદ્રકળા', illuminatedTonight: 'આજે રાત્રે પ્રકાશિત', compatibility: '💕 મિલન',
       signCompat: 'રાશિ મિલન', mulankCompat: 'Mulank મિલન', birthNoCompat: 'Birth Number મિલન',
       zodiacTab: 'રાશિ', mulankTab: 'Mulank', birthNumberTab: 'Birth No.',
