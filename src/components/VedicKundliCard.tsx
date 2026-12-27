@@ -22,6 +22,7 @@ import { animateLayoutTransition } from '../utils/motion';
 import { previewSentences } from '../utils/readingFormat';
 import { getYogaSectionLabels } from '../utils/vedicYogas';
 import { EnragingSunFlare, PlanetIcon, PlanetIconId } from './CosmicIcons';
+import { SlidingSegmentedToggle } from './SlidingSegmentedToggle';
 
 interface VedicKundliCardProps {
   insights: VedicInsights;
@@ -532,90 +533,46 @@ export function VedicKundliCard({
 
         <View style={styles.modeSwitchRow}>
           <Text style={[styles.modeSwitchLabel, { color: ink.muted }]}>{t.chart.systemLabel}</Text>
-          <View style={[styles.modePillGroup, { backgroundColor: ink.surfaceAlt, borderColor: ink.border }]}>
-            <Pressable
-              accessibilityRole="button"
-              accessibilityLabel="Use Vedic Sidereal astrology"
-              style={[
-                styles.modePill,
-                system === 'vedic' && { backgroundColor: theme.accent },
-              ]}
-              onPress={() => setSystem('vedic')}
-            >
-              <Text
-                style={[
-                  styles.modePillText,
-                  { color: ink.secondary },
-                  system === 'vedic' && { color: ink.btnInk, fontWeight: '800' },
-                ]}
-              >
-                🪔 {labels.systemVedic}
-              </Text>
-            </Pressable>
-            <Pressable
-              accessibilityRole="button"
-              accessibilityLabel="Use Western Tropical astrology"
-              style={[
-                styles.modePill,
-                system === 'western' && { backgroundColor: theme.accent },
-              ]}
-              onPress={() => setSystem('western')}
-            >
-              <Text
-                style={[
-                  styles.modePillText,
-                  { color: ink.secondary },
-                  system === 'western' && { color: ink.btnInk, fontWeight: '800' },
-                ]}
-              >
-                🌌 {labels.systemWestern}
-              </Text>
-            </Pressable>
-          </View>
+          <SlidingSegmentedToggle
+            compact
+            value={system}
+            onChange={(next) => setSystem(next)}
+            style={{ width: 146 }}
+            options={[
+              {
+                value: 'vedic',
+                label: labels.systemVedic,
+                accessibilityLabel: 'Use Vedic Sidereal astrology',
+              },
+              {
+                value: 'western',
+                label: labels.systemWestern,
+                accessibilityLabel: 'Use Western Tropical astrology',
+              },
+            ]}
+          />
         </View>
 
         <View style={styles.modeSwitchRow}>
           <Text style={[styles.modeSwitchLabel, { color: ink.muted }]}>{t.chart.planetViewLabel}</Text>
-          <View style={[styles.modePillGroup, { backgroundColor: ink.surfaceAlt, borderColor: ink.border }]}>
-            <Pressable
-              accessibilityRole="button"
-              accessibilityLabel="Show pictorial planet symbols"
-              style={[
-                styles.modePill,
-                showSymbols && { backgroundColor: theme.accent },
-              ]}
-              onPress={() => setShowSymbols(true)}
-            >
-              <Text
-                style={[
-                  styles.modePillText,
-                  { color: ink.secondary },
-                  showSymbols && { color: ink.btnInk, fontWeight: '800' },
-                ]}
-              >
-                {t.chart.symbols}
-              </Text>
-            </Pressable>
-            <Pressable
-              accessibilityRole="button"
-              accessibilityLabel="Show short planet codes"
-              style={[
-                styles.modePill,
-                !showSymbols && { backgroundColor: theme.accent },
-              ]}
-              onPress={() => setShowSymbols(false)}
-            >
-              <Text
-                style={[
-                  styles.modePillText,
-                  { color: ink.secondary },
-                  !showSymbols && { color: ink.btnInk, fontWeight: '800' },
-                ]}
-              >
-                {t.chart.codes}
-              </Text>
-            </Pressable>
-          </View>
+          <SlidingSegmentedToggle
+            compact
+            value={showSymbols ? 'symbols' : 'codes'}
+            onChange={(next) => setShowSymbols(next === 'symbols')}
+            style={{ width: 146 }}
+            options={[
+              {
+                value: 'symbols',
+                label: t.chart.symbols,
+                accessibilityLabel: 'Show pictorial planet symbols',
+              },
+              {
+                value: 'codes',
+                label: t.chart.codes,
+                accessibilityLabel: 'Show short planet codes',
+              },
+            ]}
+          />
         </View>
 
         {system === 'vedic' ? (

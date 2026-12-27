@@ -127,7 +127,7 @@ export function LegalModal({
                   </Text>
                   <Text style={[styles.subheading, { color: theme.accent }]}>3. Age Requirement, Deletion & Contact</Text>
                   <Text style={styles.body}>
-                    You must be at least 13 years old (or the minimum digital consent age in your region) to use this app. You can permanently delete your cloud account, profile, and saved Q&A history anytime from You → Delete Account, or contact OrbitWorks at orbitworks.co@gmail.com.
+                    You must be at least 13 years old (or the minimum digital consent age in your region) to use this app. You can permanently delete your cloud account, profile, and saved Q&A history anytime from Profile → Delete Account, or contact OrbitWorks at orbitworks.co@gmail.com.
                   </Text>
                 </View>
               ) : null}

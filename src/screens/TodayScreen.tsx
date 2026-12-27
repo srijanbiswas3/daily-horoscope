@@ -18,6 +18,7 @@ import { PlanetIcon } from '../components/CosmicIcons';
 import { HoroscopeCard } from '../components/HoroscopeCard';
 import { ShareReadingData, ShareReadingModal } from '../components/ShareReadingModal';
 import { SignBadge } from '../components/SignBadge';
+import { SlidingSegmentedToggle } from '../components/SlidingSegmentedToggle';
 import { ZodiacConstellation } from '../components/ZodiacConstellation';
 import { trackEvent } from '../services/analyticsService';
 import {
@@ -467,76 +468,25 @@ export function TodayScreen({
               </Text>
             </View>
           ) : null}
-        </View>
 
-        <View
-          style={[
-            styles.systemSwitchRow,
-            {
-              backgroundColor: ink.isLight ? 'rgba(30,22,51,0.06)' : 'rgba(255,255,255,0.05)',
-              borderColor: ink.chipBorder,
-            },
-          ]}
-        >
-          <Text style={[styles.systemSwitchLabel, { color: ink.muted }]}>
-            {t.chart.systemLabel}
-          </Text>
-          <View
-            style={[
-              styles.systemSwitchTrack,
+          <SlidingSegmentedToggle
+            compact
+            value={system}
+            onChange={(next) => setSystem(next)}
+            style={styles.inlineSystemToggle}
+            options={[
               {
-                backgroundColor: ink.isLight ? 'rgba(255,255,255,0.9)' : 'rgba(9,7,26,0.6)',
-                borderColor: ink.chipBorder,
+                value: 'vedic',
+                label: labels.systemVedic,
+                accessibilityLabel: 'Switch to Vedic Sidereal astrology',
+              },
+              {
+                value: 'western',
+                label: labels.systemWestern,
+                accessibilityLabel: 'Switch to Western Tropical astrology',
               },
             ]}
-          >
-            <Pressable
-              accessibilityRole="tab"
-              accessibilityState={{ selected: system === 'vedic' }}
-              accessibilityLabel="Switch to Vedic Sidereal astrology"
-              style={[
-                styles.systemSwitchBtn,
-                system === 'vedic' && { backgroundColor: theme.accent },
-              ]}
-              onPress={() => setSystem('vedic')}
-            >
-              <Text
-                numberOfLines={1}
-                adjustsFontSizeToFit
-                minimumFontScale={0.82}
-                style={[
-                  styles.systemSwitchText,
-                  { color: system === 'vedic' ? ink.btnInk : ink.secondary },
-                  system === 'vedic' && { fontFamily: FONTS.bodyBold },
-                ]}
-              >
-                🪔 {labels.systemVedic}
-              </Text>
-            </Pressable>
-            <Pressable
-              accessibilityRole="tab"
-              accessibilityState={{ selected: system === 'western' }}
-              accessibilityLabel="Switch to Western Tropical astrology"
-              style={[
-                styles.systemSwitchBtn,
-                system === 'western' && { backgroundColor: theme.accent },
-              ]}
-              onPress={() => setSystem('western')}
-            >
-              <Text
-                numberOfLines={1}
-                adjustsFontSizeToFit
-                minimumFontScale={0.82}
-                style={[
-                  styles.systemSwitchText,
-                  { color: system === 'western' ? ink.btnInk : ink.secondary },
-                  system === 'western' && { fontFamily: FONTS.bodyBold },
-                ]}
-              >
-                🌌 {labels.systemWestern}
-              </Text>
-            </Pressable>
-          </View>
+          />
         </View>
 
         <Pressable
@@ -604,37 +554,21 @@ export function TodayScreen({
       />
 
       <View style={styles.timeframeRow}>
-        {TIMEFRAMES.map((item) => {
-          const isActive = item.key === selectedKey;
-          return (
-            <Pressable
-              key={item.key}
-              accessibilityRole="button"
-              accessibilityLabel={`Show ${item.label} horoscope`}
-              accessibilityState={{ selected: isActive }}
-              style={[
-                styles.tabPill,
-                !isActive && ink.isLight && { backgroundColor: ink.chipBg, borderColor: ink.chipBorder },
-                isActive && { backgroundColor: theme.accent, borderColor: theme.accent },
-              ]}
-              onPress={() => setSelectedKey(item.key)}
-            >
-              <Text
-                style={[
-                  styles.tabPillText,
-                  !isActive && { color: ink.secondary },
-                  isActive && { color: ink.btnInk, fontFamily: FONTS.bodyBold },
-                ]}
-              >
-                {item.period === 'daily'
-                  ? t.today.daily
-                  : item.period === 'weekly'
-                  ? t.today.weekly
-                  : t.today.monthly}
-              </Text>
-            </Pressable>
-          );
-        })}
+        <SlidingSegmentedToggle
+          value={selectedKey}
+          onChange={(next) => setSelectedKey(next)}
+          style={styles.timeframeToggle}
+          options={TIMEFRAMES.map((item) => ({
+            value: item.key,
+            label:
+              item.period === 'daily'
+                ? t.today.daily
+                : item.period === 'weekly'
+                ? t.today.weekly
+                : t.today.monthly,
+            accessibilityLabel: `Show ${item.label} horoscope`,
+          }))}
+        />
 
         {reading ? (
           <Pressable
@@ -715,8 +649,16 @@ const styles = StyleSheet.create({
   },
   triadRow: {
     flexDirection: 'row',
+    alignItems: 'center',
     flexWrap: 'wrap',
-    gap: 8,
+    gap: 6,
+  },
+  inlineSystemToggle: {
+    marginLeft: 'auto',
+    width: 122,
+  },
+  timeframeToggle: {
+    flex: 1,
   },
   triadChip: {
     flexDirection: 'row',

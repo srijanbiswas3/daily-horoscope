@@ -20,6 +20,7 @@ import { DobField } from '../components/DobField';
 import { FeedbackModal } from '../components/FeedbackModal';
 import { InfoTooltipButton } from '../components/InfoTooltipButton';
 import { LegalModal, LegalTab } from '../components/LegalModal';
+import { SlidingSegmentedToggle } from '../components/SlidingSegmentedToggle';
 import { TokenGuideModal } from '../components/TokenGuideModal';
 import { RetentionBar } from '../components/RetentionBar';
 import { SignBadge } from '../components/SignBadge';
@@ -448,44 +449,24 @@ export function ProfileScreen({
 
         <View style={styles.signRow}>
           <Text style={styles.signLabel}>{t.profile.astrologySystem}</Text>
-          <View style={styles.systemPillGroup}>
-            <Pressable
-              accessibilityRole="button"
-              accessibilityLabel="Use Vedic Sidereal astrology"
-              style={[
-                styles.systemPill,
-                system === 'vedic' && { backgroundColor: theme.accent },
-              ]}
-              onPress={() => setSystem('vedic')}
-            >
-              <Text
-                style={[
-                  styles.systemPillText,
-                  system === 'vedic' && { color: ink.btnInk, fontWeight: '800' },
-                ]}
-              >
-                🪔 {labels.systemVedic}
-              </Text>
-            </Pressable>
-            <Pressable
-              accessibilityRole="button"
-              accessibilityLabel="Use Western Tropical astrology"
-              style={[
-                styles.systemPill,
-                system === 'western' && { backgroundColor: theme.accent },
-              ]}
-              onPress={() => setSystem('western')}
-            >
-              <Text
-                style={[
-                  styles.systemPillText,
-                  system === 'western' && { color: ink.btnInk, fontWeight: '800' },
-                ]}
-              >
-                🌌 {labels.systemWestern}
-              </Text>
-            </Pressable>
-          </View>
+          <SlidingSegmentedToggle
+            compact
+            value={system}
+            onChange={(next) => setSystem(next)}
+            style={{ width: 146 }}
+            options={[
+              {
+                value: 'vedic',
+                label: labels.systemVedic,
+                accessibilityLabel: 'Use Vedic Sidereal astrology',
+              },
+              {
+                value: 'western',
+                label: labels.systemWestern,
+                accessibilityLabel: 'Use Western Tropical astrology',
+              },
+            ]}
+          />
         </View>
 
         <Pressable

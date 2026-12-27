@@ -505,8 +505,8 @@ export default function App() {
                   <TabButton
                     tabKey="chart"
                     label="Chart"
-                    icon="planet-outline"
-                    activeIcon="planet"
+                    icon="compass-outline"
+                    activeIcon="compass"
                     active={activeTab === 'vedic'}
                     onPress={() => handleSelectTab('vedic')}
                   />
@@ -520,7 +520,7 @@ export default function App() {
                   />
                   <TabButton
                     tabKey="you"
-                    label="You"
+                    label="Profile"
                     icon="person-outline"
                     activeIcon="person"
                     active={activeTab === 'profile'}

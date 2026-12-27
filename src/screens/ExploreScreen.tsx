@@ -15,6 +15,7 @@ import {
   ShareCompatibilityData,
   ShareCompatibilityModal,
 } from '../components/ShareCompatibilityModal';
+import { SlidingSegmentedToggle } from '../components/SlidingSegmentedToggle';
 import { ZodiacGlyph } from '../components/ZodiacGlyph';
 import {
   loadUnlockedTargets,
@@ -246,71 +247,30 @@ export function ExploreScreen({
             )}
           </View>
 
-          <View style={styles.compatModeRow}>
-            <Pressable
-              accessibilityRole="button"
-              accessibilityLabel="Zodiac Sign Compatibility"
-              style={[
-                styles.compatModePill,
-                compatMode === 'zodiac' && { backgroundColor: theme.accent },
-              ]}
-              onPress={() => {
-                setCompatMode('zodiac');
-                setPickingSlot(null);
-              }}
-            >
-              <Text
-                style={[
-                  styles.compatModeText,
-                  compatMode === 'zodiac' && { color: ink.btnInk, fontWeight: '800' },
-                ]}
-              >
-                {t.explore.zodiacTab}
-              </Text>
-            </Pressable>
-            <Pressable
-              accessibilityRole="button"
-              accessibilityLabel="Vedic Mulank Compatibility"
-              style={[
-                styles.compatModePill,
-                compatMode === 'mulank' && { backgroundColor: theme.accent },
-              ]}
-              onPress={() => {
-                setCompatMode('mulank');
-                setPickingSlot(null);
-              }}
-            >
-              <Text
-                style={[
-                  styles.compatModeText,
-                  compatMode === 'mulank' && { color: ink.btnInk, fontWeight: '800' },
-                ]}
-              >
-                {system === 'western' ? t.explore.birthNumberTab : t.explore.mulankTab}
-              </Text>
-            </Pressable>
-            <Pressable
-              accessibilityRole="button"
-              accessibilityLabel="Kundli 36-Guna Matching"
-              style={[
-                styles.compatModePill,
-                compatMode === 'kundli' && { backgroundColor: theme.accent },
-              ]}
-              onPress={() => {
-                setCompatMode('kundli');
-                setPickingSlot(null);
-              }}
-            >
-              <Text
-                style={[
-                  styles.compatModeText,
-                  compatMode === 'kundli' && { color: ink.btnInk, fontWeight: '800' },
-                ]}
-              >
-                Kundli (36)
-              </Text>
-            </Pressable>
-          </View>
+          <SlidingSegmentedToggle
+            value={compatMode}
+            onChange={(next) => {
+              setCompatMode(next);
+              setPickingSlot(null);
+            }}
+            options={[
+              {
+                value: 'zodiac',
+                label: t.explore.zodiacTab,
+                accessibilityLabel: 'Zodiac Sign Compatibility',
+              },
+              {
+                value: 'mulank',
+                label: system === 'western' ? t.explore.birthNumberTab : t.explore.mulankTab,
+                accessibilityLabel: 'Vedic Mulank Compatibility',
+              },
+              {
+                value: 'kundli',
+                label: 'Kundli (36)',
+                accessibilityLabel: 'Kundli 36-Guna Matching',
+              },
+            ]}
+          />
 
           <View style={styles.relContextWrap}>
             <View style={styles.stepHeaderRow}>

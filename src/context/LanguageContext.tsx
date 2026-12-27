@@ -211,7 +211,7 @@ export interface TranslationStrings {
 
 const TRANSLATIONS: Record<AppLanguage, TranslationStrings> = {
   en: {
-    tabs: { today: 'Today', ask: 'Ask', chart: 'Chart', explore: 'Compatibility', you: 'You' },
+    tabs: { today: 'Today', ask: 'Ask', chart: 'Chart', explore: 'Compatibility', you: 'Profile' },
     greetings: {
       morning: '🌅 Good Morning',
       afternoon: '☀️ Good Afternoon',
@@ -399,7 +399,7 @@ const TRANSLATIONS: Record<AppLanguage, TranslationStrings> = {
     },
   },
   hi: {
-    tabs: { today: 'आज', ask: 'पूछें', chart: 'कुंडली', explore: 'मिलान', you: 'आप' },
+    tabs: { today: 'आज', ask: 'पूछें', chart: 'कुंडली', explore: 'मिलान', you: 'प्रोफ़ाइल' },
     greetings: {
       morning: '🌅 सुप्रभात',
       afternoon: '☀️ शुभ दोपहर',
@@ -587,7 +587,7 @@ const TRANSLATIONS: Record<AppLanguage, TranslationStrings> = {
     },
   },
   bn: {
-    tabs: { today: 'আজ', ask: 'প্রশ্ন', chart: 'কুষ্ঠি', explore: 'মিলন', you: 'আপনি' },
+    tabs: { today: 'আজ', ask: 'প্রশ্ন', chart: 'কুষ্ঠি', explore: 'মিলন', you: 'প্রোফাইল' },
     greetings: { morning: '🌅 সুপ্রভাত', afternoon: '☀️ শুভ অপরাহ্ন', evening: '🌙 শুভ সন্ধ্যা' },
     today: {
       daily: '✨ দৈনিক', weekly: '📅 সাপ্তাহিক', monthly: '🗓️ মাসিক', forecast: 'আজকের রাশিফল',
@@ -668,7 +668,7 @@ const TRANSLATIONS: Record<AppLanguage, TranslationStrings> = {
     },
   },
   mr: {
-    tabs: { today: 'आज', ask: 'विचारा', chart: 'कुंडली', explore: 'जुळवणी', you: 'तुम्ही' },
+    tabs: { today: 'आज', ask: 'विचारा', chart: 'कुंडली', explore: 'जुळवणी', you: 'प्रोफाइल' },
     greetings: { morning: '🌅 शुभ सकाळ', afternoon: '☀️ शुभ दुपार', evening: '🌙 शुभ संध्याकाळ' },
     today: {
       daily: '✨ दैनिक', weekly: '📅 साप्ताहिक', monthly: '🗓️ मासिक', forecast: 'आजचे राशिभविष्य',
@@ -749,7 +749,7 @@ const TRANSLATIONS: Record<AppLanguage, TranslationStrings> = {
     },
   },
   ta: {
-    tabs: { today: 'இன்று', ask: 'கேள்', chart: 'ஜாதகம்', explore: 'பொருத்தம்', you: 'நீங்கள்' },
+    tabs: { today: 'இன்று', ask: 'கேள்', chart: 'ஜாதகம்', explore: 'பொருத்தம்', you: 'சுயவிவரம்' },
     greetings: { morning: '🌅 காலை வணக்கம்', afternoon: '☀️ மதிய வணக்கம்', evening: '🌙 மாலை வணக்கம்' },
     today: {
       daily: '✨ தினசரி', weekly: '📅 வாராந்திரம்', monthly: '🗓️ மாதாந்திரம்', forecast: 'இன்றைய ராசிபலன்',
@@ -830,7 +830,7 @@ const TRANSLATIONS: Record<AppLanguage, TranslationStrings> = {
     },
   },
   gu: {
-    tabs: { today: 'આજ', ask: 'પૂછો', chart: 'કુંડળી', explore: 'મિલન', you: 'તમે' },
+    tabs: { today: 'આજ', ask: 'પૂછો', chart: 'કુંડળી', explore: 'મિલન', you: 'પ્રોફાઇલ' },
     greetings: { morning: '🌅 શુભ સવાર', afternoon: '☀️ શુભ બપોર', evening: '🌙 શુભ સાંજ' },
     today: {
       daily: '✨ દૈનિક', weekly: '📅 સાપ્તાહિક', monthly: '🗓️ માસિક', forecast: 'આજનું રાશિફળ',

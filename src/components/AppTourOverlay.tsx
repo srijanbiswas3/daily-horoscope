@@ -54,7 +54,7 @@ const TOUR_STEPS: Record<AppLanguage, TourStepContent[]> = {
     {
       tab: 'vedic',
       tabLabel: 'Chart',
-      icon: 'planet',
+      icon: 'compass',
       title: 'Chart · Kundli, Doshas & Yogas',
       items: [
         'North-Indian Vedic Kundli (D1, D4, D7, D9, D10, D12)',
@@ -77,9 +77,9 @@ const TOUR_STEPS: Record<AppLanguage, TourStepContent[]> = {
     },
     {
       tab: 'profile',
-      tabLabel: 'You',
+      tabLabel: 'Profile',
       icon: 'person',
-      title: 'You · Tokens, Themes & Settings',
+      title: 'Profile · Tokens, Themes & Settings',
       items: [
         'Membership, streak counter, Cosmic Tokens & Tokens Guide',
         'Birth date, optional time/city, Vedic/Western & 6 languages',
@@ -116,7 +116,7 @@ const TOUR_STEPS: Record<AppLanguage, TourStepContent[]> = {
     {
       tab: 'vedic',
       tabLabel: 'Chart',
-      icon: 'planet',
+      icon: 'compass',
       title: 'Chart · कुंडली, दोष और योग',
       items: [
         'उत्तर-भारतीय वैदिक कुंडली (D1, D4, D7, D9, D10, D12)',
@@ -139,9 +139,9 @@ const TOUR_STEPS: Record<AppLanguage, TourStepContent[]> = {
     },
     {
       tab: 'profile',
-      tabLabel: 'You',
+      tabLabel: 'Profile',
       icon: 'person',
-      title: 'You · Tokens, थीम और सेटिंग्स',
+      title: 'Profile · Tokens, थीम और सेटिंग्स',
       items: [
         'मेंबरशिप, स्ट्रीक, Cosmic Tokens और गाइड',
         'जन्म विवरण, वैदिक/पश्चिमी मोड और 6 भाषाएं',
@@ -178,7 +178,7 @@ const TOUR_STEPS: Record<AppLanguage, TourStepContent[]> = {
     {
       tab: 'vedic',
       tabLabel: 'Chart',
-      icon: 'planet',
+      icon: 'compass',
       title: 'Chart · কুষ্ঠি, দোষ ও যোগ',
       items: [
         'বৈদিক কুষ্ঠি (D1, D4, D7, D9, D10, D12)',
@@ -201,9 +201,9 @@ const TOUR_STEPS: Record<AppLanguage, TourStepContent[]> = {
     },
     {
       tab: 'profile',
-      tabLabel: 'You',
+      tabLabel: 'Profile',
       icon: 'person',
-      title: 'You · Tokens, থিম ও সেটিংস',
+      title: 'Profile · Tokens, থিম ও সেটিংস',
       items: [
         'মেম্বারশিপ, স্ট্রিক, Tokens ও গাইড',
         'জন্মতথ্য, ৬টি ভাষা ও থিম',
@@ -240,7 +240,7 @@ const TOUR_STEPS: Record<AppLanguage, TourStepContent[]> = {
     {
       tab: 'vedic',
       tabLabel: 'Chart',
-      icon: 'planet',
+      icon: 'compass',
       title: 'Chart · कुंडली, दोष व योग',
       items: [
         'वैदिक कुंडली (D1, D4, D7, D9, D10, D12)',
@@ -263,9 +263,9 @@ const TOUR_STEPS: Record<AppLanguage, TourStepContent[]> = {
     },
     {
       tab: 'profile',
-      tabLabel: 'You',
+      tabLabel: 'Profile',
       icon: 'person',
-      title: 'You · Tokens, थीम्स व सेटिंग्ज',
+      title: 'Profile · Tokens, थीम्स व सेटिंग्ज',
       items: [
         'मेंबरशिप, स्ट्रीक, Tokens व मार्गदर्शक',
         'जन्मतपशील, 6 भाषा व 6 थीम्स',
@@ -302,7 +302,7 @@ const TOUR_STEPS: Record<AppLanguage, TourStepContent[]> = {
     {
       tab: 'vedic',
       tabLabel: 'Chart',
-      icon: 'planet',
+      icon: 'compass',
       title: 'Chart · ஜாதகம், தோஷம் & யோகம்',
       items: [
         'வேத ஜாதகம் (D1, D4, D7, D9, D10, D12)',
@@ -325,9 +325,9 @@ const TOUR_STEPS: Record<AppLanguage, TourStepContent[]> = {
     },
     {
       tab: 'profile',
-      tabLabel: 'You',
+      tabLabel: 'Profile',
       icon: 'person',
-      title: 'You · Tokens, தீம் & அமைப்புகள்',
+      title: 'Profile · Tokens, தீம் & அமைப்புகள்',
       items: [
         'உறுப்பினர், தொடர், Tokens & வழிகாட்டி',
         'பிறப்பு விவரம், 6 மொழிகள் & 6 தீம்கள்',
@@ -364,7 +364,7 @@ const TOUR_STEPS: Record<AppLanguage, TourStepContent[]> = {
     {
       tab: 'vedic',
       tabLabel: 'Chart',
-      icon: 'planet',
+      icon: 'compass',
       title: 'Chart · કુંડળી, દોષ અને યોગ',
       items: [
         'વૈદિક કુંડળી (D1, D4, D7, D9, D10, D12)',
@@ -387,9 +387,9 @@ const TOUR_STEPS: Record<AppLanguage, TourStepContent[]> = {
     },
     {
       tab: 'profile',
-      tabLabel: 'You',
+      tabLabel: 'Profile',
       icon: 'person',
-      title: 'You · Tokens, થીમ અને સેટિંગ્સ',
+      title: 'Profile · Tokens, થીમ અને સેટિંગ્સ',
       items: [
         'મેમ્બરશિપ, સ્ટ્રીક, Tokens અને માર્ગદર્શિકા',
         'જન્મ વિગતો, 6 ભાષાઓ અને 6 થીમ્સ',
