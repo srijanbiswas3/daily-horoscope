@@ -453,7 +453,7 @@ export function ProfileScreen({
             compact
             value={system}
             onChange={(next) => setSystem(next)}
-            style={{ width: 146 }}
+            style={{ width: 152 }}
             options={[
               {
                 value: 'vedic',

@@ -23,6 +23,7 @@ import { toLocalIsoDate } from '../utils/date';
 import { animateLayoutTransition } from '../utils/motion';
 import { shareRemoteImage } from '../utils/shareImage';
 import { ConstellationLoader } from './ConstellationLoader';
+import { Animated, Easing } from 'react-native';
 
 const MEME_COLLAPSED_KEY = 'astrodrop_meme_collapsed_v1';
 
@@ -48,6 +49,11 @@ export function AstrologyMemeCard({
   const [imageRatio, setImageRatio] = useState(1);
   const memeViewRef = useRef<React.ComponentRef<typeof View> | null>(null);
   const lastLoadedDateRef = useRef<string>(toLocalIsoDate(new Date()));
+  const imgOpacity = useRef(new Animated.Value(0)).current;
+
+  useEffect(() => {
+    imgOpacity.setValue(0);
+  }, [meme?.url, imgOpacity]);
 
   useEffect(() => {
     AsyncStorage.getItem(MEME_COLLAPSED_KEY)
@@ -259,11 +265,19 @@ export function AstrologyMemeCard({
               },
             ]}
           >
-            <Image
+            <Animated.Image
               source={{ uri: meme.url }}
-              style={[styles.memeImage, { aspectRatio: imageRatio }]}
+              style={[styles.memeImage, { aspectRatio: imageRatio, opacity: imgOpacity }]}
               resizeMode="contain"
               accessibilityLabel={meme.title}
+              onLoad={() => {
+                Animated.timing(imgOpacity, {
+                  toValue: 1,
+                  duration: 380,
+                  easing: Easing.out(Easing.cubic),
+                  useNativeDriver: true,
+                }).start();
+              }}
             />
           </View>
 

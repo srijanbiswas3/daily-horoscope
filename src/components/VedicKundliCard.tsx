@@ -21,6 +21,7 @@ import { VARGA_CHARTS, VargaChartId } from '../utils/divisionalCharts';
 import { animateLayoutTransition } from '../utils/motion';
 import { getYogaSectionLabels } from '../utils/vedicYogas';
 import { EnragingSunFlare, PlanetIcon, PlanetIconId } from './CosmicIcons';
+import { CosmicFadeView } from './MotionPrimitives';
 import { SlidingSegmentedToggle } from './SlidingSegmentedToggle';
 
 interface VedicKundliCardProps {
@@ -536,7 +537,7 @@ export function VedicKundliCard({
             compact
             value={system}
             onChange={(next) => setSystem(next)}
-            style={{ width: 146 }}
+            style={{ width: 152 }}
             options={[
               {
                 value: 'vedic',
@@ -614,24 +615,28 @@ export function VedicKundliCard({
               </Text>
               {activeVargaLocalized.purpose}
             </Text>
-            <NorthIndianKundliSvg
-              houses={activeVedicHouses}
+            <CosmicFadeView triggerKey={`${system}:${selectedVarga}:${showSymbols ? 's' : 'c'}`}>
+              <NorthIndianKundliSvg
+                houses={activeVedicHouses}
+                showSymbols={showSymbols}
+                accentColor={theme.accent}
+                isLight={ink.isLight}
+              />
+            </CosmicFadeView>
+          </>
+        ) : (
+          <CosmicFadeView triggerKey={`${system}:${showSymbols ? 's' : 'c'}`}>
+            <WesternNatalWheelSvg
+              houses={insights.westernHouses}
+              sunSign={insights.westernSunSign}
+              moonSign={insights.westernMoonSign}
+              sunLabel={labels.sunLabel.toUpperCase()}
+              moonLabel={labels.moonLabel.toUpperCase()}
               showSymbols={showSymbols}
               accentColor={theme.accent}
               isLight={ink.isLight}
             />
-          </>
-        ) : (
-          <WesternNatalWheelSvg
-            houses={insights.westernHouses}
-            sunSign={insights.westernSunSign}
-            moonSign={insights.westernMoonSign}
-            sunLabel={labels.sunLabel.toUpperCase()}
-            moonLabel={labels.moonLabel.toUpperCase()}
-            showSymbols={showSymbols}
-            accentColor={theme.accent}
-            isLight={ink.isLight}
-          />
+          </CosmicFadeView>
         )}
 
         {showSymbols ? (

@@ -655,7 +655,7 @@ const styles = StyleSheet.create({
   },
   inlineSystemToggle: {
     marginLeft: 'auto',
-    width: 122,
+    width: 148,
   },
   timeframeToggle: {
     flex: 1,

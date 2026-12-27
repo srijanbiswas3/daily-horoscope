@@ -132,7 +132,7 @@ export function SlidingSegmentedToggle<T extends string>({
             <Text
               numberOfLines={1}
               adjustsFontSizeToFit
-              minimumFontScale={0.8}
+              minimumFontScale={0.75}
               style={[
                 compact ? styles.labelCompact : styles.labelRegular,
                 {
@@ -178,7 +178,7 @@ const styles = StyleSheet.create({
   },
   optionCompact: {
     minHeight: 26,
-    paddingHorizontal: 9,
+    paddingHorizontal: 6,
   },
   optionRegular: {
     minHeight: 34,

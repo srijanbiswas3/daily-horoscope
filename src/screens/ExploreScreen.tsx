@@ -11,6 +11,7 @@ import { CompatibilityMemeCard } from '../components/CompatibilityMemeCard';
 import { CosmicTokenIcon } from '../components/CosmicIcons';
 import { DobField } from '../components/DobField';
 import { InfoTooltipButton } from '../components/InfoTooltipButton';
+import { CosmicFadeView } from '../components/MotionPrimitives';
 import {
   ShareCompatibilityData,
   ShareCompatibilityModal,
@@ -609,7 +610,7 @@ export function ExploreScreen({
                       <ZodiacGlyph
                         signId={item.id}
                         size={13}
-                        color={selected ? theme.bg : theme.accent}
+                        color={selected ? ink.btnInk : theme.accent}
                       />
                       <Text
                         style={[
@@ -628,26 +629,28 @@ export function ExploreScreen({
 
           {showMatchResult ? (
             <>
-              <View
-                style={[
-                  styles.contextVerdictBox,
-                  {
-                    backgroundColor: theme.accentSoft,
-                    borderColor: theme.accentBorder,
-                  },
-                ]}
-              >
-                <View style={styles.contextVerdictTop}>
-                  <Text style={[styles.contextTierTitle, { color: theme.accent }]}>
-                    {activeTier.label}
-                  </Text>
-                  <Text style={styles.contextBadge}>
-                    {`${relStrings.types[relType]} · ${relStrings.statusLabels[relStatus]}`}
-                  </Text>
+              <CosmicFadeView triggerKey={`${revealedKey ?? ''}:${relType}:${relStatus}`}>
+                <View
+                  style={[
+                    styles.contextVerdictBox,
+                    {
+                      backgroundColor: theme.accentSoft,
+                      borderColor: theme.accentBorder,
+                    },
+                  ]}
+                >
+                  <View style={styles.contextVerdictTop}>
+                    <Text style={[styles.contextTierTitle, { color: theme.accent }]}>
+                      {activeTier.label}
+                    </Text>
+                    <Text style={styles.contextBadge}>
+                      {`${relStrings.types[relType]} · ${relStrings.statusLabels[relStatus]}`}
+                    </Text>
+                  </View>
+                  <Text style={styles.contextTierDesc}>{activeTier.description}</Text>
+                  <Text style={styles.contextVerdictText}>{contextVerdict}</Text>
                 </View>
-                <Text style={styles.contextTierDesc}>{activeTier.description}</Text>
-                <Text style={styles.contextVerdictText}>{contextVerdict}</Text>
-              </View>
+              </CosmicFadeView>
 
               <View style={styles.dimBox}>
                 <Text style={styles.dimBoxTitle}>{relStrings.dimensionsTitle}</Text>

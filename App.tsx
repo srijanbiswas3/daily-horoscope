@@ -14,6 +14,7 @@ import { useFonts } from 'expo-font';
 import { StatusBar } from 'expo-status-bar';
 import React, { useCallback, useEffect, useRef, useState } from 'react';
 import {
+  Animated,
   AppState,
   BackHandler,
   Linking,
@@ -29,6 +30,7 @@ import { SafeAreaProvider, SafeAreaView } from 'react-native-safe-area-context';
 import { AppTourOverlay, TOUR_TABS } from './src/components/AppTourOverlay';
 import { BrandLogo } from './src/components/BrandLogo';
 import { ConstellationLoader } from './src/components/ConstellationLoader';
+import { PeacefulTabPane } from './src/components/MotionPrimitives';
 import { CosmicBackdrop } from './src/components/CosmicBackdrop';
 import { PaywallModal } from './src/components/PaywallModal';
 import { syncNativeWidgetFromStorage } from './src/services/widgetService';
@@ -407,7 +409,7 @@ export default function App() {
               <View style={styles.appShell}>
                 <View style={styles.screenArea}>
                   {visitedTabs.today && (
-                    <View style={[styles.tabPane, activeTab !== 'today' && styles.tabPaneHidden]}>
+                    <PeacefulTabPane active={activeTab === 'today'} style={styles.tabPane}>
                       <TodayScreen
                         profile={profile}
                         userId={userId}
@@ -420,10 +422,10 @@ export default function App() {
                         onRequestAuth={() => setShowAuthModal(true)}
                         onOpenExplore={() => handleSelectTab('explore')}
                       />
-                    </View>
+                    </PeacefulTabPane>
                   )}
                   {visitedTabs.ask && (
-                    <View style={[styles.tabPane, activeTab !== 'ask' && styles.tabPaneHidden]}>
+                    <PeacefulTabPane active={activeTab === 'ask'} style={styles.tabPane}>
                       <AskScreen
                         profile={profile}
                         userId={userId}
@@ -435,10 +437,10 @@ export default function App() {
                         onRequestAuth={() => setShowAuthModal(true)}
                         onQuestionAsked={() => setStatsRefreshNonce((n) => n + 1)}
                       />
-                    </View>
+                    </PeacefulTabPane>
                   )}
                   {visitedTabs.vedic && (
-                    <View style={[styles.tabPane, activeTab !== 'vedic' && styles.tabPaneHidden]}>
+                    <PeacefulTabPane active={activeTab === 'vedic'} style={styles.tabPane}>
                       <VedicScreen
                         profile={profile}
                         userId={userId}
@@ -448,10 +450,10 @@ export default function App() {
                         onOpenUpgrade={() => setShowPaywallModal(true)}
                         onRequestPersonalize={() => setShowOnboardingModal(true)}
                       />
-                    </View>
+                    </PeacefulTabPane>
                   )}
                   {visitedTabs.explore && (
-                    <View style={[styles.tabPane, activeTab !== 'explore' && styles.tabPaneHidden]}>
+                    <PeacefulTabPane active={activeTab === 'explore'} style={styles.tabPane}>
                       <ExploreScreen
                         userId={userId}
                         userDob={profile?.dob}
@@ -460,10 +462,10 @@ export default function App() {
                         onSpendToken={handleSpendToken}
                         onOpenUpgrade={() => setShowPaywallModal(true)}
                       />
-                    </View>
+                    </PeacefulTabPane>
                   )}
                   {visitedTabs.profile && (
-                    <View style={[styles.tabPane, activeTab !== 'profile' && styles.tabPaneHidden]}>
+                    <PeacefulTabPane active={activeTab === 'profile'} style={styles.tabPane}>
                       <ProfileScreen
                         profile={profile}
                         userId={userId}
@@ -481,7 +483,7 @@ export default function App() {
                         pendingReferralCode={pendingReferralCode}
                         onConsumePendingReferral={() => setPendingReferralCode(null)}
                       />
-                    </View>
+                    </PeacefulTabPane>
                   )}
                 </View>
 
@@ -695,6 +697,18 @@ function TabButton({ tabKey, label, icon, activeIcon, active, onPress }: TabButt
   const ink = getThemeInk(theme);
   const { t } = useLanguage();
   const displayLabel = t.tabs[tabKey] || label;
+  const iconScale = useRef(new Animated.Value(active ? 1.12 : 1)).current;
+
+  useEffect(() => {
+    Animated.spring(iconScale, {
+      toValue: active ? 1.12 : 1,
+      damping: 16,
+      stiffness: 240,
+      mass: 0.7,
+      useNativeDriver: true,
+    }).start();
+  }, [active, iconScale]);
+
   return (
     <Pressable
       accessibilityRole="tab"
@@ -706,11 +720,13 @@ function TabButton({ tabKey, label, icon, activeIcon, active, onPress }: TabButt
       ]}
       onPress={onPress}
     >
-      <Ionicons
-        name={active ? activeIcon : icon}
-        size={21}
-        color={active ? theme.accent : ink.muted}
-      />
+      <Animated.View style={{ transform: [{ scale: iconScale }] }}>
+        <Ionicons
+          name={active ? activeIcon : icon}
+          size={21}
+          color={active ? theme.accent : ink.muted}
+        />
+      </Animated.View>
       <Text
         numberOfLines={1}
         adjustsFontSizeToFit

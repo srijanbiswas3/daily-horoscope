@@ -2,6 +2,8 @@ import { Ionicons } from '@expo/vector-icons';
 import React, { useCallback, useEffect, useRef, useState } from 'react';
 import {
   Alert,
+  Animated,
+  Easing,
   Image,
   Linking,
   Platform,
@@ -112,6 +114,11 @@ export function CompatibilityMemeCard({
   const [sharing, setSharing] = useState(false);
   const [imageRatio, setImageRatio] = useState(1.1);
   const imgWrapRef = useRef<React.ComponentRef<typeof View> | null>(null);
+  const imgOpacity = useRef(new Animated.Value(0)).current;
+
+  useEffect(() => {
+    imgOpacity.setValue(0);
+  }, [meme?.url, imgOpacity]);
 
   const load = useCallback(
     async (forceRefresh = false) => {
@@ -228,10 +235,18 @@ export function CompatibilityMemeCard({
               { backgroundColor: ink.isLight ? ink.surfaceAlt : '#0B0820' },
             ]}
           >
-            <Image
+            <Animated.Image
               source={{ uri: meme.url }}
-              style={[styles.image, { aspectRatio: imageRatio }]}
+              style={[styles.image, { aspectRatio: imageRatio, opacity: imgOpacity }]}
               resizeMode="contain"
+              onLoad={() => {
+                Animated.timing(imgOpacity, {
+                  toValue: 1,
+                  duration: 380,
+                  easing: Easing.out(Easing.cubic),
+                  useNativeDriver: true,
+                }).start();
+              }}
             />
           </View>
           <View style={styles.footerRow}>

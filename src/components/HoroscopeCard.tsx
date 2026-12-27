@@ -9,6 +9,7 @@ import {
   personalizeReadingText,
 } from '../utils/personalizeReading';
 import { ConstellationLoader } from './ConstellationLoader';
+import { BreathingSkeleton } from './MotionPrimitives';
 import { getCosmicLoadingPun } from '../utils/loadingPuns';
 import { COLORS, getThemeInk } from '../theme/colors';
 import { FONTS } from '../theme/fonts';
@@ -35,7 +36,7 @@ interface HoroscopeCardProps {
 }
 
 function SkeletonBar({ widthPct, color }: { widthPct: `${number}%`; color: string }) {
-  return <View style={[styles.skeletonBar, { width: widthPct, backgroundColor: color }]} />;
+  return <BreathingSkeleton widthPct={widthPct} color={color} />;
 }
 
 export function HoroscopeCard({
