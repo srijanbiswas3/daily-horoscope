@@ -1,6 +1,7 @@
 import { Ionicons } from '@expo/vector-icons';
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import {
+  Platform,
   Pressable,
   StyleSheet,
   Text,
@@ -20,6 +21,7 @@ import { getDestinyNumber, getLifePathNumber } from '../utils/numerology';
 import { ZodiacSignId, ZodiacSignInfo } from '../utils/zodiac';
 import { ConstellationLoader } from './ConstellationLoader';
 import { CosmicTokenIcon } from './CosmicIcons';
+import { LiquidGlassSurface } from './LiquidGlassSurface';
 import { ShareQuoteData, ShareQuoteModal } from './ShareQuoteModal';
 
 interface SavedQuestionItem {
@@ -313,7 +315,15 @@ export function AskStarsCard({
   };
 
   return (
-    <View style={[styles.card, { backgroundColor: ink.surface, borderColor: ink.border }]}>
+    <LiquidGlassSurface
+      style={[
+        styles.card,
+        {
+          backgroundColor: ink.isGlass ? 'rgba(255,255,255,0.22)' : ink.surface,
+          borderColor: ink.border,
+        },
+      ]}
+    >
       <View style={styles.headerRow}>
         <View style={styles.headerLeft}>
           <Ionicons name="chatbubbles-outline" size={18} color={theme.accent} />
@@ -531,7 +541,7 @@ export function AskStarsCard({
         quote={shareQuote}
         onClose={() => setShareQuote(null)}
       />
-    </View>
+    </LiquidGlassSurface>
   );
 }
 

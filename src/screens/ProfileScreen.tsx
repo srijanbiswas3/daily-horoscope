@@ -47,7 +47,7 @@ import {
   ProfileExtraFields,
   UserProfile,
 } from '../storage/profileStorage';
-import { COLORS, CosmicTheme, CosmicThemeId, getThemeInk } from '../theme/colors';
+import { COLORS, CosmicTheme, CosmicThemeId, getGlassCardStyle, getThemeInk } from '../theme/colors';
 import { FONTS } from '../theme/fonts';
 import { useCosmicTheme } from '../theme/ThemeContext';
 import { useAstrologySystem } from '../context/AstrologyContext';
@@ -97,7 +97,16 @@ export function ProfileScreen({
   pendingReferralCode,
   onConsumePendingReferral,
 }: ProfileScreenProps) {
-  const { theme, themeId, setThemeId, unlockedThemes, unlockTheme, themes } = useCosmicTheme();
+  const {
+    theme,
+    themeId,
+    setThemeId,
+    followSystemTheme,
+    setFollowSystemTheme,
+    unlockedThemes,
+    unlockTheme,
+    themes,
+  } = useCosmicTheme();
   const ink = getThemeInk(theme);
   const styles = useMemo(() => makeStyles(theme, ink), [theme, ink]);
   const { system, setSystem } = useAstrologySystem();
@@ -643,7 +652,25 @@ export function ProfileScreen({
           <Text style={styles.sectionHeading}>{t.profile.themeTitle}</Text>
           <InfoTooltipButton
             title="Cosmic Nebula Themes"
-            message="Cosmic Nebula & Ivory Dawn are free. Unlock extra palettes permanently for 25 Cosmic Tokens each, or unlock all palettes with Plus."
+            message="1 Dark (Cosmic Nebula) & 1 Light (Ivory Dawn) are free. All other themes — including Liquid Glass & Sky Opal — unlock permanently for 25 Cosmic Tokens each, or free with Plus."
+          />
+        </View>
+        <View style={[styles.planRow, styles.systemThemeRow, { borderColor: ink.border, backgroundColor: ink.surfaceAlt }]}>
+          <View style={styles.notifTextBlock}>
+            <Text style={styles.themeName}>Adapt to System</Text>
+            <Text style={styles.themeTagline}>
+              Auto-switch between Cosmic Nebula (dark) & Ivory Dawn (light)
+            </Text>
+          </View>
+          <Switch
+            accessibilityLabel="Adapt theme to system dark or light mode"
+            value={followSystemTheme}
+            onValueChange={(val) => {
+              setPendingThemeId(null);
+              setFollowSystemTheme(val);
+            }}
+            trackColor={{ false: ink.border, true: theme.accentSoft }}
+            thumbColor={followSystemTheme ? theme.accent : ink.muted}
           />
         </View>
         <View style={styles.themeGrid}>
@@ -1094,6 +1121,7 @@ function makeStyles(theme: CosmicTheme, ink: ReturnType<typeof getThemeInk>) {
     borderRadius: 18,
     padding: 18,
     gap: 14,
+    ...(ink.isGlass ? (getGlassCardStyle(theme, Platform.OS === 'web') as object) : null),
   },
   fieldGroup: {
     gap: 8,
@@ -1472,6 +1500,12 @@ function makeStyles(theme: CosmicTheme, ink: ReturnType<typeof getThemeInk>) {
     fontSize: 13,
     color: theme.accent,
     fontWeight: '500',
+  },
+  systemThemeRow: {
+    borderWidth: 1,
+    borderRadius: 14,
+    paddingHorizontal: 12,
+    paddingVertical: 10,
   },
   themeGrid: {
     flexDirection: 'row',

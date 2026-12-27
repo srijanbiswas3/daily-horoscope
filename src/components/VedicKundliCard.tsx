@@ -1,6 +1,6 @@
 import { Ionicons } from '@expo/vector-icons';
 import React, { useState } from 'react';
-import { Pressable, StyleSheet, Text, View } from 'react-native';
+import { Platform, Pressable, StyleSheet, Text, View } from 'react-native';
 import Svg, {
   Circle,
   Ellipse,
@@ -14,7 +14,7 @@ import Svg, {
 import { VedicHouse, VedicInsights } from '../api/vedicChartService';
 import { useAstrologySystem } from '../context/AstrologyContext';
 import { useLanguage } from '../context/LanguageContext';
-import { COLORS, getThemeInk } from '../theme/colors';
+import { COLORS, getGlassCardStyle, getThemeInk } from '../theme/colors';
 import { useCosmicTheme } from '../theme/ThemeContext';
 import { getAstrologyLabels } from '../utils/astrologyI18n';
 import { VARGA_CHARTS, VargaChartId } from '../utils/divisionalCharts';
@@ -492,7 +492,13 @@ export function VedicKundliCard({
 
   return (
     <View style={styles.container}>
-      <View style={[styles.card, { backgroundColor: ink.surface, borderColor: ink.border }]}>
+      <View
+        style={[
+          styles.card,
+          { backgroundColor: ink.surface, borderColor: ink.border },
+          ink.isGlass && (getGlassCardStyle(theme, Platform.OS === 'web') as object),
+        ]}
+      >
         <View style={styles.headerRow}>
           <View style={styles.headerTextWrap}>
             <Text style={[styles.title, { color: ink.primary }]}>
@@ -657,7 +663,13 @@ export function VedicKundliCard({
         )}
       </View>
 
-      <View style={[styles.card, { backgroundColor: ink.surface, borderColor: ink.border }]}>
+      <View
+        style={[
+          styles.card,
+          { backgroundColor: ink.surface, borderColor: ink.border },
+          ink.isGlass && (getGlassCardStyle(theme, Platform.OS === 'web') as object),
+        ]}
+      >
         <View style={styles.headerRow}>
           <Text style={[styles.sectionTitle, { color: ink.primary }]}>{t.chart.doshaTitle}</Text>
           <Text style={[styles.badge, { color: theme.accent, backgroundColor: theme.accentSoft }]}>
@@ -787,7 +799,13 @@ export function VedicKundliCard({
         </View>
       </View>
 
-      <View style={[styles.card, { backgroundColor: ink.surface, borderColor: ink.border }]}>
+      <View
+        style={[
+          styles.card,
+          { backgroundColor: ink.surface, borderColor: ink.border },
+          ink.isGlass && (getGlassCardStyle(theme, Platform.OS === 'web') as object),
+        ]}
+      >
         <View style={styles.headerRow}>
           <Text style={[styles.sectionTitle, { color: ink.primary }]}>{yogaLabels.title}</Text>
           <Text style={[styles.badge, { color: ink.isLight ? '#047857' : COLORS.success, backgroundColor: 'rgba(16, 185, 129, 0.14)' }]}>
@@ -891,7 +909,13 @@ export function VedicKundliCard({
         </View>
       </View>
 
-      <View style={[styles.card, { backgroundColor: ink.surface, borderColor: ink.border }]}>
+      <View
+        style={[
+          styles.card,
+          { backgroundColor: ink.surface, borderColor: ink.border },
+          ink.isGlass && (getGlassCardStyle(theme, Platform.OS === 'web') as object),
+        ]}
+      >
         <Text style={[styles.sectionTitle, { color: ink.primary }]}>{t.chart.lifeAreasTitle}</Text>
         {insights.love ? <InsightBlock planet="venus" title={t.chart.loveConnections} text={insights.love} /> : null}
         {insights.career ? <InsightBlock planet="mercury" title={t.chart.careerFocus} text={insights.career} /> : null}

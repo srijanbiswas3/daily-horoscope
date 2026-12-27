@@ -1,6 +1,6 @@
 import { Ionicons } from '@expo/vector-icons';
 import React, { useEffect, useRef, useState } from 'react';
-import { Animated, Easing, Pressable, StyleSheet, Text, View } from 'react-native';
+import { Animated, Easing, Platform, Pressable, StyleSheet, Text, View } from 'react-native';
 import { AiHoroscopeInsight } from '../api/aiHoroscopeClient';
 import { HoroscopeReading } from '../api/types';
 import { useLanguage } from '../context/LanguageContext';
@@ -9,6 +9,7 @@ import {
   personalizeReadingText,
 } from '../utils/personalizeReading';
 import { ConstellationLoader } from './ConstellationLoader';
+import { LiquidGlassSurface } from './LiquidGlassSurface';
 import { BreathingSkeleton } from './MotionPrimitives';
 import { getCosmicLoadingPun } from '../utils/loadingPuns';
 import { COLORS, getThemeInk } from '../theme/colors';
@@ -215,25 +216,28 @@ export function HoroscopeCard({
 
   return (
     <Animated.View
-      style={[
-        styles.card,
-        {
-          backgroundColor: ink.surface,
-          borderColor: ink.border,
-          opacity: fadeAnim,
-          transform: [{ translateY: slideAnim }],
-          ...(ink.isLight
-            ? {
-                shadowColor: '#1E1633',
-                shadowOpacity: 0.06,
-                shadowRadius: 12,
-                shadowOffset: { width: 0, height: 4 },
-                elevation: 2,
-              }
-            : null),
-        },
-      ]}
+      style={{
+        opacity: fadeAnim,
+        transform: [{ translateY: slideAnim }],
+      }}
     >
+      <LiquidGlassSurface
+        style={[
+          styles.card,
+          {
+            backgroundColor: ink.isGlass ? 'rgba(255,255,255,0.22)' : ink.surface,
+            borderColor: ink.border,
+          },
+          !ink.isGlass &&
+            ink.isLight && {
+              shadowColor: '#1E1633',
+              shadowOpacity: 0.06,
+              shadowRadius: 12,
+              shadowOffset: { width: 0, height: 4 },
+              elevation: 2,
+            },
+        ]}
+      >
       <View style={styles.metaRow}>
         <Text style={[styles.dateLabel, { color: theme.accent }]}>{displayDate}</Text>
         <View style={styles.metaBadges}>
@@ -431,6 +435,7 @@ export function HoroscopeCard({
           ) : null}
         </View>
       )}
+      </LiquidGlassSurface>
     </Animated.View>
   );
 }

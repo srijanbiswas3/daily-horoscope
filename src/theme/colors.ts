@@ -13,13 +13,17 @@ export const COLORS = {
   success: '#5AD19A',
 } as const;
 
+// Flip to `false` to disable the experimental Liquid Glass theme app-wide.
+export const ENABLE_EXPERIMENTAL_LIQUID_GLASS = true;
+
 export type CosmicThemeId =
   | 'nebula_aurora'
   | 'aurora_borealis'
   | 'solar_supernova'
   | 'midnight_gold'
   | 'ivory_dawn'
-  | 'sky_opal';
+  | 'sky_opal'
+  | 'liquid_glass';
 
 export interface CosmicTheme {
   id: CosmicThemeId;
@@ -27,6 +31,8 @@ export interface CosmicTheme {
   tagline: string;
   isFree?: boolean;
   isLight?: boolean;
+  isGlass?: boolean;
+  isExperimental?: boolean;
   bg: string;
   surface: string;
   surfaceAlt: string;
@@ -148,6 +154,25 @@ export const COSMIC_THEMES: Record<CosmicThemeId, CosmicTheme> = {
     nebulaGlows: ['#38BDF8', '#818CF8', '#2DD4BF'],
     starColors: ['#0284C7', '#6366F1', '#14B8A6'],
   },
+  liquid_glass: {
+    id: 'liquid_glass',
+    name: 'Liquid Glass',
+    tagline: 'Frosted glass, prism & soft blur',
+    isLight: true,
+    isGlass: true,
+    bg: '#C8E0FA',
+    surface: 'rgba(255, 255, 255, 0.34)',
+    surfaceAlt: 'rgba(255, 255, 255, 0.26)',
+    fieldBg: 'rgba(255, 255, 255, 0.44)',
+    fieldActiveBg: 'rgba(255, 255, 255, 0.62)',
+    border: 'rgba(255, 255, 255, 0.68)',
+    accent: '#0A5ED7',
+    accentSoft: 'rgba(10, 94, 215, 0.16)',
+    accentBorder: 'rgba(255, 255, 255, 0.78)',
+    gradientColors: ['#BBDDFB', '#C6C8FF', '#F3CCE9', '#B9F0E7'],
+    nebulaGlows: ['#0EA5E9', '#8B5CF6', '#EC4899'],
+    starColors: ['#0284C7', '#7C3AED', '#DB2777'],
+  },
 };
 
 export const COSMIC_THEME_LIST: CosmicTheme[] = [
@@ -157,12 +182,63 @@ export const COSMIC_THEME_LIST: CosmicTheme[] = [
   COSMIC_THEMES.midnight_gold,
   COSMIC_THEMES.ivory_dawn,
   COSMIC_THEMES.sky_opal,
+  ...(ENABLE_EXPERIMENTAL_LIQUID_GLASS ? [COSMIC_THEMES.liquid_glass] : []),
 ];
 
+export function getGlassCardStyle(theme: CosmicTheme, isWeb: boolean): Record<string, unknown> {
+  if (!theme.isGlass) return {};
+  if (isWeb) {
+    return {
+      backgroundColor: 'rgba(255, 255, 255, 0.30)',
+      borderColor: 'rgba(255, 255, 255, 0.78)',
+      borderTopColor: 'rgba(255, 255, 255, 0.96)',
+      borderLeftColor: 'rgba(255, 255, 255, 0.88)',
+      backdropFilter: 'blur(28px) saturate(210%)',
+      WebkitBackdropFilter: 'blur(28px) saturate(210%)',
+      boxShadow:
+        'inset 0 1px 0 rgba(255,255,255,0.95), inset 0 -1px 0 rgba(255,255,255,0.28), 0 14px 36px rgba(15, 30, 68, 0.12)',
+    };
+  }
+  return {
+    backgroundColor: 'rgba(255, 255, 255, 0.38)',
+    borderColor: 'rgba(255, 255, 255, 0.82)',
+    borderTopColor: 'rgba(255, 255, 255, 0.96)',
+    shadowColor: '#0A3B8C',
+    shadowOpacity: 0.14,
+    shadowRadius: 18,
+    shadowOffset: { width: 0, height: 8 },
+    elevation: 4,
+  };
+}
+
 export function getThemeInk(theme: CosmicTheme) {
+  if (theme.isGlass) {
+    return {
+      isLight: true,
+      isGlass: true,
+      primary: '#0B1224',
+      secondary: '#25324B',
+      muted: '#42506A',
+      btnInk: '#FFFFFF',
+      surface: theme.surface,
+      surfaceAlt: theme.surfaceAlt,
+      border: theme.border,
+      subtleBg: 'rgba(255, 255, 255, 0.24)',
+      subtleBorder: 'rgba(255, 255, 255, 0.65)',
+      modalBg: '#D8E7FA',
+      backdrop: 'rgba(11, 18, 36, 0.30)',
+      cautionBg: 'rgba(245, 158, 11, 0.22)',
+      cautionInk: '#78350F',
+      chipBg: 'rgba(255, 255, 255, 0.42)',
+      chipBorder: 'rgba(255, 255, 255, 0.78)',
+      tabBarBg: 'rgba(255, 255, 255, 0.38)',
+      tabBarBorder: 'rgba(255, 255, 255, 0.85)',
+    };
+  }
   if (theme.isLight) {
     return {
       isLight: true,
+      isGlass: false,
       primary: '#1E1633',
       secondary: '#433860',
       muted: '#655A82',
@@ -190,6 +266,7 @@ export function getThemeInk(theme: CosmicTheme) {
   const matched = darkNeutrals[theme.id];
   return {
     isLight: false,
+    isGlass: false,
     primary: COLORS.textPrimary,
     secondary: matched?.secondary ?? COLORS.textSecondary,
     muted: matched?.muted ?? COLORS.textMuted,

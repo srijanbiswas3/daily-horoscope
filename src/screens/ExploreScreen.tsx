@@ -1,6 +1,7 @@
 import { Ionicons } from '@expo/vector-icons';
 import React, { useEffect, useMemo, useState } from 'react';
 import {
+  Platform,
   Pressable,
   ScrollView,
   StyleSheet,
@@ -24,7 +25,7 @@ import {
 } from '../services/subscriptionService';
 import { useAstrologySystem } from '../context/AstrologyContext';
 import { useLanguage } from '../context/LanguageContext';
-import { COLORS, CosmicTheme, getThemeInk } from '../theme/colors';
+import { COLORS, CosmicTheme, getGlassCardStyle, getThemeInk } from '../theme/colors';
 import { FONTS } from '../theme/fonts';
 import { useCosmicTheme } from '../theme/ThemeContext';
 import { getAstrologyLabels } from '../utils/astrologyI18n';
@@ -1120,6 +1121,7 @@ function makeStyles(theme: CosmicTheme, ink: ReturnType<typeof getThemeInk>) {
     borderRadius: 18,
     padding: 18,
     gap: 14,
+    ...(ink.isGlass ? getGlassCardStyle(theme, Platform.OS === 'web') : null),
   },
   compatHeader: {
     flexDirection: 'row',

@@ -23,6 +23,7 @@ import { toLocalIsoDate } from '../utils/date';
 import { animateLayoutTransition } from '../utils/motion';
 import { shareRemoteImage } from '../utils/shareImage';
 import { ConstellationLoader } from './ConstellationLoader';
+import { LiquidGlassSurface } from './LiquidGlassSurface';
 import { Animated, Easing } from 'react-native';
 
 const MEME_COLLAPSED_KEY = 'astrodrop_meme_collapsed_v1';
@@ -182,17 +183,21 @@ export function AstrologyMemeCard({
   };
 
   return (
-    <View
+    <LiquidGlassSurface
       style={[
         styles.card,
-        { backgroundColor: ink.surface, borderColor: ink.border },
-        ink.isLight && {
-          shadowColor: '#1E1633',
-          shadowOpacity: 0.06,
-          shadowRadius: 12,
-          shadowOffset: { width: 0, height: 4 },
-          elevation: 2,
+        {
+          backgroundColor: ink.isGlass ? 'rgba(255,255,255,0.22)' : ink.surface,
+          borderColor: ink.border,
         },
+        !ink.isGlass &&
+          ink.isLight && {
+            shadowColor: '#1E1633',
+            shadowOpacity: 0.06,
+            shadowRadius: 12,
+            shadowOffset: { width: 0, height: 4 },
+            elevation: 2,
+          },
       ]}
     >
       <Pressable
@@ -317,7 +322,7 @@ export function AstrologyMemeCard({
           </View>
         </>
       ) : null}
-    </View>
+    </LiquidGlassSurface>
   );
 }
 

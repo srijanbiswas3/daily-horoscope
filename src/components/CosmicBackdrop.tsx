@@ -1,6 +1,6 @@
 import { LinearGradient } from 'expo-linear-gradient';
 import React, { useEffect, useRef } from 'react';
-import { Animated, Easing, StyleSheet, View } from 'react-native';
+import { Animated, Easing, Platform, StyleSheet, View } from 'react-native';
 import Svg, { Circle, Defs, Line, Path, RadialGradient, Stop } from 'react-native-svg';
 import { ZODIAC_CONSTELLATIONS } from '../data/constellations';
 import { useCosmicTheme } from '../theme/ThemeContext';
@@ -413,6 +413,191 @@ function ShootingStar({
   );
 }
 
+function LiquidGlassBackdropLayer() {
+  const driftA = useRef(new Animated.Value(0)).current;
+  const driftB = useRef(new Animated.Value(0)).current;
+  const sheen = useRef(new Animated.Value(0)).current;
+
+  useEffect(() => {
+    const loopA = Animated.loop(
+      Animated.sequence([
+        Animated.timing(driftA, {
+          toValue: 1,
+          duration: 7200,
+          easing: Easing.inOut(Easing.sin),
+          useNativeDriver: true,
+        }),
+        Animated.timing(driftA, {
+          toValue: 0,
+          duration: 7200,
+          easing: Easing.inOut(Easing.sin),
+          useNativeDriver: true,
+        }),
+      ])
+    );
+    const loopB = Animated.loop(
+      Animated.sequence([
+        Animated.timing(driftB, {
+          toValue: 1,
+          duration: 9400,
+          easing: Easing.inOut(Easing.sin),
+          useNativeDriver: true,
+        }),
+        Animated.timing(driftB, {
+          toValue: 0,
+          duration: 9400,
+          easing: Easing.inOut(Easing.sin),
+          useNativeDriver: true,
+        }),
+      ])
+    );
+    const loopSheen = Animated.loop(
+      Animated.sequence([
+        Animated.timing(sheen, {
+          toValue: 1,
+          duration: 5400,
+          easing: Easing.inOut(Easing.cubic),
+          useNativeDriver: true,
+        }),
+        Animated.delay(3600),
+        Animated.timing(sheen, {
+          toValue: 0,
+          duration: 0,
+          useNativeDriver: true,
+        }),
+      ])
+    );
+    loopA.start();
+    loopB.start();
+    loopSheen.start();
+    return () => {
+      loopA.stop();
+      loopB.stop();
+      loopSheen.stop();
+    };
+  }, [driftA, driftB, sheen]);
+
+  const orb1X = driftA.interpolate({ inputRange: [0, 1], outputRange: [-18, 28] });
+  const orb1Y = driftA.interpolate({ inputRange: [0, 1], outputRange: [-12, 22] });
+  const orb2X = driftB.interpolate({ inputRange: [0, 1], outputRange: [20, -24] });
+  const orb2Y = driftB.interpolate({ inputRange: [0, 1], outputRange: [18, -26] });
+  const orb3Scale = driftA.interpolate({ inputRange: [0, 1], outputRange: [0.94, 1.1] });
+  const sheenX = sheen.interpolate({ inputRange: [0, 1], outputRange: [-320, 520] });
+  const sheenOpacity = sheen.interpolate({
+    inputRange: [0, 0.35, 0.7, 1],
+    outputRange: [0, 0.34, 0.24, 0],
+  });
+
+  const orbBlurStyle =
+    Platform.OS === 'web' ? ({ filter: 'blur(54px)' } as object) : undefined;
+
+  return (
+    <View pointerEvents="none" style={StyleSheet.absoluteFill}>
+      <Svg
+        width="100%"
+        height="100%"
+        viewBox="0 0 100 100"
+        preserveAspectRatio="none"
+        style={StyleSheet.absoluteFill}
+      >
+        <Defs>
+          <RadialGradient id="lgA" cx="50%" cy="50%" r="50%">
+            <Stop offset="0%" stopColor="#0EA5E9" stopOpacity="0.62" />
+            <Stop offset="55%" stopColor="#38BDF8" stopOpacity="0.22" />
+            <Stop offset="100%" stopColor="#38BDF8" stopOpacity="0" />
+          </RadialGradient>
+          <RadialGradient id="lgB" cx="50%" cy="50%" r="50%">
+            <Stop offset="0%" stopColor="#8B5CF6" stopOpacity="0.58" />
+            <Stop offset="55%" stopColor="#A78BFA" stopOpacity="0.22" />
+            <Stop offset="100%" stopColor="#A78BFA" stopOpacity="0" />
+          </RadialGradient>
+          <RadialGradient id="lgC" cx="50%" cy="50%" r="50%">
+            <Stop offset="0%" stopColor="#EC4899" stopOpacity="0.48" />
+            <Stop offset="55%" stopColor="#F472B6" stopOpacity="0.18" />
+            <Stop offset="100%" stopColor="#F472B6" stopOpacity="0" />
+          </RadialGradient>
+          <RadialGradient id="lgD" cx="50%" cy="50%" r="50%">
+            <Stop offset="0%" stopColor="#14B8A6" stopOpacity="0.5" />
+            <Stop offset="60%" stopColor="#5EEAD4" stopOpacity="0.16" />
+            <Stop offset="100%" stopColor="#5EEAD4" stopOpacity="0" />
+          </RadialGradient>
+        </Defs>
+        <Circle cx="16" cy="18" r="46" fill="url(#lgA)" />
+        <Circle cx="86" cy="36" r="48" fill="url(#lgB)" />
+        <Circle cx="24" cy="78" r="44" fill="url(#lgC)" />
+        <Circle cx="82" cy="84" r="40" fill="url(#lgD)" />
+      </Svg>
+
+      <Animated.View
+        style={[
+          styles.liquidOrb,
+          {
+            top: '2%',
+            left: '-12%',
+            width: 320,
+            height: 320,
+            backgroundColor: 'rgba(14, 165, 233, 0.55)',
+            transform: [{ translateX: orb1X }, { translateY: orb1Y }],
+          },
+          orbBlurStyle,
+        ]}
+      />
+      <Animated.View
+        style={[
+          styles.liquidOrb,
+          {
+            top: '24%',
+            right: '-14%',
+            width: 340,
+            height: 340,
+            backgroundColor: 'rgba(139, 92, 246, 0.52)',
+            transform: [{ translateX: orb2X }, { translateY: orb2Y }],
+          },
+          orbBlurStyle,
+        ]}
+      />
+      <Animated.View
+        style={[
+          styles.liquidOrb,
+          {
+            bottom: '8%',
+            left: '4%',
+            width: 280,
+            height: 280,
+            backgroundColor: 'rgba(236, 72, 153, 0.44)',
+            transform: [{ scale: orb3Scale }],
+          },
+          orbBlurStyle,
+        ]}
+      />
+      <Animated.View
+        style={[
+          styles.liquidOrb,
+          {
+            bottom: '0%',
+            right: '-4%',
+            width: 240,
+            height: 240,
+            backgroundColor: 'rgba(20, 184, 166, 0.46)',
+            transform: [{ translateX: orb2X }],
+          },
+          orbBlurStyle,
+        ]}
+      />
+      <Animated.View
+        style={[
+          styles.glassSheen,
+          Platform.OS === 'web' && ({ filter: 'blur(22px)' } as object),
+          {
+            opacity: sheenOpacity,
+            transform: [{ translateX: sheenX }, { rotate: '22deg' }],
+          },
+        ]}
+      />
+    </View>
+  );
+}
+
 export const CosmicBackdrop = React.memo(function CosmicBackdrop({
   children,
 }: {
@@ -420,6 +605,21 @@ export const CosmicBackdrop = React.memo(function CosmicBackdrop({
 }) {
   const { theme } = useCosmicTheme();
   const [glowA, glowB, glowC] = theme.nebulaGlows;
+
+  if (theme.isGlass) {
+    return (
+      <LinearGradient
+        colors={theme.gradientColors}
+        locations={[0, 0.35, 0.72, 1]}
+        start={{ x: 0, y: 0 }}
+        end={{ x: 1, y: 1 }}
+        style={styles.gradient}
+      >
+        <LiquidGlassBackdropLayer />
+        {children}
+      </LinearGradient>
+    );
+  }
 
   return (
     <LinearGradient
@@ -536,5 +736,16 @@ const styles = StyleSheet.create({
     height: 2,
     borderRadius: 2,
     backgroundColor: '#FFE599',
+  },
+  liquidOrb: {
+    position: 'absolute',
+    borderRadius: 999,
+  },
+  glassSheen: {
+    position: 'absolute',
+    top: '-25%',
+    bottom: '-25%',
+    width: 110,
+    backgroundColor: 'rgba(255, 255, 255, 0.42)',
   },
 });

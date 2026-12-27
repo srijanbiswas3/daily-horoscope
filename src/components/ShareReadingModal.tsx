@@ -64,6 +64,7 @@ const THEME_SHORT_LABEL: Record<CosmicThemeId, string> = {
   midnight_gold: 'Gold',
   ivory_dawn: 'Ivory',
   sky_opal: 'Opal',
+  liquid_glass: 'Glass',
 };
 
 export function ShareReadingModal({

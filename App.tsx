@@ -30,6 +30,7 @@ import { SafeAreaProvider, SafeAreaView } from 'react-native-safe-area-context';
 import { AppTourOverlay, TOUR_TABS } from './src/components/AppTourOverlay';
 import { BrandLogo } from './src/components/BrandLogo';
 import { ConstellationLoader } from './src/components/ConstellationLoader';
+import { LiquidGlassSurface } from './src/components/LiquidGlassSurface';
 import { PeacefulTabPane } from './src/components/MotionPrimitives';
 import { CosmicBackdrop } from './src/components/CosmicBackdrop';
 import { PaywallModal } from './src/components/PaywallModal';
@@ -647,15 +648,26 @@ function ThemedTabBar({ children }: { children: React.ReactNode }) {
   const { theme } = useCosmicTheme();
   const ink = getThemeInk(theme);
   return (
-    <View
+    <LiquidGlassSurface
+      interactive
+      intensity={75}
       style={[
         styles.tabBar,
         { backgroundColor: ink.tabBarBg, borderTopColor: ink.tabBarBorder },
+        ink.isGlass && {
+          marginHorizontal: 14,
+          marginBottom: 10,
+          borderRadius: 999,
+          borderWidth: 1,
+          borderColor: 'rgba(255,255,255,0.85)',
+          paddingHorizontal: 8,
+          backgroundColor: 'rgba(255, 255, 255, 0.24)',
+        },
       ]}
       accessibilityRole="tablist"
     >
       {children}
-    </View>
+    </LiquidGlassSurface>
   );
 }
 
