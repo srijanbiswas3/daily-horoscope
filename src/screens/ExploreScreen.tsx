@@ -131,20 +131,32 @@ export function ExploreScreen({
   const relStrings = getRelationshipStrings(language);
   const baseActiveScore =
     compatMode === 'kundli' && kundliMatch ? kundliMatch.percentage : compatibility.score;
+  const effectiveRelType: RelationshipType =
+    compatMode === 'kundli'
+      ? 'marriage'
+      : compatMode === 'mulank'
+      ? 'love'
+      : relType;
+  const effectiveRelStatus: AnyRelationshipStatus =
+    compatMode === 'kundli'
+      ? 'planning'
+      : compatMode === 'mulank'
+      ? 'dating'
+      : relStatus;
   const activeScore =
     compatMode === 'kundli'
       ? baseActiveScore
       : getContextScore({
           baseScore: baseActiveScore,
           bondScores: compatibility.bondScores,
-          relType,
-          status: relStatus,
+          relType: effectiveRelType,
+          status: effectiveRelStatus,
           pairSeed: currentPairKey,
         });
   const activeTier = getScoreTier(activeScore, language);
   const contextDetails = getContextDetails({
-    relType,
-    status: relStatus,
+    relType: effectiveRelType,
+    status: effectiveRelStatus,
     language,
   });
   const activeLabelA =
@@ -160,18 +172,23 @@ export function ExploreScreen({
       ? kundliMatch.personB.rashi
       : `${system === 'western' ? 'Birth No.' : 'Mulank'} ${mulankBInfo.number}`;
   const contextVerdict = getContextVerdict({
-    relType,
-    status: relStatus,
+    relType: effectiveRelType,
+    status: effectiveRelStatus,
     labelA: activeLabelA,
     labelB: activeLabelB,
     language,
   });
-  const [personALabel, personBLabel] = relStrings.personLabels[relType];
+  const [personALabel, personBLabel] =
+    compatMode === 'kundli'
+      ? relStrings.personLabels.marriage
+      : compatMode === 'mulank'
+      ? ['Person 1', 'Person 2']
+      : relStrings.personLabels[relType];
   const subOptions = RELATIONSHIP_SUBOPTIONS[relType];
   const fourDimensions = getFourDimensions(
     activeScore,
     currentPairKey,
-    relType,
+    effectiveRelType,
     language
   );
 
@@ -276,150 +293,156 @@ export function ExploreScreen({
           />
 
           <View style={styles.relContextWrap}>
-            <View style={styles.stepHeaderRow}>
-              <View style={[styles.stepCircle, { borderColor: theme.accentBorder, backgroundColor: theme.accentSoft }]}>
-                <Text style={[styles.stepCircleText, { color: theme.accent }]}>1</Text>
-              </View>
-              <Text style={styles.relSectionLabel}>{relStrings.whatToCheck}</Text>
-            </View>
-            <View style={styles.relTileRow}>
-              {RELATIONSHIP_TYPES.map((rt) => {
-                const active = relType === rt.id;
-                const iconName: keyof typeof Ionicons.glyphMap =
-                  rt.id === 'love'
-                    ? 'heart'
-                    : rt.id === 'marriage'
-                    ? 'diamond-outline'
-                    : rt.id === 'work'
-                    ? 'briefcase-outline'
-                    : rt.id === 'friendship'
-                    ? 'people-outline'
-                    : 'home-outline';
-                return (
-                  <Pressable
-                    key={rt.id}
-                    accessibilityRole="button"
-                    accessibilityLabel={`Check ${relStrings.types[rt.id]} compatibility`}
-                    accessibilityState={{ selected: active }}
-                    style={[
-                      styles.relTile,
-                      {
-                        flex: active ? 2.15 : 1,
-                        paddingHorizontal: active ? 10 : 3,
-                      },
-                      Platform.OS === 'web' &&
-                        ({
-                          transition:
-                            'flex 220ms cubic-bezier(0.22, 1, 0.36, 1), background-color 200ms ease, border-color 200ms ease',
-                        } as object),
-                      active && {
-                        backgroundColor: theme.accentSoft,
-                        borderColor: theme.accent,
-                      },
-                    ]}
-                    onPress={() => {
-                      animateLayoutTransition();
-                      setRelType(rt.id);
-                      setRelStatus(DEFAULT_STATUS_BY_TYPE[rt.id]);
-                    }}
-                  >
-                    <Ionicons
-                      name={iconName}
-                      size={18}
-                      color={active ? theme.accent : COLORS.textSecondary}
-                    />
-                    <Text
-                      style={[
-                        styles.relTileText,
-                        active
-                          ? { color: theme.accent, fontWeight: '800', fontSize: 12 }
-                          : { fontSize: 10.5 },
-                      ]}
-                      numberOfLines={1}
-                      adjustsFontSizeToFit
-                      minimumFontScale={0.78}
-                    >
-                      {relStrings.types[rt.id]}
-                    </Text>
-                  </Pressable>
-                );
-              })}
-            </View>
-
-            <View style={styles.loveStatusWrap}>
-              <View style={styles.stepHeaderRow}>
-                <View style={[styles.stepCircle, { borderColor: theme.accentBorder, backgroundColor: theme.accentSoft }]}>
-                  <Text style={[styles.stepCircleText, { color: theme.accent }]}>2</Text>
+            {compatMode === 'zodiac' ? (
+              <>
+                <View style={styles.stepHeaderRow}>
+                  <View style={[styles.stepCircle, { borderColor: theme.accentBorder, backgroundColor: theme.accentSoft }]}>
+                    <Text style={[styles.stepCircleText, { color: theme.accent }]}>1</Text>
+                  </View>
+                  <Text style={styles.relSectionLabel}>{relStrings.whatToCheck}</Text>
                 </View>
-                <Text style={styles.relSectionLabel}>{relStrings.step2Headings[relType]}</Text>
-              </View>
-              <View style={[styles.segmentedBar, { borderColor: theme.accentBorder }]}>
-                {subOptions.map((statusId, idx) => {
-                  const active = relStatus === statusId;
-                  return (
-                    <Pressable
-                      key={statusId}
-                      accessibilityRole="button"
-                      accessibilityLabel={`${relStrings.types[relType]} status ${relStrings.statusLabels[statusId]}`}
-                      accessibilityState={{ selected: active }}
-                      style={[
-                        styles.segmentedItem,
-                        {
-                          flex: active ? (subOptions.length >= 4 ? 2.2 : subOptions.length === 3 ? 1.8 : 1.4) : 1,
-                          paddingHorizontal: active ? 10 : 4,
-                        },
-                        Platform.OS === 'web' &&
-                          ({
-                            transition:
-                              'flex 220ms cubic-bezier(0.22, 1, 0.36, 1), background-color 200ms ease',
-                          } as object),
-                        idx > 0 && { borderLeftWidth: 1, borderLeftColor: COLORS.border },
-                        active && { backgroundColor: theme.accent },
-                      ]}
-                      onPress={() => {
-                        animateLayoutTransition();
-                        setRelStatus(statusId);
-                      }}
-                    >
-                      <Text
+                <View style={styles.relTileRow}>
+                  {RELATIONSHIP_TYPES.map((rt) => {
+                    const active = relType === rt.id;
+                    const iconName: keyof typeof Ionicons.glyphMap =
+                      rt.id === 'love'
+                        ? 'heart'
+                        : rt.id === 'marriage'
+                        ? 'diamond-outline'
+                        : rt.id === 'work'
+                        ? 'briefcase-outline'
+                        : rt.id === 'friendship'
+                        ? 'people-outline'
+                        : 'home-outline';
+                    return (
+                      <Pressable
+                        key={rt.id}
+                        accessibilityRole="button"
+                        accessibilityLabel={`Check ${relStrings.types[rt.id]} compatibility`}
+                        accessibilityState={{ selected: active }}
                         style={[
-                          styles.segmentedText,
-                          active
-                            ? {
-                                color: theme.isLight ? '#FFFFFF' : theme.bg,
-                                fontWeight: '800',
-                                fontSize: 12,
-                              }
-                            : { fontSize: 11 },
+                          styles.relTile,
+                          {
+                            flex: active ? 2.15 : 1,
+                            paddingHorizontal: active ? 10 : 3,
+                          },
+                          Platform.OS === 'web' &&
+                            ({
+                              transition:
+                                'flex 220ms cubic-bezier(0.22, 1, 0.36, 1), background-color 200ms ease, border-color 200ms ease',
+                            } as object),
+                          active && {
+                            backgroundColor: theme.accentSoft,
+                            borderColor: theme.accent,
+                          },
                         ]}
-                        numberOfLines={active ? 2 : 1}
-                        ellipsizeMode="tail"
+                        onPress={() => {
+                          animateLayoutTransition();
+                          setRelType(rt.id);
+                          setRelStatus(DEFAULT_STATUS_BY_TYPE[rt.id]);
+                        }}
                       >
-                        {relStrings.statusLabels[statusId]}
-                      </Text>
-                    </Pressable>
-                  );
-                })}
-              </View>
-              <Text style={styles.relWordingNote}>
-                {language === 'hi'
-                  ? 'इस रिश्ते के प्रकार के अनुसार स्कोर और सुझाव अलग-अलग होते हैं।'
-                  : language === 'bn'
-                  ? 'প্রতিটি সম্পর্কের ধরন অনুযায়ী স্কোর ও পরামর্শ আলাদা হয়।'
-                  : language === 'mr'
-                  ? 'प्रत्येक नात्याच्या प्रकारानुसार गुण आणि सल्ला वेगळा असतो.'
-                  : language === 'ta'
-                  ? 'ஒவ்வொரு உறவு வகைக்கும் மதிப்பெண்ணும் வழிகாட்டுதலும் தனித்தனியாக மாறும்.'
-                  : language === 'gu'
-                  ? 'દરેક સંબંધના પ્રકાર મુજબ સ્કોર અને સલાહ અલગ હોય છે.'
-                  : 'Score, flags, and advice adapt uniquely to this exact match.'}
-              </Text>
-            </View>
+                        <Ionicons
+                          name={iconName}
+                          size={18}
+                          color={active ? theme.accent : COLORS.textSecondary}
+                        />
+                        <Text
+                          style={[
+                            styles.relTileText,
+                            active
+                              ? { color: theme.accent, fontWeight: '800', fontSize: 12 }
+                              : { fontSize: 10.5 },
+                          ]}
+                          numberOfLines={1}
+                          adjustsFontSizeToFit
+                          minimumFontScale={0.78}
+                        >
+                          {relStrings.types[rt.id]}
+                        </Text>
+                      </Pressable>
+                    );
+                  })}
+                </View>
+
+                <View style={styles.loveStatusWrap}>
+                  <View style={styles.stepHeaderRow}>
+                    <View style={[styles.stepCircle, { borderColor: theme.accentBorder, backgroundColor: theme.accentSoft }]}>
+                      <Text style={[styles.stepCircleText, { color: theme.accent }]}>2</Text>
+                    </View>
+                    <Text style={styles.relSectionLabel}>{relStrings.step2Headings[relType]}</Text>
+                  </View>
+                  <View style={[styles.segmentedBar, { borderColor: theme.accentBorder }]}>
+                    {subOptions.map((statusId, idx) => {
+                      const active = relStatus === statusId;
+                      return (
+                        <Pressable
+                          key={statusId}
+                          accessibilityRole="button"
+                          accessibilityLabel={`${relStrings.types[relType]} status ${relStrings.statusLabels[statusId]}`}
+                          accessibilityState={{ selected: active }}
+                          style={[
+                            styles.segmentedItem,
+                            {
+                              flex: active ? (subOptions.length >= 4 ? 2.2 : subOptions.length === 3 ? 1.8 : 1.4) : 1,
+                              paddingHorizontal: active ? 10 : 4,
+                            },
+                            Platform.OS === 'web' &&
+                              ({
+                                transition:
+                                  'flex 220ms cubic-bezier(0.22, 1, 0.36, 1), background-color 200ms ease',
+                              } as object),
+                            idx > 0 && { borderLeftWidth: 1, borderLeftColor: COLORS.border },
+                            active && { backgroundColor: theme.accent },
+                          ]}
+                          onPress={() => {
+                            animateLayoutTransition();
+                            setRelStatus(statusId);
+                          }}
+                        >
+                          <Text
+                            style={[
+                              styles.segmentedText,
+                              active
+                                ? {
+                                    color: theme.isLight ? '#FFFFFF' : theme.bg,
+                                    fontWeight: '800',
+                                    fontSize: 12,
+                                  }
+                                : { fontSize: 11 },
+                            ]}
+                            numberOfLines={active ? 2 : 1}
+                            ellipsizeMode="tail"
+                          >
+                            {relStrings.statusLabels[statusId]}
+                          </Text>
+                        </Pressable>
+                      );
+                    })}
+                  </View>
+                  <Text style={styles.relWordingNote}>
+                    {language === 'hi'
+                      ? 'इस रिश्ते के प्रकार के अनुसार स्कोर और सुझाव अलग-अलग होते हैं।'
+                      : language === 'bn'
+                      ? 'প্রতিটি সম্পর্কের ধরন অনুযায়ী স্কোর ও পরামর্শ আলাদা হয়।'
+                      : language === 'mr'
+                      ? 'प्रत्येक नात्याच्या प्रकारानुसार गुण आणि सल्ला वेगळा असतो.'
+                      : language === 'ta'
+                      ? 'ஒவ்வொரு உறவு வகைக்கும் மதிப்பெண்ணும் வழிகாட்டுதலும் தனித்தனியாக மாறும்.'
+                      : language === 'gu'
+                      ? 'દરેક સંબંધના પ્રકાર મુજબ સ્કોર અને સલાહ અલગ હોય છે.'
+                      : 'Score, flags, and advice adapt uniquely to this exact match.'}
+                  </Text>
+                </View>
+              </>
+            ) : null}
 
             <View style={styles.stepHeaderRow}>
-              <View style={[styles.stepCircle, { borderColor: theme.accentBorder, backgroundColor: theme.accentSoft }]}>
-                <Text style={[styles.stepCircleText, { color: theme.accent }]}>3</Text>
-              </View>
+              {compatMode === 'zodiac' ? (
+                <View style={[styles.stepCircle, { borderColor: theme.accentBorder, backgroundColor: theme.accentSoft }]}>
+                  <Text style={[styles.stepCircleText, { color: theme.accent }]}>3</Text>
+                </View>
+              ) : null}
               <Text style={styles.relSectionLabel}>
                 {`${personALabel} & ${personBLabel}`}
               </Text>
