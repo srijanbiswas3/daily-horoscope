@@ -81,9 +81,18 @@ Deno.serve(async (req: Request) => {
     return json({ error: "Unauthorized" }, 401);
   }
 
+  const contentLen = Number(req.headers.get("content-length") ?? "0");
+  if (Number.isFinite(contentLen) && contentLen > 256 * 1024) {
+    return json({ error: "Payload too large" }, 413);
+  }
+
   let payload: { event?: RevenueCatEvent };
   try {
-    payload = (await req.json()) as { event?: RevenueCatEvent };
+    const rawText = await req.text();
+    if (rawText.length > 256 * 1024) {
+      return json({ error: "Payload too large" }, 413);
+    }
+    payload = JSON.parse(rawText) as { event?: RevenueCatEvent };
   } catch {
     return json({ error: "Invalid JSON payload" }, 400);
   }

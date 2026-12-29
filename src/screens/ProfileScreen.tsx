@@ -1,3 +1,4 @@
+import AsyncStorage from '@react-native-async-storage/async-storage';
 import { Ionicons } from '@expo/vector-icons';
 import React, { useEffect, useMemo, useState } from 'react';
 import {
@@ -142,6 +143,9 @@ export function ProfileScreen({
   const [showFeedbackModal, setShowFeedbackModal] = useState(false);
   const [showLanguageDropdown, setShowLanguageDropdown] = useState(false);
   const [pendingDobConfirmName, setPendingDobConfirmName] = useState<string | null>(null);
+  const FREE_DOB_DAILY_LIMIT = 2;
+  const GUEST_DOB_TRACKER_KEY = 'daily_horoscope_guest_dob_changes_v1';
+  const [freeDobChangesLeft, setFreeDobChangesLeft] = useState<number>(FREE_DOB_DAILY_LIMIT);
   const [userStats, setUserStats] = useState<UserStats>({
     totalReadingsCount: 0,
     aiQuestionsCount: 0,
@@ -240,20 +244,68 @@ export function ProfileScreen({
 
   const canSubmit = Boolean(name.trim()) && hasValidDob && !saving;
 
-  const commitProfileSave = async (trimmed: string, chargeDobChange: boolean) => {
+  useEffect(() => {
+    const todayIso = new Date().toISOString().slice(0, 10);
+    if (planTier === 'premium') {
+      setFreeDobChangesLeft(0);
+      return;
+    }
+    if (userId) {
+      const client = getSupabaseClient();
+      if (!client) return;
+      void client
+        .from('profiles')
+        .select('dob_change_date, dob_changes_today')
+        .eq('id', userId)
+        .maybeSingle()
+        .then(({ data }) => {
+          const row = data as { dob_change_date?: string | null; dob_changes_today?: number } | null;
+          const used = row?.dob_change_date === todayIso ? Math.max(0, row.dob_changes_today ?? 0) : 0;
+          setFreeDobChangesLeft(Math.max(0, FREE_DOB_DAILY_LIMIT - used));
+        });
+      return;
+    }
+    void AsyncStorage.getItem(GUEST_DOB_TRACKER_KEY)
+      .then((raw) => {
+        if (!raw) {
+          setFreeDobChangesLeft(FREE_DOB_DAILY_LIMIT);
+          return;
+        }
+        const parsed = JSON.parse(raw) as { date?: string; count?: number };
+        const used = parsed.date === todayIso ? Math.max(0, parsed.count ?? 0) : 0;
+        setFreeDobChangesLeft(Math.max(0, FREE_DOB_DAILY_LIMIT - used));
+      })
+      .catch(() => setFreeDobChangesLeft(FREE_DOB_DAILY_LIMIT));
+  }, [userId, planTier, profile?.dob]);
+
+  const dobChangeRequiresTokens = planTier === 'premium' || freeDobChangesLeft <= 0;
+
+  const commitProfileSave = async (trimmed: string, isDobChange: boolean) => {
     setSaving(true);
     setStatusMessage(null);
+    let chargedTokens = 0;
     try {
-      if (chargeDobChange) {
+      if (isDobChange) {
+        const todayIso = new Date().toISOString().slice(0, 10);
         if (!userId) {
-          if (!onSpendToken || tokensBalance < DOB_CHANGE_TOKEN_COST) {
-            (onOpenBuyTokens ?? onOpenStore)();
-            return;
-          }
-          const ok = await onSpendToken(DOB_CHANGE_TOKEN_COST, 'dob_change', dob);
-          if (!ok) {
-            (onOpenBuyTokens ?? onOpenStore)();
-            return;
+          if (freeDobChangesLeft > 0) {
+            const usedNext = FREE_DOB_DAILY_LIMIT - freeDobChangesLeft + 1;
+            await AsyncStorage.setItem(
+              GUEST_DOB_TRACKER_KEY,
+              JSON.stringify({ date: todayIso, count: usedNext })
+            ).catch(() => {});
+            setFreeDobChangesLeft(Math.max(0, freeDobChangesLeft - 1));
+          } else {
+            if (!onSpendToken || tokensBalance < DOB_CHANGE_TOKEN_COST) {
+              (onOpenBuyTokens ?? onOpenStore)();
+              return;
+            }
+            const ok = await onSpendToken(DOB_CHANGE_TOKEN_COST, 'dob_change', dob);
+            if (!ok) {
+              (onOpenBuyTokens ?? onOpenStore)();
+              return;
+            }
+            chargedTokens = DOB_CHANGE_TOKEN_COST;
           }
         } else {
           const client = getSupabaseClient();
@@ -261,7 +313,12 @@ export function ProfileScreen({
             const { data, error } = await client.rpc('change_profile_dob', {
               p_new_dob: dob,
             });
-            const res = data as { ok?: boolean; error?: string } | null;
+            const res = data as {
+              ok?: boolean;
+              charged?: number;
+              freeRemaining?: number;
+              error?: string;
+            } | null;
             if (error || !res?.ok) {
               const msg = error?.message || res?.error || 'Could not update birthday.';
               if (msg.toLowerCase().includes('token')) {
@@ -272,13 +329,18 @@ export function ProfileScreen({
               setStatusMessage(msg);
               return;
             }
+            chargedTokens = typeof res.charged === 'number' ? res.charged : 0;
+            if (typeof res.freeRemaining === 'number') {
+              setFreeDobChangesLeft(Math.max(0, res.freeRemaining));
+            }
             onTokensUpdated();
-          } else if (onSpendToken) {
+          } else if (onSpendToken && dobChangeRequiresTokens) {
             const ok = await onSpendToken(DOB_CHANGE_TOKEN_COST, 'dob_change', dob);
             if (!ok) {
               (onOpenBuyTokens ?? onOpenStore)();
               return;
             }
+            chargedTokens = DOB_CHANGE_TOKEN_COST;
           }
         }
       }
@@ -291,8 +353,10 @@ export function ProfileScreen({
         birthTimezone,
       });
       setStatusMessage(
-        chargeDobChange
-          ? `Birthday updated (-${DOB_CHANGE_TOKEN_COST} Cosmic Tokens).`
+        chargedTokens > 0
+          ? `Birthday updated (-${chargedTokens} Cosmic Tokens).`
+          : isDobChange
+          ? 'Birthday updated (free daily change used).'
           : 'Profile updated.'
       );
       onJumpToToday();
@@ -501,7 +565,11 @@ export function ProfileScreen({
           <View style={styles.dobFeeNoteRow}>
             <CosmicTokenIcon size={12} color={theme.accent} />
             <Text style={[styles.dobFeeNoteText, { color: ink.muted }]}>
-              Name & birth location are free · Changing birthday costs {DOB_CHANGE_TOKEN_COST} Cosmic Tokens
+              {planTier === 'premium'
+                ? `Name & location free · Birthday changes cost ${DOB_CHANGE_TOKEN_COST} tokens on Plus`
+                : freeDobChangesLeft > 0
+                ? `${freeDobChangesLeft} of ${FREE_DOB_DAILY_LIMIT} free birthday changes left today (${DOB_CHANGE_TOKEN_COST} tokens after) · Name & location always free`
+                : `Free limit used today · Next birthday change costs ${DOB_CHANGE_TOKEN_COST} Cosmic Tokens`}
             </Text>
           </View>
         ) : null}
@@ -1192,11 +1260,25 @@ export function ProfileScreen({
             <Text style={[styles.dobConfirmBody, { color: ink.secondary }]}>
               Changing your birthday from{' '}
               <Text style={{ color: ink.primary, fontWeight: '700' }}>{profile?.dob}</Text> to{' '}
-              <Text style={{ color: theme.accent, fontWeight: '700' }}>{dob}</Text> costs{' '}
-              <Text style={{ color: theme.accent, fontWeight: '700' }}>
-                {DOB_CHANGE_TOKEN_COST} Cosmic Tokens
-              </Text>
-              . Name & birth location are always free to edit.
+              <Text style={{ color: theme.accent, fontWeight: '700' }}>{dob}</Text>
+              {dobChangeRequiresTokens ? (
+                <>
+                  {' '}costs{' '}
+                  <Text style={{ color: theme.accent, fontWeight: '700' }}>
+                    {DOB_CHANGE_TOKEN_COST} Cosmic Tokens
+                  </Text>
+                  {planTier === 'premium' ? ' (Plus protection against sharing charts).' : ' (free daily limit used).'}
+                </>
+              ) : (
+                <>
+                  {' '}will use{' '}
+                  <Text style={{ color: theme.accent, fontWeight: '700' }}>
+                    1 free change ({freeDobChangesLeft} of {FREE_DOB_DAILY_LIMIT} left today)
+                  </Text>
+                  .
+                </>
+              )}{' '}
+              Name & birth location are always free to edit.
             </Text>
 
             <View
@@ -1206,7 +1288,9 @@ export function ProfileScreen({
               ]}
             >
               <Text style={[styles.dobConfirmBalanceText, { color: ink.secondary }]}>
-                {tokensBalance >= DOB_CHANGE_TOKEN_COST
+                {!dobChangeRequiresTokens
+                  ? `Cost: Free · ${Math.max(0, freeDobChangesLeft - 1)} free change${freeDobChangesLeft - 1 === 1 ? '' : 's'} left today`
+                  : tokensBalance >= DOB_CHANGE_TOKEN_COST
                   ? `Balance: ${tokensBalance} → ${tokensBalance - DOB_CHANGE_TOKEN_COST} Cosmic Tokens`
                   : `Balance: ${tokensBalance} tokens · Need ${DOB_CHANGE_TOKEN_COST} Cosmic Tokens`}
               </Text>
@@ -1226,7 +1310,9 @@ export function ProfileScreen({
               <Pressable
                 accessibilityRole="button"
                 accessibilityLabel={
-                  tokensBalance >= DOB_CHANGE_TOKEN_COST
+                  !dobChangeRequiresTokens
+                    ? 'Confirm free birthday change'
+                    : tokensBalance >= DOB_CHANGE_TOKEN_COST
                     ? `Confirm birthday change for ${DOB_CHANGE_TOKEN_COST} Cosmic Tokens`
                     : 'Buy Cosmic Tokens to change birthday'
                 }
@@ -1235,7 +1321,7 @@ export function ProfileScreen({
                   const targetName = pendingDobConfirmName;
                   setPendingDobConfirmName(null);
                   if (!targetName) return;
-                  if (tokensBalance < DOB_CHANGE_TOKEN_COST) {
+                  if (dobChangeRequiresTokens && tokensBalance < DOB_CHANGE_TOKEN_COST) {
                     (onOpenBuyTokens ?? onOpenStore)();
                     return;
                   }
@@ -1243,7 +1329,9 @@ export function ProfileScreen({
                 }}
               >
                 <Text style={[styles.dobConfirmOkText, { color: ink.btnInk }]}>
-                  {tokensBalance >= DOB_CHANGE_TOKEN_COST
+                  {!dobChangeRequiresTokens
+                    ? 'Change Free'
+                    : tokensBalance >= DOB_CHANGE_TOKEN_COST
                     ? `Use ${DOB_CHANGE_TOKEN_COST} Tokens`
                     : 'Buy Tokens'}
                 </Text>

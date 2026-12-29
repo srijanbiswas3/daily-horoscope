@@ -838,9 +838,20 @@ export function ExploreScreen({
                       score: kundliMatch.percentage,
                       headline: `${kundliMatch.totalScore}/36 Gunas · ${kundliMatch.verdict}`,
                       strengths: kundliMatch.summary,
+                      modeLabel: 'KUNDLI MILAN',
+                      kootas: kundliMatch.kootas.map((k) => ({
+                        name: k.name,
+                        score: k.score,
+                        max: k.max,
+                      })),
+                      doshaSummary:
+                        kundliMatch.doshas.length > 0
+                          ? `Dosha alert: ${kundliMatch.doshas.join(', ')}`
+                          : 'No major Ashtakoot doshas detected',
                       greenFlags: kundliMatch.greenFlags,
                       redFlags: kundliMatch.redFlags,
                       bestDateIdea: kundliMatch.bestDateIdea,
+                      tipLabel: '✨ Best next step',
                     })
                   }
                 >
@@ -1001,11 +1012,26 @@ export function ExploreScreen({
                     signIdA: compatMode === 'zodiac' ? signA : undefined,
                     signIdB: compatMode === 'zodiac' ? signB : undefined,
                     score: activeScore,
-                    headline: `${relStrings.types[relType]} · ${relStrings.statusLabels[relStatus]}`,
+                    modeLabel:
+                      compatMode === 'zodiac'
+                        ? `ZODIAC · ${relStrings.types[effectiveRelType].toUpperCase()}`
+                        : `${labelPrefix.toUpperCase()} MATCH`,
+                    headline:
+                      compatMode === 'zodiac'
+                        ? `${relStrings.types[effectiveRelType]} · ${relStrings.statusLabels[effectiveRelStatus]}`
+                        : `${activeTier.label} · ${labelPrefix} Compatibility`,
                     strengths: contextVerdict,
+                    dimensions: fourDimensions.map((d) => ({
+                      label: d.label,
+                      score: d.score,
+                    })),
                     greenFlags: contextDetails.greenFlags,
                     redFlags: contextDetails.redFlags,
                     bestDateIdea: contextDetails.tipText,
+                    tipLabel: contextDetails.tipLabel,
+                    clashLabel: contextDetails.clashLabel,
+                    clashText: contextDetails.clashText,
+                    watchOut: contextDetails.watchOut,
                     bondScores: SHOW_ALL_BOND_GRID ? compatibility.bondScores : undefined,
                   });
                 }}

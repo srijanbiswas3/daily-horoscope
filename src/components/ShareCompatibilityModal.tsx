@@ -40,6 +40,14 @@ export interface ShareCompatibilityData {
   redFlags: string[];
   bestDateIdea: string;
   bondScores?: BondScore[];
+  modeLabel?: string;
+  dimensions?: { label: string; score: number }[];
+  kootas?: { name: string; score: number; max: number }[];
+  doshaSummary?: string;
+  tipLabel?: string;
+  clashLabel?: string;
+  clashText?: string;
+  watchOut?: string;
 }
 
 interface ShareCompatibilityModalProps {
@@ -141,11 +149,21 @@ export function ShareCompatibilityModal({
     }
   };
 
+  const tipHeading = (data.tipLabel || '✨ Best date').replace(/\s*:$/, '');
+
   const handleShareText = async () => {
     trackEvent('share_tapped', { sign: data.pairKey, period: 'compatibility' });
     const lines = [
       `${data.labelA} × ${data.labelB} — ${data.score}% Match`,
       data.headline,
+      ...(data.strengths ? ['', data.strengths] : []),
+      ...(data.dimensions?.length
+        ? ['', data.dimensions.map((d) => `${d.label} ${d.score}%`).join(' · ')]
+        : []),
+      ...(data.kootas?.length
+        ? ['', `36-Guna Kootas: ${data.kootas.map((k) => `${k.name} ${k.score}/${k.max}`).join(' · ')}`]
+        : []),
+      ...(data.doshaSummary ? ['', data.doshaSummary] : []),
       ...(data.bondScores?.length
         ? ['', data.bondScores.map((b) => `${b.emoji} ${b.label} ${b.score}%`).join(' · ')]
         : []),
@@ -155,8 +173,9 @@ export function ShareCompatibilityModal({
       '',
       `🚩 Red Flags:`,
       ...data.redFlags.map((f) => `• ${f}`),
-      '',
-      `✨ Best date: ${data.bestDateIdea}`,
+      ...(data.bestDateIdea ? ['', `${tipHeading}: ${data.bestDateIdea}`] : []),
+      ...(data.clashText ? ['', `${data.clashLabel || 'Watch for clash'}: ${data.clashText}`] : []),
+      ...(data.watchOut ? ['', `Tip: ${data.watchOut}`] : []),
       '',
       '— AstroDrop (astrodrop-app.vercel.app)',
     ];
@@ -283,7 +302,9 @@ export function ShareCompatibilityModal({
                     ASTRODROP
                   </Text>
                 </View>
-                <Text style={[styles.matchTag, { color: cardInkMuted }]}>COMPATIBILITY</Text>
+                <Text style={[styles.matchTag, { color: cardInkMuted }]} numberOfLines={1}>
+                  {data.modeLabel || 'COMPATIBILITY'}
+                </Text>
               </View>
 
               <View style={styles.scoreBlock}>
@@ -317,6 +338,59 @@ export function ShareCompatibilityModal({
                   <Text style={[styles.scoreSub, { color: cardInkSecondary }]}>Match</Text>
                 </View>
                 <Text style={[styles.headlineText, { color: cardInkSecondary }]}>{data.headline}</Text>
+                {data.strengths ? (
+                  <Text
+                    style={[styles.verdictText, { color: cardInkMuted }]}
+                    numberOfLines={3}
+                  >
+                    {data.strengths}
+                  </Text>
+                ) : null}
+                {data.dimensions?.length ? (
+                  <View style={styles.dimGrid}>
+                    {data.dimensions.slice(0, 4).map((dim) => (
+                      <View
+                        key={dim.label}
+                        style={[
+                          styles.dimMiniTile,
+                          { backgroundColor: cardChipBg, borderColor: cardDivider },
+                        ]}
+                      >
+                        <Text style={[styles.dimMiniLabel, { color: cardInkMuted }]} numberOfLines={1}>
+                          {dim.label}
+                        </Text>
+                        <Text style={[styles.dimMiniScore, { color: cardAccentText }]}>
+                          {dim.score}%
+                        </Text>
+                      </View>
+                    ))}
+                  </View>
+                ) : null}
+                {data.kootas?.length ? (
+                  <View style={styles.dimGrid}>
+                    {data.kootas.map((k) => (
+                      <View
+                        key={k.name}
+                        style={[
+                          styles.dimMiniTile,
+                          { backgroundColor: cardChipBg, borderColor: cardDivider },
+                        ]}
+                      >
+                        <Text style={[styles.dimMiniLabel, { color: cardInkMuted }]} numberOfLines={1}>
+                          {k.name}
+                        </Text>
+                        <Text style={[styles.dimMiniScore, { color: cardAccentText }]}>
+                          {k.score}/{k.max}
+                        </Text>
+                      </View>
+                    ))}
+                  </View>
+                ) : null}
+                {data.doshaSummary ? (
+                  <Text style={[styles.doshaNoteText, { color: redTitleInk }]} numberOfLines={2}>
+                    {data.doshaSummary}
+                  </Text>
+                ) : null}
                 {data.bondScores?.length ? (
                   <View style={styles.bondChipRow}>
                     {data.bondScores.map((bond) => (
@@ -371,9 +445,31 @@ export function ShareCompatibilityModal({
                   ))}
                 </View>
 
-                <Text style={[styles.dateIdeaText, { color: cardInkSecondary }]} numberOfLines={2}>
-                  ✨ Best date: {data.bestDateIdea}
-                </Text>
+                {data.bestDateIdea ? (
+                  <View style={[styles.insightBox, { backgroundColor: cardChipBg }]}>
+                    <Text style={[styles.insightLabel, { color: cardAccentText }]}>
+                      {tipHeading}
+                    </Text>
+                    <Text style={[styles.insightBody, { color: cardInk }]} numberOfLines={3}>
+                      {data.bestDateIdea}
+                    </Text>
+                  </View>
+                ) : null}
+                {data.clashText ? (
+                  <View style={[styles.insightBox, { backgroundColor: cardChipBg }]}>
+                    <Text style={[styles.insightLabel, { color: redTitleInk }]}>
+                      {data.clashLabel || 'Watch for clash'}
+                    </Text>
+                    <Text style={[styles.insightBody, { color: cardInk }]} numberOfLines={2}>
+                      {data.clashText}
+                    </Text>
+                  </View>
+                ) : null}
+                {data.watchOut ? (
+                  <Text style={[styles.dateIdeaText, { color: cardInkSecondary }]} numberOfLines={2}>
+                    💡 {data.watchOut}
+                  </Text>
+                ) : null}
               </View>
 
               <View style={styles.cardFooter}>
@@ -599,6 +695,58 @@ const styles = StyleSheet.create({
     fontSize: 12.5,
     color: COLORS.textSecondary,
     textAlign: 'center',
+  },
+  verdictText: {
+    fontSize: 10.5,
+    lineHeight: 14,
+    textAlign: 'center',
+    marginTop: 2,
+  },
+  dimGrid: {
+    flexDirection: 'row',
+    flexWrap: 'wrap',
+    gap: 5,
+    marginTop: 6,
+    width: '100%',
+    justifyContent: 'center',
+  },
+  dimMiniTile: {
+    width: '23%',
+    flexGrow: 1,
+    minWidth: 58,
+    borderRadius: 8,
+    borderWidth: 0.7,
+    paddingHorizontal: 5,
+    paddingVertical: 4,
+    alignItems: 'center',
+  },
+  dimMiniLabel: {
+    fontSize: 9,
+    fontWeight: '600',
+  },
+  dimMiniScore: {
+    fontSize: 10.5,
+    fontWeight: '800',
+  },
+  doshaNoteText: {
+    fontSize: 9.5,
+    fontWeight: '700',
+    textAlign: 'center',
+    marginTop: 3,
+  },
+  insightBox: {
+    borderRadius: 9,
+    paddingHorizontal: 9,
+    paddingVertical: 6,
+    gap: 2,
+  },
+  insightLabel: {
+    fontSize: 9.5,
+    fontWeight: '800',
+  },
+  insightBody: {
+    fontSize: 10,
+    lineHeight: 13.5,
   },
   bondChipRow: {
     flexDirection: 'row',

@@ -179,7 +179,38 @@ function scoreMemeForUser(
   return { directSign, matchesSign, score };
 }
 
+function getSharedMemeProxyEndpoint(subreddit: string, count: number): string | null {
+  const supabaseUrl = process.env.EXPO_PUBLIC_SUPABASE_URL?.trim();
+  if (!supabaseUrl) return null;
+  return `${supabaseUrl.replace(/\/$/, '')}/functions/v1/daily-memes?sub=${encodeURIComponent(subreddit.toLowerCase())}&count=${count}`;
+}
+
 async function fetchSubredditMemes(subreddit: string, count: number): Promise<RawMeme[]> {
+  // 1. Prefer shared Supabase cache Edge Function (1 fetch per subreddit/day serves all users)
+  const proxyUrl = getSharedMemeProxyEndpoint(subreddit, count);
+  if (proxyUrl) {
+    try {
+      const anonKey = process.env.EXPO_PUBLIC_SUPABASE_ANON_KEY?.trim();
+      const headers: Record<string, string> = { Accept: 'application/json' };
+      if (anonKey) headers.apikey = anonKey;
+      const res = await fetchWithTimeout(
+        proxyUrl,
+        { headers },
+        6000,
+        `Cached meme feed (${subreddit}) timed out`
+      );
+      if (res.ok) {
+        const json = (await res.json()) as MemeApiResponse;
+        if (Array.isArray(json.memes) && json.memes.length > 0) {
+          return json.memes;
+        }
+      }
+    } catch {
+      // Fallback gracefully to direct feed below
+    }
+  }
+
+  // 2. Fallback to direct meme-api.com if shared cache is unavailable
   try {
     const res = await fetchWithTimeout(
       `${MEME_API_BASE}/${encodeURIComponent(subreddit)}/${count}`,

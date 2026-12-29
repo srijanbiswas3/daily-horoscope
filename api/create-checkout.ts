@@ -10,6 +10,7 @@ import {
   getHeader,
   getSupabaseServiceHeaders,
   isAllowedReturnUrl,
+  isBodyTooLarge,
   verifySupabaseBearerUser,
 } from './_security';
 
@@ -77,6 +78,11 @@ export default async function handler(req: ApiReqLike, res: ApiResLike) {
     return;
   }
 
+  if (isBodyTooLarge(req.headers, 16 * 1024)) {
+    res.status(413).json({ gatewayConfigured: true, error: 'Request payload too large.' });
+    return;
+  }
+
   const ip = getClientIp(req);
   const limit = checkRateLimit(`checkout:${ip}`, 10, 60_000);
   if (!limit.allowed) {
@@ -98,6 +104,13 @@ export default async function handler(req: ApiReqLike, res: ApiResLike) {
   }
   if (!auth.userId) {
     res.status(401).json({ gatewayConfigured: true, error: 'Please sign in before checkout.' });
+    return;
+  }
+
+  const userLimit = checkRateLimit(`checkout-user:${auth.userId}`, 5, 60_000);
+  if (!userLimit.allowed) {
+    res.setHeader('Retry-After', String(userLimit.retryAfterSec));
+    res.status(429).json({ gatewayConfigured: true, error: 'Too many checkout attempts. Please wait a minute.' });
     return;
   }
 
@@ -241,10 +254,10 @@ export default async function handler(req: ApiReqLike, res: ApiResLike) {
     }
 
     res.status(200).json({ gatewayConfigured: true, checkoutUrl: json.url });
-  } catch (err) {
+  } catch {
     res.status(502).json({
       gatewayConfigured: true,
-      error: err instanceof Error ? err.message : 'Unable to start checkout',
+      error: 'Unable to start checkout right now. Please try again.',
     });
   }
 }

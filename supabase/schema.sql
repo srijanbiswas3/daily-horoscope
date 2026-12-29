@@ -17,6 +17,8 @@ create table if not exists public.profiles (
   current_streak integer not null default 0 check (current_streak >= 0),
   longest_streak integer not null default 0 check (longest_streak >= 0),
   last_checkin_date date,
+  dob_change_date date,
+  dob_changes_today integer not null default 0 check (dob_changes_today >= 0),
   referral_code text unique,
   referred_by uuid references auth.users (id) on delete set null,
   referrals_count integer not null default 0 check (referrals_count >= 0),
@@ -314,6 +316,8 @@ begin
       new.current_streak := 0;
       new.longest_streak := 0;
       new.last_checkin_date := null;
+      new.dob_change_date := null;
+      new.dob_changes_today := 0;
       new.referrals_count := 0;
       new.referred_by := null;
       if new.referral_code is not null and new.referral_code !~ '^COSMIC-[A-Z0-9]{6}$' then
@@ -326,6 +330,8 @@ begin
       new.current_streak := old.current_streak;
       new.longest_streak := old.longest_streak;
       new.last_checkin_date := old.last_checkin_date;
+      new.dob_change_date := old.dob_change_date;
+      new.dob_changes_today := old.dob_changes_today;
       new.referrals_count := old.referrals_count;
       new.referred_by := old.referred_by;
       -- Prevent free DOB cycling to share horoscopes for others; initial setup (null -> date) is free,
@@ -650,6 +656,10 @@ declare
   v_me uuid := auth.uid();
   v_old_dob date;
   v_remaining integer;
+  v_change_date date;
+  v_changes_today integer := 0;
+  v_is_premium boolean := false;
+  v_free_limit integer := 2;
   v_cost integer := 5;
 begin
   if v_me is null then
@@ -659,8 +669,8 @@ begin
     return jsonb_build_object('ok', false, 'error', 'You must be at least 13 years old to use AstroDrop.');
   end if;
 
-  select dob, tokens_balance
-  into v_old_dob, v_remaining
+  select dob, tokens_balance, dob_change_date, dob_changes_today
+  into v_old_dob, v_remaining, v_change_date, v_changes_today
   from public.profiles
   where id = v_me
   for update;
@@ -669,17 +679,55 @@ begin
     return jsonb_build_object('ok', false, 'error', 'Profile not found.');
   end if;
 
+  select exists (
+    select 1
+    from public.subscriptions
+    where user_id = v_me
+      and status in ('active', 'trialing')
+      and (expires_at is null or expires_at > now())
+  ) into v_is_premium;
+
+  if v_change_date is distinct from current_date then
+    v_changes_today := 0;
+  end if;
+
   -- First-time setup or unchanged DOB is free
   if v_old_dob is null or v_old_dob = p_new_dob then
     update public.profiles
     set dob = p_new_dob,
         updated_at = now()
     where id = v_me;
-    return jsonb_build_object('ok', true, 'remaining', coalesce(v_remaining, 0), 'charged', 0);
+    return jsonb_build_object(
+      'ok', true,
+      'remaining', coalesce(v_remaining, 0),
+      'charged', 0,
+      'freeRemaining', case when v_is_premium then 0 else greatest(0, v_free_limit - v_changes_today) end,
+      'isPremium', v_is_premium
+    );
+  end if;
+
+  -- Free users get 2 free birthday changes per day; Plus users pay tokens to prevent sharing premium charts.
+  if not v_is_premium and v_changes_today < v_free_limit then
+    update public.profiles
+    set dob = p_new_dob,
+        dob_change_date = current_date,
+        dob_changes_today = v_changes_today + 1,
+        updated_at = now()
+    where id = v_me;
+
+    return jsonb_build_object(
+      'ok', true,
+      'remaining', coalesce(v_remaining, 0),
+      'charged', 0,
+      'freeRemaining', greatest(0, v_free_limit - (v_changes_today + 1)),
+      'isPremium', false
+    );
   end if;
 
   update public.profiles
   set dob = p_new_dob,
+      dob_change_date = current_date,
+      dob_changes_today = v_changes_today + 1,
       tokens_balance = tokens_balance - v_cost,
       updated_at = now()
   where id = v_me
@@ -691,6 +739,8 @@ begin
     return jsonb_build_object(
       'ok', false,
       'remaining', coalesce(v_remaining, 0),
+      'freeRemaining', 0,
+      'isPremium', v_is_premium,
       'error', 'Changing your birthday requires 5 Cosmic Tokens.'
     );
   end if;
@@ -698,7 +748,13 @@ begin
   insert into public.token_unlocks (user_id, feature, target_key, cost)
   values (v_me, 'dob_change', p_new_dob::text, v_cost);
 
-  return jsonb_build_object('ok', true, 'remaining', v_remaining, 'charged', v_cost);
+  return jsonb_build_object(
+    'ok', true,
+    'remaining', v_remaining,
+    'charged', v_cost,
+    'freeRemaining', 0,
+    'isPremium', v_is_premium
+  );
 end;
 $$;
 
@@ -1022,3 +1078,22 @@ order by total_count desc;
 revoke all on public.admin_daily_metrics from public, anon, authenticated;
 revoke all on public.admin_retention_cohorts from public, anon, authenticated;
 revoke all on public.admin_feature_breakdown from public, anon, authenticated;
+
+-- 15. Shared Daily Meme Cache (1 upstream Reddit proxy fetch per subreddit/day serves all users)
+create table if not exists public.daily_memes (
+  meme_date date not null,
+  subreddit text not null check (char_length(trim(subreddit)) between 2 and 48),
+  memes jsonb not null default '[]'::jsonb,
+  created_at timestamptz not null default now(),
+  primary key (meme_date, subreddit)
+);
+
+alter table public.daily_memes enable row level security;
+
+drop policy if exists "Public can read cached daily memes" on public.daily_memes;
+create policy "Public can read cached daily memes"
+  on public.daily_memes for select
+  to anon, authenticated
+  using (true);
+
+revoke insert, update, delete on table public.daily_memes from public, anon, authenticated;

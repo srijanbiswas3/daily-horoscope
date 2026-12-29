@@ -9,6 +9,7 @@ interface RateBucket {
 }
 
 const rateBuckets = new Map<string, RateBucket>();
+const MAX_RATE_BUCKETS = 10_000;
 
 export interface ApiReqLike {
   method?: string;
@@ -60,13 +61,29 @@ export function applySecurityCors(req: ApiReqLike, res: ApiResLike, methods = 'P
 }
 
 export function getClientIp(req: ApiReqLike): string {
-  const forwarded = getHeader(req.headers, 'x-forwarded-for');
-  if (forwarded) {
-    return forwarded.split(',')[0].trim();
-  }
+  // Prefer platform-set headers that clients cannot trivially spoof via leftmost X-Forwarded-For.
+  const vercelIp = getHeader(req.headers, 'x-vercel-forwarded-for');
+  if (vercelIp) return vercelIp.split(',')[0].trim();
+  const cfIp = getHeader(req.headers, 'cf-connecting-ip');
+  if (cfIp) return cfIp.trim();
   const realIp = getHeader(req.headers, 'x-real-ip');
   if (realIp) return realIp.trim();
+  const forwarded = getHeader(req.headers, 'x-forwarded-for');
+  if (forwarded) {
+    const parts = forwarded.split(',').map((s) => s.trim()).filter(Boolean);
+    if (parts.length > 0) return parts[parts.length - 1];
+  }
   return req.socket?.remoteAddress ?? 'unknown';
+}
+
+export function isBodyTooLarge(
+  headers: Record<string, string | string[] | undefined> | undefined,
+  maxBytes: number
+): boolean {
+  const raw = getHeader(headers, 'content-length');
+  if (!raw) return false;
+  const len = Number(raw);
+  return Number.isFinite(len) && len > maxBytes;
 }
 
 export function checkRateLimit(
@@ -75,10 +92,14 @@ export function checkRateLimit(
   windowMs: number
 ): { allowed: boolean; retryAfterSec: number } {
   const now = Date.now();
-  // Prune stale buckets occasionally to prevent unbounded memory growth
+  // Prune stale buckets and enforce a hard ceiling to block IP-churn memory exhaustion DoS.
   if (rateBuckets.size > 2000) {
     for (const [k, bucket] of rateBuckets.entries()) {
       if (bucket.resetAt <= now) rateBuckets.delete(k);
+    }
+    if (rateBuckets.size >= MAX_RATE_BUCKETS) {
+      const oldestKey = rateBuckets.keys().next().value;
+      if (oldestKey) rateBuckets.delete(oldestKey);
     }
   }
 

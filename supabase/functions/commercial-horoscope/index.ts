@@ -279,6 +279,11 @@ const ALLOWED_ORIGIN_PATTERNS = [
 ];
 
 const rateBuckets = new Map<string, { count: number; resetAt: number }>();
+const MAX_RATE_BUCKETS = 10_000;
+const inFlightGenerations = new Map<
+  string,
+  Promise<{ text: string; provider: string; errors?: string[] }>
+>();
 
 function corsHeadersFor(req: Request): Record<string, string> {
   const origin = req.headers.get("origin");
@@ -306,6 +311,10 @@ function checkRateLimit(
   if (rateBuckets.size > 2000) {
     for (const [k, bucket] of rateBuckets.entries()) {
       if (bucket.resetAt <= now) rateBuckets.delete(k);
+    }
+    if (rateBuckets.size >= MAX_RATE_BUCKETS) {
+      const oldestKey = rateBuckets.keys().next().value;
+      if (oldestKey) rateBuckets.delete(oldestKey);
     }
   }
   const existing = rateBuckets.get(key);
@@ -339,9 +348,14 @@ Deno.serve(async (req: Request) => {
     return jsonResponse({ commercialConfigured: false, error: "Method not allowed" }, 405);
   }
 
+  const forwardedParts = (req.headers.get("x-forwarded-for") ?? "")
+    .split(",")
+    .map((s) => s.trim())
+    .filter(Boolean);
   const ip =
-    req.headers.get("x-forwarded-for")?.split(",")[0].trim() ||
+    req.headers.get("cf-connecting-ip")?.trim() ||
     req.headers.get("x-real-ip")?.trim() ||
+    (forwardedParts.length > 0 ? forwardedParts[forwardedParts.length - 1] : "") ||
     "unknown";
   const limit = checkRateLimit(`comm:${ip}`, 30, 60_000);
   if (!limit.allowed) {
@@ -497,18 +511,38 @@ Deno.serve(async (req: Request) => {
         }
       }
 
-      const ai = await generateWithAi({
-        sign,
-        system,
-        period,
-        readingDate,
-        promptWindow,
-        language,
-        siblingReadings,
-        groqKey,
-        geminiKey,
-        openaiKey,
-      });
+      const flightKey = `${readingDate}:${system}:${sign}:${period}:${language}`;
+      let flight = inFlightGenerations.get(flightKey);
+      if (!flight) {
+        const globalGenLimit = checkRateLimit("comm-global-gen", 30, 60_000);
+        if (!globalGenLimit.allowed) {
+          return jsonResponse(
+            {
+              commercialConfigured: true,
+              error: "Readings are busy right now. Please try again in a moment.",
+            },
+            429,
+            { "Retry-After": String(globalGenLimit.retryAfterSec) }
+          );
+        }
+        flight = generateWithAi({
+          sign,
+          system,
+          period,
+          readingDate,
+          promptWindow,
+          language,
+          siblingReadings,
+          groqKey,
+          geminiKey,
+          openaiKey,
+        }).finally(() => {
+          inFlightGenerations.delete(flightKey);
+        });
+        inFlightGenerations.set(flightKey, flight);
+      }
+
+      const ai = await flight;
       if (ai.text) {
         readingText = ai.text;
         provider = ai.provider;
@@ -550,11 +584,11 @@ Deno.serve(async (req: Request) => {
       dateLabel,
       readingText,
     });
-  } catch (err) {
+  } catch {
     return jsonResponse(
       {
         commercialConfigured: true,
-        error: err instanceof Error ? err.message : "Commercial astrology API failed",
+        error: "Horoscope service is temporarily unavailable. Please try again shortly.",
       },
       502
     );

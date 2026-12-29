@@ -20,12 +20,23 @@ const PRODUCT_GRANTS: Record<string, { activatePlus: boolean; bonusTokens: numbe
   pack_100: { activatePlus: false, bonusTokens: 100 },
 };
 
-async function readRawBody(req: ApiReqLike & AsyncIterable<Buffer | string>): Promise<string> {
-  if (typeof req.body === 'string') return req.body;
-  if (Buffer.isBuffer(req.body)) return req.body.toString('utf8');
+const MAX_WEBHOOK_BYTES = 256 * 1024;
+const UUID_REGEX = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+
+async function readRawBody(req: ApiReqLike & AsyncIterable<Buffer | string>): Promise<string | null> {
+  if (typeof req.body === 'string') {
+    return Buffer.byteLength(req.body, 'utf8') > MAX_WEBHOOK_BYTES ? null : req.body;
+  }
+  if (Buffer.isBuffer(req.body)) {
+    return req.body.length > MAX_WEBHOOK_BYTES ? null : req.body.toString('utf8');
+  }
   const chunks: Buffer[] = [];
+  let total = 0;
   for await (const chunk of req) {
-    chunks.push(typeof chunk === 'string' ? Buffer.from(chunk) : chunk);
+    const buf = typeof chunk === 'string' ? Buffer.from(chunk) : chunk;
+    total += buf.length;
+    if (total > MAX_WEBHOOK_BYTES) return null;
+    chunks.push(buf);
   }
   return Buffer.concat(chunks).toString('utf8');
 }
@@ -82,7 +93,17 @@ export default async function handler(
     return;
   }
 
+  const contentLen = Number(getHeader(req.headers, 'content-length') ?? '0');
+  if (Number.isFinite(contentLen) && contentLen > MAX_WEBHOOK_BYTES) {
+    res.status(413).json({ error: 'Payload too large' });
+    return;
+  }
+
   const rawBody = await readRawBody(req);
+  if (rawBody === null) {
+    res.status(413).json({ error: 'Payload too large' });
+    return;
+  }
   if (!verifyStripeSignature(rawBody, sig, webhookSecret)) {
     res.status(400).json({ error: 'Invalid Stripe-Signature' });
     return;
@@ -145,7 +166,7 @@ export default async function handler(
     const productId = obj?.metadata?.product_id;
     const grant = productId ? PRODUCT_GRANTS[productId] : undefined;
 
-    if (userId && grant && obj?.payment_status === 'paid') {
+    if (userId && UUID_REGEX.test(userId) && grant && obj?.payment_status === 'paid') {
       if (grant.activatePlus) {
         const expiresAt = grant.days
           ? new Date(Date.now() + grant.days * 86400000).toISOString()
@@ -204,7 +225,7 @@ export default async function handler(
     event.type === 'charge.refunded'
   ) {
     const userId = obj?.metadata?.user_id || obj?.subscription_details?.metadata?.user_id;
-    if (userId) {
+    if (userId && UUID_REGEX.test(userId)) {
       const nextStatus = event.type === 'invoice.payment_failed' ? 'expired' : 'canceled';
       await fetch(
         `${supabaseUrl}/rest/v1/subscriptions?user_id=eq.${encodeURIComponent(userId)}`,
@@ -224,7 +245,7 @@ export default async function handler(
     }
   } else if (event.type === 'invoice.paid') {
     const userId = obj?.metadata?.user_id || obj?.subscription_details?.metadata?.user_id;
-    if (userId) {
+    if (userId && UUID_REGEX.test(userId)) {
       const expiresAt = obj?.current_period_end
         ? new Date(obj.current_period_end * 1000).toISOString()
         : new Date(Date.now() + 30 * 86400000).toISOString();

@@ -39,6 +39,12 @@ const ALLOWED_SIGNS = new Set([
   'pisces',
 ]);
 
+// Single-flight deduplication prevents thundering-herd cache misses from multiplying AI cost.
+const inFlightGenerations = new Map<
+  string,
+  Promise<{ text: string; provider: string; errors?: string[] }>
+>();
+
 function resolveReadingDate(
   period: 'daily' | 'weekly' | 'monthly',
   dayParam?: string
@@ -443,18 +449,36 @@ export default async function handler(req: ReqLike, res: ResLike) {
         }
       }
 
-      const ai = await generateWithAi({
-        sign,
-        system,
-        period,
-        readingDate,
-        promptWindow,
-        language,
-        siblingReadings,
-        groqKey,
-        geminiKey,
-        openaiKey,
-      });
+      const flightKey = `${readingDate}:${system}:${sign}:${period}:${language}`;
+      let flight = inFlightGenerations.get(flightKey);
+      if (!flight) {
+        const globalGenLimit = checkRateLimit('comm-global-gen', 30, 60_000);
+        if (!globalGenLimit.allowed) {
+          res.setHeader('Retry-After', String(globalGenLimit.retryAfterSec));
+          res.status(429).json({
+            commercialConfigured: true,
+            error: 'Readings are busy right now. Please try again in a moment.',
+          });
+          return;
+        }
+        flight = generateWithAi({
+          sign,
+          system,
+          period,
+          readingDate,
+          promptWindow,
+          language,
+          siblingReadings,
+          groqKey,
+          geminiKey,
+          openaiKey,
+        }).finally(() => {
+          inFlightGenerations.delete(flightKey);
+        });
+        inFlightGenerations.set(flightKey, flight);
+      }
+
+      const ai = await flight;
       if (ai.text) {
         readingText = ai.text;
         provider = ai.provider;
@@ -498,10 +522,10 @@ export default async function handler(req: ReqLike, res: ResLike) {
       dateLabel,
       readingText,
     });
-  } catch (err) {
+  } catch {
     res.status(502).json({
       commercialConfigured: true,
-      error: err instanceof Error ? err.message : 'Commercial astrology API failed',
+      error: 'Horoscope service is temporarily unavailable. Please try again shortly.',
     });
   }
 }
