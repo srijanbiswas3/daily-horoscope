@@ -10,7 +10,7 @@ import {
   View,
 } from 'react-native';
 import { getHoroscopeReading } from '../api/horoscopeService';
-import { HoroscopePeriod, HoroscopeReading } from '../api/types';
+import { HoroscopeReading } from '../api/types';
 import { useAstrologySystem } from '../context/AstrologyContext';
 import { useLanguage } from '../context/LanguageContext';
 import { trackEvent } from '../services/analyticsService';
@@ -34,7 +34,6 @@ export function AllSignsSection() {
   const { language, t } = useLanguage();
 
   const [selectedSign, setSelectedSign] = useState<ZodiacSignInfo | null>(null);
-  const [modalPeriod, setModalPeriod] = useState<HoroscopePeriod>('daily');
   const [reading, setReading] = useState<HoroscopeReading | null>(null);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -42,26 +41,21 @@ export function AllSignsSection() {
   const requestSeqRef = useRef(0);
 
   const openSign = useCallback(
-    async (
-      sign: ZodiacSignInfo,
-      forceRefresh = false,
-      period: HoroscopePeriod = 'daily'
-    ) => {
+    async (sign: ZodiacSignInfo, forceRefresh = false) => {
       const seq = ++requestSeqRef.current;
-      trackEvent('sign_explored', { sign: sign.id, period });
+      trackEvent('sign_explored', { sign: sign.id, period: 'monthly' });
       setSelectedSign(sign);
-      setModalPeriod(period);
       setReading(null);
       setError(null);
       setLoading(true);
       setTimeout(() => modalScrollRef.current?.scrollTo({ y: 0, animated: false }), 0);
 
       try {
+        // Always fetch the shared generalized monthly reading (identical for every user of this sign).
         const result = await getHoroscopeReading(
           {
             sign: sign.id,
-            period,
-            day: period === 'daily' ? 'today' : undefined,
+            period: 'monthly',
             system,
             language,
           },
@@ -100,12 +94,27 @@ export function AllSignsSection() {
       <Text style={[styles.heading, { color: ink.primary }]}>
         {t.explore.allSignsTitle}
       </Text>
+      {system === 'vedic' ? (
+        <Text style={[styles.systemExplainer, { color: ink.muted }]}>
+          {language === 'hi'
+            ? 'वैदिक (लाहिरी) तारीखें पश्चिमी राशि से ~24 दिन अलग होती हैं — प्रोफ़ाइल से कभी भी बदलें।'
+            : language === 'bn'
+            ? 'বৈদিক (লাহিড়ী) তারিখ পশ্চিমা রাশি থেকে ~২৪ দিন আলাদা — প্রোফাইল থেকে বদলাতে পারবেন।'
+            : language === 'mr'
+            ? 'वैदिक (लाहिरी) तारखा पाश्चात्त्य राशीपेक्षा ~२४ दिवस वेगळ्या असतात — प्रोफाइलमधून बदला.'
+            : language === 'ta'
+            ? 'வேத (லாஹிரி) தேதிகள் மேற்கத்திய ராசிகளில் இருந்து ~24 நாட்கள் மாறுபடும் — சுயவிவரத்தில் மாற்றலாம்.'
+            : language === 'gu'
+            ? 'વૈદિક (લાહિરી) તારીખો પશ્ચિમી રાશિથી ~24 દિવસ અલગ હોય છે — પ્રોફાઇલમાંથી બદલો.'
+            : 'Sidereal (Lahiri) dates shift ~24 days from Western dates — switch anytime in Profile.'}
+        </Text>
+      ) : null}
       <View style={styles.grid}>
         {ORDERED_ZODIAC_SIGNS.map((sign) => (
           <Pressable
             key={sign.id}
             accessibilityRole="button"
-            accessibilityLabel={`Read today's horoscope for ${sign.name}`}
+            accessibilityLabel={`Read general monthly overview for ${sign.name}`}
             style={({ pressed }) => [
               styles.card,
               { backgroundColor: ink.surface, borderColor: ink.border },
@@ -127,6 +136,7 @@ export function AllSignsSection() {
         visible={selectedSign !== null}
         animationType="slide"
         transparent
+        accessibilityLabel={selectedSign ? `${selectedSign.name} monthly overview` : 'Zodiac reading'}
         onRequestClose={closeModal}
       >
         <View style={[styles.modalBackdrop, { backgroundColor: ink.backdrop }]}>
@@ -175,55 +185,26 @@ export function AllSignsSection() {
                 </Text>
               ) : null}
 
-              <View style={styles.modalTimeframeRow}>
-                {(
-                  [
-                    { period: 'daily', label: t.today.daily },
-                    { period: 'weekly', label: t.today.weekly },
-                    { period: 'monthly', label: t.today.monthly },
-                  ] as const
-                ).map((item) => {
-                  const active = modalPeriod === item.period;
-                  return (
-                    <Pressable
-                      key={item.period}
-                      accessibilityRole="button"
-                      accessibilityLabel={`Show ${item.label} horoscope`}
-                      accessibilityState={{ selected: active }}
-                      style={[
-                        styles.modalTimeframePill,
-                        { backgroundColor: ink.surface, borderColor: ink.border },
-                        active && {
-                          backgroundColor: theme.accentSoft,
-                          borderColor: theme.accent,
-                        },
-                      ]}
-                      onPress={() => {
-                        if (selectedSign && item.period !== modalPeriod) {
-                          void openSign(selectedSign, false, item.period);
-                        }
-                      }}
-                    >
-                      <Text
-                        style={[
-                          styles.modalTimeframeText,
-                          { color: ink.secondary },
-                          active && { color: theme.accent, fontWeight: '700' },
-                        ]}
-                      >
-                        {item.label}
-                      </Text>
-                    </Pressable>
-                  );
-                })}
-              </View>
+              {selectedSign ? (
+                <View
+                  style={[
+                    styles.generalBadge,
+                    { backgroundColor: theme.accentSoft, borderColor: theme.accentBorder },
+                  ]}
+                >
+                  <Ionicons name="calendar-outline" size={13} color={theme.accent} />
+                  <Text style={[styles.generalBadgeText, { color: theme.accent }]}>
+                    {t.today.monthly}
+                  </Text>
+                </View>
+              ) : null}
 
               <HoroscopeCard
                 reading={reading}
                 loading={loading}
                 error={error}
                 onRetry={() => {
-                  if (selectedSign) void openSign(selectedSign, true, modalPeriod);
+                  if (selectedSign) void openSign(selectedSign, true);
                 }}
               />
             </ScrollView>
@@ -244,6 +225,12 @@ const styles = StyleSheet.create({
     fontSize: 18,
     lineHeight: 24,
     letterSpacing: -0.1,
+  },
+  systemExplainer: {
+    fontFamily: FONTS.body,
+    fontSize: 12,
+    lineHeight: 17,
+    marginTop: -6,
   },
   grid: {
     flexDirection: 'row',
@@ -318,23 +305,20 @@ const styles = StyleSheet.create({
     color: COLORS.textSecondary,
     textAlign: 'center',
   },
-  modalTimeframeRow: {
+  generalBadge: {
     flexDirection: 'row',
-    gap: 8,
-  },
-  modalTimeframePill: {
-    flex: 1,
-    minHeight: 38,
-    borderRadius: 999,
-    borderWidth: 1,
-    borderColor: COLORS.border,
-    backgroundColor: COLORS.surface,
     alignItems: 'center',
     justifyContent: 'center',
+    gap: 6,
+    minHeight: 34,
+    paddingHorizontal: 14,
+    paddingVertical: 6,
+    borderRadius: 999,
+    borderWidth: 1,
+    alignSelf: 'center',
   },
-  modalTimeframeText: {
+  generalBadgeText: {
+    fontFamily: FONTS.bodyBold,
     fontSize: 12.5,
-    fontWeight: '600',
-    color: COLORS.textSecondary,
   },
 });

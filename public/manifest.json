@@ -1,8 +1,8 @@
 {
-  "name": "Daily Horoscope — Real Chart & Cosmic Vibes",
-  "short_name": "Horoscope",
+  "name": "AstroDrop — Vedic & Western Astrology",
+  "short_name": "AstroDrop",
   "start_url": "/",
   "display": "standalone",
-  "background_color": "#0B0E1E",
+  "background_color": "#09071A",
   "theme_color": "#F5C451"
 }

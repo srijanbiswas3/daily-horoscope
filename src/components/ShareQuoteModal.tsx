@@ -188,6 +188,7 @@ export function ShareQuoteModal({
       visible={visible}
       animationType="slide"
       presentationStyle="fullScreen"
+      accessibilityLabel="Share quote card"
       onRequestClose={handleClose}
     >
       <SafeAreaView style={styles.screen} edges={['top', 'bottom']}>

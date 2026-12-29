@@ -355,6 +355,7 @@ export function AppTourOverlay({
       visible={visible}
       transparent
       animationType="fade"
+      accessibilityLabel="AstroDrop guided tour"
       onRequestClose={onClose}
     >
       <View style={styles.root} pointerEvents="box-none">

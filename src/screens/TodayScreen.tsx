@@ -598,6 +598,12 @@ export function TodayScreen({
           onRetry={() => loadReading(true)}
           userName={profile.name}
           signName={sign.name}
+          whyThisBasis={
+            `${system === 'vedic' ? 'Vedic Sidereal (Lahiri)' : 'Western Tropical'} · Reading anchored to ${sign.name} (${sign.element}, ruled by ${sign.rulingPlanet})` +
+            (natalMoonSign ? ` · Moon in ${natalMoonSign}` : '') +
+            (system === 'vedic' && vedicSunName ? ` · Sun in ${vedicSunName}` : '') +
+            (hasBirthTime && rising ? ` · ${labels.risingLabel} in ${rising.sign}${risingIsExact ? '' : ' (approx.)'}` : ' · Add birth time in Profile for exact Rising/Lagna.')
+          }
         />
       </TourTarget>
 

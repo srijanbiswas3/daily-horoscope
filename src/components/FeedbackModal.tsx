@@ -100,7 +100,7 @@ export function FeedbackModal({
   };
 
   return (
-    <Modal visible={visible} animationType="slide" onRequestClose={onClose}>
+    <Modal visible={visible} animationType="slide" accessibilityLabel="Send feedback" onRequestClose={onClose}>
       <CosmicBackdrop>
         <View style={[styles.root, { paddingTop: topInset, paddingBottom: bottomInset }]}>
           <View style={styles.shell}>

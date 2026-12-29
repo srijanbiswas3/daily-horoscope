@@ -1,11 +1,7 @@
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { Ionicons } from '@expo/vector-icons';
-import React, { useCallback, useEffect, useRef, useState } from 'react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
 import {
-  Alert,
-  AppState,
-  Image,
-  Linking,
   Platform,
   Pressable,
   Share,
@@ -13,7 +9,6 @@ import {
   Text,
   View,
 } from 'react-native';
-import { AstrologyMeme, getDailyAstrologyMeme } from '../api/memeService';
 import { trackEvent } from '../services/analyticsService';
 import { updateDailyMemeWidget } from '../services/widgetService';
 import { COLORS, getThemeInk } from '../theme/colors';
@@ -21,17 +16,28 @@ import { FONTS } from '../theme/fonts';
 import { useCosmicTheme } from '../theme/ThemeContext';
 import { toLocalIsoDate } from '../utils/date';
 import { animateLayoutTransition } from '../utils/motion';
-import { shareRemoteImage } from '../utils/shareImage';
-import { ConstellationLoader } from './ConstellationLoader';
+import { getOriginalDailyMeme, OriginalMemeTemplate } from '../utils/originalMemes';
+import { shareViewAsImage } from '../utils/shareImage';
+import { BrandLogo } from './BrandLogo';
 import { LiquidGlassSurface } from './LiquidGlassSurface';
 import {
   CosmicPressable,
   RotatingChevron,
   SmoothCollapsible,
 } from './MotionPrimitives';
-import { Animated, Easing } from 'react-native';
 
 const MEME_COLLAPSED_KEY = 'astrodrop_meme_collapsed_v1';
+
+const POSTER_COLORS: Record<
+  OriginalMemeTemplate['palette'],
+  { bg: string; glow: string; border: string; accent: string }
+> = {
+  violet: { bg: '#171236', glow: '#7C3AED', border: 'rgba(167, 139, 250, 0.35)', accent: '#C4B5FD' },
+  gold: { bg: '#1B1528', glow: '#F59E0B', border: 'rgba(251, 191, 36, 0.38)', accent: '#FDE68A' },
+  teal: { bg: '#0D1E2E', glow: '#14B8A6', border: 'rgba(94, 234, 212, 0.35)', accent: '#99F6E4' },
+  rose: { bg: '#211126', glow: '#EC4899', border: 'rgba(244, 114, 182, 0.35)', accent: '#FBCFE8' },
+  indigo: { bg: '#101633', glow: '#6366F1', border: 'rgba(129, 140, 248, 0.35)', accent: '#C7D2FE' },
+};
 
 interface AstrologyMemeCardProps {
   signId: string;
@@ -46,20 +52,18 @@ export function AstrologyMemeCard({
 }: AstrologyMemeCardProps) {
   const { theme } = useCosmicTheme();
   const ink = getThemeInk(theme);
-  const [meme, setMeme] = useState<AstrologyMeme | null>(null);
-  const [loading, setLoading] = useState(true);
-  const [error, setError] = useState<string | null>(null);
-  const [copied, setCopied] = useState(false);
-  const [sharingImage, setSharingImage] = useState(false);
   const [collapsed, setCollapsed] = useState(false);
-  const [imageRatio, setImageRatio] = useState(1);
+  const [copied, setCopied] = useState(false);
+  const [sharing, setSharing] = useState(false);
+  const [offset, setOffset] = useState(0);
   const memeViewRef = useRef<React.ComponentRef<typeof View> | null>(null);
-  const lastLoadedDateRef = useRef<string>(toLocalIsoDate(new Date()));
-  const imgOpacity = useRef(new Animated.Value(0)).current;
+  const todayIso = toLocalIsoDate(new Date());
 
-  useEffect(() => {
-    imgOpacity.setValue(0);
-  }, [meme?.url, imgOpacity]);
+  const meme = useMemo(
+    () => getOriginalDailyMeme(signId, todayIso, offset),
+    [signId, todayIso, offset]
+  );
+  const palette = POSTER_COLORS[meme.palette];
 
   useEffect(() => {
     AsyncStorage.getItem(MEME_COLLAPSED_KEY)
@@ -68,6 +72,16 @@ export function AstrologyMemeCard({
       })
       .catch(() => {});
   }, []);
+
+  useEffect(() => {
+    void updateDailyMemeWidget({
+      title: `${meme.setup} ${meme.punchline}`,
+      signName,
+      subreddit: 'AstroDrop Originals',
+      author: rulingPlanet || 'AstroDrop',
+      imageUrl: '',
+    });
+  }, [meme.setup, meme.punchline, signName, rulingPlanet]);
 
   const toggleCollapsed = () => {
     animateLayoutTransition();
@@ -78,103 +92,21 @@ export function AstrologyMemeCard({
     });
   };
 
-  const loadMeme = useCallback(
-    async (forceRefresh = false) => {
-      setLoading(true);
-      setError(null);
-      try {
-        const picked = await getDailyAstrologyMeme({
-          signId,
-          signName,
-          rulingPlanet,
-          forceRefresh,
-        });
-        setMeme(picked);
-        if (picked) {
-          void updateDailyMemeWidget({
-            title: picked.title,
-            signName,
-            subreddit: picked.subreddit,
-            author: picked.author,
-            imageUrl: picked.url,
-          });
-        } else {
-          setError('No matching meme found today — check back tomorrow.');
-        }
-      } catch {
-        setError('Couldn’t load today’s meme. Check your connection.');
-      } finally {
-        setLoading(false);
-      }
-    },
-    [signId, signName, rulingPlanet]
-  );
-
-  useEffect(() => {
-    lastLoadedDateRef.current = toLocalIsoDate(new Date());
-    void loadMeme(false);
-  }, [loadMeme]);
-
-  useEffect(() => {
-    const sub = AppState.addEventListener('change', (nextState) => {
-      if (nextState === 'active') {
-        const currentIso = toLocalIsoDate(new Date());
-        if (currentIso !== lastLoadedDateRef.current) {
-          lastLoadedDateRef.current = currentIso;
-          void loadMeme(false);
-        }
-      }
-    });
-    return () => sub.remove();
-  }, [loadMeme]);
-
-  useEffect(() => {
-    if (!meme?.url) return;
-    let active = true;
-    Image.getSize(
-      meme.url,
-      (w, h) => {
-        if (active && w > 0 && h > 0) {
-          const ratio = w / h;
-          setImageRatio(Math.min(1.6, Math.max(0.68, ratio)));
-        }
-      },
-      () => {
-        if (active) setImageRatio(1);
-      }
-    );
-    return () => {
-      active = false;
-    };
-  }, [meme?.url]);
-
   const handleShare = async () => {
-    if (!meme || sharingImage) return;
+    if (sharing) return;
     trackEvent('share_tapped', { sign: signId, period: 'meme' });
-    setSharingImage(true);
+    setSharing(true);
     try {
-      const result = await shareRemoteImage(meme.url, meme.title, memeViewRef);
-      if (result.ok) return;
-
-      // On native, surface the real reason instead of silently sending plain text when user tapped "Share image".
-      if (Platform.OS !== 'web') {
-        Alert.alert(
-          'Could not share image',
-          result.error || 'Please try again in a moment.'
-        );
-        return;
-      }
+      const ok = await shareViewAsImage(memeViewRef, `AstroDrop · ${signName} Meme`);
+      if (ok) return;
+    } catch {
+      // Fall through to text share
     } finally {
-      setSharingImage(false);
+      setSharing(false);
     }
 
-    const message = `${meme.title}\n\n${meme.postLink}\n\n(Source: r/${meme.subreddit} · u/${meme.author})`;
-
-    if (
-      Platform.OS === 'web' &&
-      typeof navigator !== 'undefined' &&
-      navigator.clipboard
-    ) {
+    const message = `${meme.emoji} ${signName} Energy\n\n${meme.setup}\n${meme.punchline}\n\n— AstroDrop Originals`;
+    if (Platform.OS === 'web' && typeof navigator !== 'undefined' && navigator.clipboard) {
       try {
         await navigator.clipboard.writeText(message);
         setCopied(true);
@@ -220,21 +152,19 @@ export function AstrologyMemeCard({
         <View style={styles.headerLeft}>
           <Ionicons name="happy-outline" size={18} color={theme.accent} />
           <Text style={[styles.title, { color: ink.primary }]}>Daily Meme</Text>
-          {meme?.matchesSign ? (
-            <View
-              style={[
-                styles.matchPill,
-                {
-                  backgroundColor: theme.accentSoft,
-                  borderColor: theme.accentBorder,
-                },
-              ]}
-            >
-              <Text style={[styles.matchPillText, { color: theme.accent }]}>
-                {signName}
-              </Text>
-            </View>
-          ) : null}
+          <View
+            style={[
+              styles.matchPill,
+              {
+                backgroundColor: theme.accentSoft,
+                borderColor: theme.accentBorder,
+              },
+            ]}
+          >
+            <Text style={[styles.matchPillText, { color: theme.accent }]}>
+              {signName}
+            </Text>
+          </View>
         </View>
         <View style={[styles.dailyPill, { backgroundColor: ink.surfaceAlt, borderColor: ink.border }]}>
           <RotatingChevron expanded={!collapsed} color={ink.secondary} size={13} />
@@ -244,91 +174,76 @@ export function AstrologyMemeCard({
         </View>
       </CosmicPressable>
 
-      <SmoothCollapsible expanded={!collapsed} estimatedMaxHeight={620}>
-        {loading && !meme ? (
-          <View style={styles.stateBox}>
-          <ConstellationLoader size="small" color={theme.accent} />
-          <Text style={[styles.stateText, { color: ink.secondary }]}>Picking today’s meme for you...</Text>
-        </View>
-      ) : error && !meme ? (
-        <View style={styles.stateBox}>
-          <Text style={[styles.stateText, { color: ink.secondary }]}>{error}</Text>
-          <Pressable
-            accessibilityRole="button"
-            accessibilityLabel="Retry loading today's meme"
-            style={[styles.retryBtn, { backgroundColor: theme.accent }]}
-            onPress={() => void loadMeme(true)}
-          >
-            <Text style={[styles.retryText, { color: ink.btnInk }]}>Retry</Text>
-          </Pressable>
-        </View>
-      ) : meme ? (
-        <>
-          <Text style={[styles.memeTitle, { color: ink.primary }]}>{meme.title}</Text>
-
-          <View
-            ref={memeViewRef}
-            collapsable={false}
-            style={[
-              styles.imageFrame,
-              {
-                backgroundColor: ink.isLight ? ink.surfaceAlt : '#0B0820',
-                borderColor: ink.subtleBorder,
-              },
-            ]}
-          >
-            <Animated.Image
-              source={{ uri: meme.url }}
-              style={[styles.memeImage, { aspectRatio: imageRatio, opacity: imgOpacity }]}
-              resizeMode="contain"
-              accessibilityLabel={meme.title}
-              onLoad={() => {
-                Animated.timing(imgOpacity, {
-                  toValue: 1,
-                  duration: 380,
-                  easing: Easing.out(Easing.cubic),
-                  useNativeDriver: true,
-                }).start();
-              }}
-            />
+      <SmoothCollapsible expanded={!collapsed} estimatedMaxHeight={420}>
+        <View
+          ref={memeViewRef}
+          collapsable={false}
+          style={[
+            styles.poster,
+            { backgroundColor: palette.bg, borderColor: palette.border },
+          ]}
+        >
+          <View style={styles.posterTop}>
+            <View style={[styles.tagPill, { backgroundColor: 'rgba(255,255,255,0.08)' }]}>
+              <Text style={[styles.tagText, { color: palette.accent }]}>
+                {meme.tag}
+              </Text>
+            </View>
+            <Text style={styles.emojiHero}>{meme.emoji}</Text>
           </View>
 
-          <View style={styles.footerRow}>
-            <Pressable
-              accessibilityRole="link"
-              accessibilityLabel="Open original Reddit post"
-              style={styles.creditWrap}
-              onPress={() => void Linking.openURL(meme.postLink).catch(() => {})}
-            >
-              <Text style={[styles.creditText, { color: ink.muted }]} numberOfLines={1}>
-                Source: r/{meme.subreddit} · u/{meme.author}
-              </Text>
-            </Pressable>
+          <Text style={styles.setupText}>{meme.setup}</Text>
+          <Text style={[styles.punchlineText, { color: palette.accent }]}>
+            {meme.punchline}
+          </Text>
 
-            <View style={styles.footerActions}>
-              <Pressable
-                accessibilityRole="button"
-                accessibilityLabel="Share or save today's astrology meme image"
-                style={[
-                  styles.shareBtn,
-                  {
-                    borderColor: theme.accentBorder,
-                    backgroundColor: theme.accentSoft,
-                  },
-                ]}
-                disabled={sharingImage}
-                onPress={() => void handleShare()}
-              >
-                <Ionicons
-                  name={sharingImage ? 'hourglass-outline' : copied ? 'checkmark' : 'share-social-outline'}
-                  size={16}
-                  color={theme.accent}
-                />
-              </Pressable>
+          <View style={styles.posterFooter}>
+            <Text style={styles.footerTag}>{meme.footer}</Text>
+            <View style={styles.watermarkRow}>
+              <BrandLogo size={14} />
+              <Text style={styles.watermarkText}>AstroDrop Originals</Text>
             </View>
           </View>
-        </>
-      ) : null}
+        </View>
+
+        <View style={styles.footerRow}>
+          <Text style={[styles.creditText, { color: ink.muted }]}>
+            Original · {signName}{rulingPlanet ? ` · ${rulingPlanet}` : ''}
+          </Text>
+          <View style={styles.footerActions}>
+            <Pressable
+              accessibilityRole="button"
+              accessibilityLabel="Show another daily meme"
+              hitSlop={6}
+              style={[
+                styles.iconActionBtn,
+                { borderColor: ink.border, backgroundColor: ink.surfaceAlt },
+              ]}
+              onPress={() => {
+                animateLayoutTransition();
+                setOffset((prev) => prev + 1);
+              }}
+            >
+              <Ionicons name="refresh-outline" size={15} color={ink.secondary} />
+            </Pressable>
+            <Pressable
+              accessibilityRole="button"
+              accessibilityLabel="Share daily meme"
+              style={[
+                styles.iconActionBtn,
+                { borderColor: theme.accentBorder, backgroundColor: theme.accentSoft },
+              ]}
+              disabled={sharing}
+              onPress={() => void handleShare()}
+            >
+              <Ionicons
+                name={sharing ? 'hourglass-outline' : copied ? 'checkmark' : 'share-social-outline'}
+                size={15}
+                color={theme.accent}
+              />
+            </Pressable>
+          </View>
+        </View>
       </SmoothCollapsible>
     </LiquidGlassSurface>
   );
@@ -375,88 +290,99 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     gap: 4,
     borderWidth: 1,
-    borderColor: COLORS.border,
     borderRadius: 999,
     paddingHorizontal: 9,
     paddingVertical: 4,
-    backgroundColor: COLORS.surfaceAlt,
   },
   dailyPillText: {
     fontSize: 11,
     fontWeight: '600',
-    color: COLORS.textMuted,
   },
-  stateBox: {
-    minHeight: 160,
+  poster: {
+    borderRadius: 16,
+    borderWidth: 1,
+    padding: 18,
+    gap: 12,
+  },
+  posterTop: {
+    flexDirection: 'row',
     alignItems: 'center',
-    justifyContent: 'center',
-    gap: 10,
+    justifyContent: 'space-between',
+    gap: 8,
   },
-  stateText: {
-    fontSize: 13,
-    color: COLORS.textSecondary,
-    textAlign: 'center',
-  },
-  retryBtn: {
+  tagPill: {
+    paddingHorizontal: 10,
+    paddingVertical: 4,
     borderRadius: 999,
-    paddingHorizontal: 16,
-    paddingVertical: 8,
   },
-  retryText: {
-    fontSize: 13,
-    fontWeight: '700',
+  tagText: {
+    fontFamily: FONTS.bodyBold,
+    fontSize: 10.5,
+    letterSpacing: 0.6,
   },
-  memeTitle: {
+  emojiHero: {
+    fontSize: 24,
+  },
+  setupText: {
+    fontFamily: FONTS.bodyMedium,
+    fontSize: 15,
+    lineHeight: 22,
+    color: '#F8FAFC',
+  },
+  punchlineText: {
+    fontFamily: FONTS.display,
+    fontSize: 18.5,
+    lineHeight: 25,
+  },
+  posterFooter: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    flexWrap: 'wrap',
+    gap: 8,
+    paddingTop: 10,
+    borderTopWidth: StyleSheet.hairlineWidth,
+    borderTopColor: 'rgba(255,255,255,0.12)',
+  },
+  footerTag: {
+    fontFamily: FONTS.bodyMedium,
+    fontSize: 11.5,
+    color: 'rgba(241,245,249,0.72)',
+    fontStyle: 'italic',
+  },
+  watermarkRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 5,
+  },
+  watermarkText: {
     fontFamily: FONTS.bodySemiBold,
-    fontSize: 14,
-    lineHeight: 20,
-    color: COLORS.textPrimary,
-  },
-  imageFrame: {
-    width: '100%',
-    borderRadius: 14,
-    overflow: 'hidden',
-    backgroundColor: '#0B0820',
-  },
-  memeImage: {
-    width: '100%',
-    maxHeight: 420,
+    fontSize: 11,
+    color: 'rgba(248,250,252,0.78)',
   },
   footerRow: {
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
     gap: 10,
-  },
-  creditWrap: {
-    flex: 1,
+    marginTop: 10,
   },
   creditText: {
+    fontFamily: FONTS.body,
     fontSize: 11.5,
-    color: COLORS.textMuted,
-    textDecorationLine: 'underline',
+    flex: 1,
   },
   footerActions: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 10,
+    gap: 8,
   },
-  dailyMetaText: {
-    fontSize: 11,
-    fontWeight: '600',
-    color: COLORS.textMuted,
-  },
-  shareBtn: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 5,
+  iconActionBtn: {
+    width: 34,
+    height: 34,
+    borderRadius: 17,
     borderWidth: 1,
-    borderRadius: 999,
-    paddingHorizontal: 12,
-    paddingVertical: 6,
-  },
-  shareText: {
-    fontSize: 12,
-    fontWeight: '700',
+    alignItems: 'center',
+    justifyContent: 'center',
   },
 });

@@ -1,11 +1,6 @@
 import { Ionicons } from '@expo/vector-icons';
-import React, { useCallback, useEffect, useRef, useState } from 'react';
+import React, { useMemo, useRef, useState } from 'react';
 import {
-  Alert,
-  Animated,
-  Easing,
-  Image,
-  Linking,
   Platform,
   Pressable,
   Share,
@@ -13,23 +8,35 @@ import {
   Text,
   View,
 } from 'react-native';
-import {
-  AstrologyMeme,
-  CompatibilityMemeCategory,
-  getCompatibilityMeme,
-} from '../api/memeService';
 import { useLanguage } from '../context/LanguageContext';
 import { COLORS, getThemeInk } from '../theme/colors';
+import { FONTS } from '../theme/fonts';
 import { useCosmicTheme } from '../theme/ThemeContext';
 import { animateLayoutTransition } from '../utils/motion';
-import { shareRemoteImage } from '../utils/shareImage';
-import { ConstellationLoader } from './ConstellationLoader';
-import { CosmicPressable, SmoothCollapsible } from './MotionPrimitives';
+import {
+  CompatMemeCategory,
+  getOriginalCompatMeme,
+  OriginalMemeTemplate,
+} from '../utils/originalMemes';
+import { shareViewAsImage } from '../utils/shareImage';
+import { BrandLogo } from './BrandLogo';
+import { SmoothCollapsible } from './MotionPrimitives';
 
 interface CompatibilityMemeCardProps {
-  category: CompatibilityMemeCategory;
+  category: CompatMemeCategory;
   pairKey: string;
 }
+
+const POSTER_COLORS: Record<
+  OriginalMemeTemplate['palette'],
+  { bg: string; border: string; accent: string }
+> = {
+  violet: { bg: '#171236', border: 'rgba(167, 139, 250, 0.35)', accent: '#C4B5FD' },
+  gold: { bg: '#1B1528', border: 'rgba(251, 191, 36, 0.38)', accent: '#FDE68A' },
+  teal: { bg: '#0D1E2E', border: 'rgba(94, 234, 212, 0.35)', accent: '#99F6E4' },
+  rose: { bg: '#211126', border: 'rgba(244, 114, 182, 0.35)', accent: '#FBCFE8' },
+  indigo: { bg: '#101633', border: 'rgba(129, 140, 248, 0.35)', accent: '#C7D2FE' },
+};
 
 const LABELS = {
   en: {
@@ -109,74 +116,35 @@ export function CompatibilityMemeCard({
   const { language } = useLanguage();
   const t = LABELS[language] ?? LABELS.en;
 
-  const [meme, setMeme] = useState<AstrologyMeme | null>(null);
-  const [loading, setLoading] = useState(true);
   const [collapsed, setCollapsed] = useState(false);
   const [sharing, setSharing] = useState(false);
-  const [imageRatio, setImageRatio] = useState(1.1);
+  const [offset, setOffset] = useState(0);
   const imgWrapRef = useRef<React.ComponentRef<typeof View> | null>(null);
-  const imgOpacity = useRef(new Animated.Value(0)).current;
 
-  useEffect(() => {
-    imgOpacity.setValue(0);
-  }, [meme?.url, imgOpacity]);
-
-  const load = useCallback(
-    async (forceRefresh = false) => {
-      setLoading(true);
-      try {
-        const picked = await getCompatibilityMeme({
-          category,
-          pairKey,
-          forceRefresh,
-        });
-        setMeme(picked);
-      } catch {
-        setMeme(null);
-      } finally {
-        setLoading(false);
-      }
-    },
-    [category, pairKey]
+  const meme = useMemo(
+    () => getOriginalCompatMeme(category, pairKey, offset),
+    [category, pairKey, offset]
   );
-
-  useEffect(() => {
-    void load(false);
-  }, [load]);
-
-  useEffect(() => {
-    if (!meme?.url) return;
-    let active = true;
-    Image.getSize(
-      meme.url,
-      (w, h) => {
-        if (active && w > 0 && h > 0) {
-          setImageRatio(Math.min(1.6, Math.max(0.7, w / h)));
-        }
-      },
-      () => {}
-    );
-    return () => {
-      active = false;
-    };
-  }, [meme?.url]);
+  const palette = POSTER_COLORS[meme.palette];
 
   const handleShare = async () => {
-    if (!meme || sharing) return;
+    if (sharing) return;
     setSharing(true);
     try {
-      const result = await shareRemoteImage(meme.url, t[category], imgWrapRef);
-      if (!result.ok && Platform.OS !== 'web') {
-        Alert.alert('Couldn’t share meme image', result.error || 'Try again in a moment.');
-      } else if (!result.ok && Platform.OS === 'web') {
-        await Share.share({ message: `${meme.title}\n${meme.url}` }).catch(() => {});
-      }
+      const ok = await shareViewAsImage(imgWrapRef, t[category]);
+      if (ok) return;
+    } catch {
+      // Fallback below
     } finally {
       setSharing(false);
     }
+    const message = `${meme.emoji} ${t[category]}\n\n${meme.setup}\n${meme.punchline}\n\n— AstroDrop Originals`;
+    if (Platform.OS === 'web' && typeof navigator !== 'undefined' && navigator.clipboard) {
+      await navigator.clipboard.writeText(message).catch(() => {});
+      return;
+    }
+    await Share.share({ message }).catch(() => {});
   };
-
-  if (!loading && !meme) return null;
 
   return (
     <View style={[styles.wrap, { borderTopColor: ink.subtleBorder }]}>
@@ -194,12 +162,15 @@ export function CompatibilityMemeCard({
           <Text style={[styles.title, { color: ink.primary }]}>{t[category]}</Text>
         </Pressable>
         <View style={styles.headerActions}>
-          {!collapsed && meme ? (
+          {!collapsed ? (
             <Pressable
               accessibilityRole="button"
               accessibilityLabel={t.newMeme}
               hitSlop={6}
-              onPress={() => void load(true)}
+              onPress={() => {
+                animateLayoutTransition();
+                setOffset((prev) => prev + 1);
+              }}
             >
               <Ionicons name="refresh-outline" size={15} color={theme.accent} />
             </Pressable>
@@ -208,9 +179,9 @@ export function CompatibilityMemeCard({
             accessibilityRole="button"
             accessibilityLabel={collapsed ? t.show : t.hide}
             onPress={() => {
-            animateLayoutTransition();
-            setCollapsed((prev) => !prev);
-          }}
+              animateLayoutTransition();
+              setCollapsed((prev) => !prev);
+            }}
           >
             <Text style={[styles.toggleText, { color: theme.accent }]}>
               {collapsed ? t.show : t.hide}
@@ -219,46 +190,37 @@ export function CompatibilityMemeCard({
         </View>
       </View>
 
-      <SmoothCollapsible expanded={!collapsed} estimatedMaxHeight={580}>
-      {loading ? (
-        <View style={styles.loadingRow}>
-          <ConstellationLoader size="small" color={theme.accent} />
-        </View>
-      ) : meme ? (
+      <SmoothCollapsible expanded={!collapsed} estimatedMaxHeight={360}>
         <View style={styles.body}>
-          <Text style={[styles.caption, { color: ink.secondary }]} numberOfLines={2}>
-            {meme.title}
-          </Text>
           <View
             ref={imgWrapRef}
             collapsable={false}
             style={[
-              styles.imageFrame,
-              { backgroundColor: ink.isLight ? ink.surfaceAlt : '#0B0820' },
+              styles.poster,
+              { backgroundColor: palette.bg, borderColor: palette.border },
             ]}
           >
-            <Animated.Image
-              source={{ uri: meme.url }}
-              style={[styles.image, { aspectRatio: imageRatio, opacity: imgOpacity }]}
-              resizeMode="contain"
-              onLoad={() => {
-                Animated.timing(imgOpacity, {
-                  toValue: 1,
-                  duration: 380,
-                  easing: Easing.out(Easing.cubic),
-                  useNativeDriver: true,
-                }).start();
-              }}
-            />
+            <View style={styles.posterTop}>
+              <Text style={[styles.tagText, { color: palette.accent }]}>{meme.tag}</Text>
+              <Text style={styles.emojiHero}>{meme.emoji}</Text>
+            </View>
+            <Text style={styles.setupText}>{meme.setup}</Text>
+            <Text style={[styles.punchlineText, { color: palette.accent }]}>
+              {meme.punchline}
+            </Text>
+            <View style={styles.posterFooter}>
+              <Text style={styles.footerTag}>{meme.footer}</Text>
+              <View style={styles.watermarkRow}>
+                <BrandLogo size={13} />
+                <Text style={styles.watermarkText}>AstroDrop Originals</Text>
+              </View>
+            </View>
           </View>
+
           <View style={styles.footerRow}>
-            <Pressable
-              accessibilityRole="link"
-              accessibilityLabel={`View source post on r/${meme.subreddit}`}
-              onPress={() => Linking.openURL(meme.postLink).catch(() => {})}
-            >
-              <Text style={[styles.creditText, { color: ink.muted }]}>{`Source: r/${meme.subreddit} · u/${meme.author}`}</Text>
-            </Pressable>
+            <Text style={[styles.creditText, { color: ink.muted }]}>
+              AstroDrop Originals
+            </Text>
             <Pressable
               accessibilityRole="button"
               accessibilityLabel={t.share}
@@ -277,7 +239,6 @@ export function CompatibilityMemeCard({
             </Pressable>
           </View>
         </View>
-      ) : null}
       </SmoothCollapsible>
     </View>
   );
@@ -286,7 +247,6 @@ export function CompatibilityMemeCard({
 const styles = StyleSheet.create({
   wrap: {
     borderTopWidth: StyleSheet.hairlineWidth,
-    borderTopColor: 'rgba(255,255,255,0.12)',
     paddingTop: 14,
     marginTop: 4,
     gap: 10,
@@ -316,48 +276,79 @@ const styles = StyleSheet.create({
     fontSize: 12,
     fontWeight: '700',
   },
-  loadingRow: {
-    paddingVertical: 18,
-    alignItems: 'center',
-  },
   body: {
     gap: 8,
   },
-  caption: {
-    fontSize: 12.5,
-    lineHeight: 18,
-    color: COLORS.textSecondary,
+  poster: {
+    borderRadius: 14,
+    borderWidth: 1,
+    padding: 15,
+    gap: 10,
   },
-  imageFrame: {
-    borderRadius: 12,
-    overflow: 'hidden',
-    backgroundColor: '#0B0820',
+  posterTop: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
   },
-  image: {
-    width: '100%',
+  tagText: {
+    fontFamily: FONTS.bodyBold,
+    fontSize: 10,
+    letterSpacing: 0.6,
+  },
+  emojiHero: {
+    fontSize: 20,
+  },
+  setupText: {
+    fontFamily: FONTS.bodyMedium,
+    fontSize: 13.5,
+    lineHeight: 19.5,
+    color: '#F8FAFC',
+  },
+  punchlineText: {
+    fontFamily: FONTS.display,
+    fontSize: 16,
+    lineHeight: 22,
+  },
+  posterFooter: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    flexWrap: 'wrap',
+    gap: 6,
+    paddingTop: 8,
+    borderTopWidth: StyleSheet.hairlineWidth,
+    borderTopColor: 'rgba(255,255,255,0.12)',
+  },
+  footerTag: {
+    fontFamily: FONTS.bodyMedium,
+    fontSize: 11,
+    color: 'rgba(241,245,249,0.7)',
+    fontStyle: 'italic',
+  },
+  watermarkRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 4,
+  },
+  watermarkText: {
+    fontFamily: FONTS.bodySemiBold,
+    fontSize: 10.5,
+    color: 'rgba(248,250,252,0.76)',
   },
   footerRow: {
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
-    gap: 8,
   },
   creditText: {
     fontSize: 11,
-    color: COLORS.textMuted,
-    textDecorationLine: 'underline',
   },
   shareBtn: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 5,
-    paddingHorizontal: 10,
-    paddingVertical: 5,
-    borderRadius: 999,
+    width: 32,
+    height: 32,
+    borderRadius: 16,
     borderWidth: 1,
-  },
-  shareText: {
-    fontSize: 11.5,
-    fontWeight: '700',
+    alignItems: 'center',
+    justifyContent: 'center',
   },
 });

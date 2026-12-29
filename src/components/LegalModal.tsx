@@ -42,6 +42,7 @@ export function LegalModal({
     <Modal
       visible={visible}
       animationType="slide"
+      accessibilityLabel="Legal and Privacy Policy"
       onRequestClose={onClose}
     >
       <CosmicBackdrop>

@@ -353,6 +353,12 @@ export function CosmicTokenBadge({
     }
   };
 
+  const expandedLabelSize = Math.max(10.5, Math.min(15, fontSize - 1));
+  const expandedMaxWidth = Math.max(
+    140,
+    Math.ceil(label.length * expandedLabelSize * 0.72) + 24
+  );
+
   return (
     <Pressable
       accessibilityRole="button"
@@ -395,7 +401,7 @@ export function CosmicTokenBadge({
             opacity: labelAnim,
             maxWidth: labelAnim.interpolate({
               inputRange: [0, 1],
-              outputRange: [0, 118],
+              outputRange: [0, expandedMaxWidth],
             }),
             marginLeft: labelAnim.interpolate({
               inputRange: [0, 1],
@@ -407,7 +413,8 @@ export function CosmicTokenBadge({
             numberOfLines={1}
             style={[
               tokenBadgeStyles.labelText,
-              { color: textColor ?? color, fontSize: Math.max(10.5, fontSize - 1) },
+              { color: textColor ?? color, fontSize: expandedLabelSize },
+              Platform.OS === 'web' && ({ whiteSpace: 'nowrap' } as object),
             ]}
           >
             {label}

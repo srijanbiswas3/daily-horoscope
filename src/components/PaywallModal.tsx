@@ -294,6 +294,7 @@ export function PaywallModal({
         visible
         transparent
         animationType="fade"
+        accessibilityLabel="Checkout preview"
         onRequestClose={() => {
           setCheckout(null);
           setGatewayNotice(null);
@@ -546,6 +547,7 @@ export function PaywallModal({
           visible={visible}
           transparent
           animationType="fade"
+          accessibilityLabel="Buy Cosmic Tokens"
           onRequestClose={handleClose}
         >
           <View style={[styles.popupBackdrop, { backgroundColor: ink.backdrop }]}>
@@ -648,7 +650,7 @@ export function PaywallModal({
   }
 
   return (
-    <Modal visible={visible} animationType="slide" onRequestClose={handleClose}>
+    <Modal visible={visible} animationType="slide" accessibilityLabel="AstroDrop Cosmic Store" onRequestClose={handleClose}>
       <CosmicBackdrop>
         <View style={[styles.root, { paddingTop: topInset, paddingBottom: bottomInset }]}>
           <View style={styles.shell}>

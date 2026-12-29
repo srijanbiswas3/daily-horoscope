@@ -1251,6 +1251,7 @@ export function ProfileScreen({
         visible={pendingDobConfirmName !== null}
         transparent
         animationType="fade"
+        accessibilityLabel="Confirm birthday change"
         onRequestClose={() => setPendingDobConfirmName(null)}
       >
         <View style={[styles.dobConfirmBackdrop, { backgroundColor: ink.backdrop }]}>

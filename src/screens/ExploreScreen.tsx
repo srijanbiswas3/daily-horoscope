@@ -1,3 +1,4 @@
+import AsyncStorage from '@react-native-async-storage/async-storage';
 import { Ionicons } from '@expo/vector-icons';
 import React, { useEffect, useMemo, useState } from 'react';
 import {
@@ -50,7 +51,10 @@ import {
 } from '../utils/relationshipContext';
 import { getContextDetails, getContextScore } from '../utils/relationshipDetails';
 import { animateLayoutTransition } from '../utils/motion';
+import { toLocalIsoDate } from '../utils/date';
 import { ORDERED_ZODIAC_SIGNS, ZodiacSignId } from '../utils/zodiac';
+
+const FREE_GUEST_COMPAT_KEY = 'astrodrop_free_compat_day_v1';
 
 // Keep the 6-card cross-bond grid dormant in UI while keeping `compatibility.bondScores`
 // computed for context-specific scoring via `getContextScore()`.
@@ -84,6 +88,8 @@ export function ExploreScreen({
   const { language, t } = useLanguage();
   const labels = getAstrologyLabels(language);
   const [unlockedPairs, setUnlockedPairs] = useState<string[]>([]);
+  const [freeCompatDayUsed, setFreeCompatDayUsed] = useState<string | null>(null);
+  const [freeCompatPair, setFreeCompatPair] = useState<string | null>(null);
   const [checkingMatch, setCheckingMatch] = useState(false);
   const [revealedKey, setRevealedKey] = useState<string | null>(null);
   const [compatMode, setCompatMode] = useState<'zodiac' | 'mulank' | 'kundli'>('zodiac');
@@ -126,7 +132,12 @@ export function ExploreScreen({
       : compatMode === 'kundli'
       ? `kundli:${dobA}|${dobB}`
       : `mulank:${mulankAInfo.number}|${mulankBInfo.number}`;
-  const isCurrentPairUnlocked = isPremium || unlockedPairs.includes(currentPairKey);
+  const todayIso = toLocalIsoDate(new Date());
+  const hasDailyFreeReveal = !isPremium && freeCompatDayUsed !== todayIso;
+  const isCurrentPairUnlocked =
+    isPremium ||
+    unlockedPairs.includes(currentPairKey) ||
+    (freeCompatDayUsed === todayIso && freeCompatPair === currentPairKey);
   const relStrings = getRelationshipStrings(language);
   const baseActiveScore =
     compatMode === 'kundli' && kundliMatch ? kundliMatch.percentage : compatibility.score;
@@ -206,6 +217,16 @@ export function ExploreScreen({
     if (isPremium) return;
     loadUnlockedTargets('compatibility_match', userId, 24)
       .then((list) => setUnlockedPairs(list))
+      .catch(() => { });
+    AsyncStorage.getItem(FREE_GUEST_COMPAT_KEY)
+      .then((raw) => {
+        if (!raw) return;
+        const parsed = JSON.parse(raw) as { date?: string; pairKey?: string };
+        if (parsed?.date === toLocalIsoDate(new Date())) {
+          setFreeCompatDayUsed(parsed.date);
+          setFreeCompatPair(parsed.pairKey ?? null);
+        }
+      })
       .catch(() => { });
   }, [userId, isPremium]);
 
@@ -1132,6 +1153,16 @@ export function ExploreScreen({
                     setRevealedKey(activeSelectionKey);
                     return;
                   }
+                  if (hasDailyFreeReveal) {
+                    setFreeCompatDayUsed(todayIso);
+                    setFreeCompatPair(currentPairKey);
+                    setRevealedKey(activeSelectionKey);
+                    AsyncStorage.setItem(
+                      FREE_GUEST_COMPAT_KEY,
+                      JSON.stringify({ date: todayIso, pairKey: currentPairKey })
+                    ).catch(() => {});
+                    return;
+                  }
                   if (!onSpendToken || tokensBalance < 5) {
                     onOpenUpgrade();
                     return;
@@ -1152,7 +1183,7 @@ export function ExploreScreen({
                   }
                 }}
               >
-                {isCurrentPairUnlocked ? (
+                {isCurrentPairUnlocked || hasDailyFreeReveal ? (
                   <Ionicons
                     name="sparkles"
                     size={15}
@@ -1172,17 +1203,29 @@ export function ExploreScreen({
                             ? `Find ${system === 'western' ? 'birth number' : 'Mulank'} compatibility`
                             : 'Find Kundli compatibility'
                         : t.explore.checkMatch
-                      : tokensBalance >= 5
-                        ? `${
-                            language === 'en'
-                              ? compatMode === 'zodiac'
-                                ? `See ${relStrings.types[effectiveRelType].toLowerCase()} match`
-                                : compatMode === 'mulank'
-                                  ? `See ${system === 'western' ? 'birth number' : 'Mulank'} match`
-                                  : 'See Kundli match'
-                              : t.explore.checkMatch
-                          } · 5/${tokensBalance}`
-                        : `${t.chart.needTokensPrefix} (${tokensBalance})`}
+                      : hasDailyFreeReveal
+                        ? language === 'hi'
+                          ? 'आज की 1 मुफ्त मिलान रिपोर्ट देखें'
+                          : language === 'bn'
+                          ? 'আজকের ১টি ফ্রি মিলন দেখুন'
+                          : language === 'mr'
+                          ? 'आजची १ मोफत जुळवणी पहा'
+                          : language === 'ta'
+                          ? 'இன்றைய 1 இலவச பொருத்தம் காண்க'
+                          : language === 'gu'
+                          ? 'આજનું 1 મફત મિલન જુઓ'
+                          : 'Try 1 free match today'
+                        : tokensBalance >= 5
+                          ? `${
+                              language === 'en'
+                                ? compatMode === 'zodiac'
+                                  ? `See ${relStrings.types[effectiveRelType].toLowerCase()} match`
+                                  : compatMode === 'mulank'
+                                    ? `See ${system === 'western' ? 'birth number' : 'Mulank'} match`
+                                    : 'See Kundli match'
+                                : t.explore.checkMatch
+                            } · 5/${tokensBalance}`
+                          : `${t.chart.needTokensPrefix} (${tokensBalance})`}
                 </Text>
               </CosmicPressable>
               {!isCurrentPairUnlocked ? (

@@ -204,6 +204,7 @@ export function ShareCompatibilityModal({
       visible={visible}
       animationType="slide"
       presentationStyle="fullScreen"
+      accessibilityLabel="Share compatibility card"
       onRequestClose={handleClose}
     >
       <SafeAreaView style={styles.screen} edges={['top', 'bottom']}>

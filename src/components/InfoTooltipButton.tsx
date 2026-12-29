@@ -33,6 +33,7 @@ export function InfoTooltipButton({ title, message, size = 16 }: InfoTooltipButt
         visible={open}
         transparent
         animationType="fade"
+        accessibilityLabel="Info details"
         onRequestClose={() => setOpen(false)}
       >
         <Pressable style={styles.backdrop} onPress={() => setOpen(false)}>

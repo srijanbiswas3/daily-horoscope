@@ -42,6 +42,7 @@ interface HoroscopeCardProps {
   onRetry: () => void;
   userName?: string | null;
   signName?: string | null;
+  whyThisBasis?: string | null;
 }
 
 function SkeletonBar({ widthPct, color }: { widthPct: `${number}%`; color: string }) {
@@ -57,6 +58,7 @@ export function HoroscopeCard({
   onRetry,
   userName,
   signName,
+  whyThisBasis,
 }: HoroscopeCardProps) {
   const { language, t } = useLanguage();
   const { theme } = useCosmicTheme();
@@ -64,6 +66,7 @@ export function HoroscopeCard({
   const fadeAnim = useRef(new Animated.Value(0)).current;
   const slideAnim = useRef(new Animated.Value(8)).current;
   const [vibeExpanded, setVibeExpanded] = useState(false);
+  const [whyOpen, setWhyOpen] = useState(false);
 
   useEffect(() => {
     setVibeExpanded(false);
@@ -455,6 +458,34 @@ export function HoroscopeCard({
           <Text style={[styles.luckySourceNote, { color: ink.muted }]}>
             {luckyInfo.sourceNote}
           </Text>
+        </View>
+      ) : null}
+
+      {whyThisBasis ? (
+        <View style={[styles.whyWrap, { borderTopColor: ink.subtleBorder }]}>
+          <Pressable
+            accessibilityRole="button"
+            accessibilityState={{ expanded: whyOpen }}
+            accessibilityLabel="Why this reading for you"
+            style={styles.whyToggle}
+            onPress={() => {
+              animateLayoutTransition();
+              setWhyOpen((prev) => !prev);
+            }}
+          >
+            <View style={styles.whyToggleLeft}>
+              <Ionicons name="analytics-outline" size={13} color={theme.accent} />
+              <Text style={[styles.whyTitle, { color: theme.accent }]}>
+                Why this for you
+              </Text>
+            </View>
+            <RotatingChevron expanded={whyOpen} color={theme.accent} size={13} />
+          </Pressable>
+          {whyOpen ? (
+            <Text style={[styles.whyText, { color: ink.secondary }]}>
+              {whyThisBasis}
+            </Text>
+          ) : null}
         </View>
       ) : null}
       </LiquidGlassSurface>
@@ -863,5 +894,30 @@ const styles = StyleSheet.create({
     fontSize: 14,
     fontWeight: '700',
     color: COLORS.bg,
+  },
+  whyWrap: {
+    marginTop: 8,
+    paddingTop: 10,
+    borderTopWidth: StyleSheet.hairlineWidth,
+    gap: 6,
+  },
+  whyToggle: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+  },
+  whyToggleLeft: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 6,
+  },
+  whyTitle: {
+    fontFamily: FONTS.bodySemiBold,
+    fontSize: 12,
+  },
+  whyText: {
+    fontFamily: FONTS.body,
+    fontSize: 12,
+    lineHeight: 17.5,
   },
 });

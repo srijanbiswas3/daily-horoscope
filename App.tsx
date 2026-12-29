@@ -816,6 +816,7 @@ export default function App() {
           <Modal
             visible={showOnboardingModal}
             animationType="slide"
+            accessibilityLabel="Birth details setup"
             onRequestClose={closeOnboardingModal}
           >
             <CosmicBackdrop>
@@ -837,6 +838,7 @@ export default function App() {
           <Modal
             visible={showAuthModal}
             animationType="slide"
+            accessibilityLabel="Sign in or create account"
             onRequestClose={() => {
               setShowAuthModal(false);
               setPendingPaywallAfterAuth(false);

@@ -1,3 +1,5 @@
+import { Platform } from 'react-native';
+
 export interface GeocodedPlace {
   id: number;
   label: string;
@@ -77,51 +79,51 @@ export async function searchBirthPlaces(
   const trimmed = query.trim();
   if (trimmed.length < 2) return [];
 
-  // 1. Primary: Photon (Komoot / OpenStreetMap — free for commercial use with OSM attribution)
-  try {
-    const url = `https://photon.komoot.io/api/?q=${encodeURIComponent(
-      trimmed
-    )}&limit=6&lang=en`;
-    const response = await fetchWithTimeout(url, { Accept: 'application/json' }, 7000);
-    if (response.ok) {
-      const json = (await response.json()) as PhotonResponse;
-      const seen = new Set<string>();
-      const mapped = (json.features ?? [])
-        .map((feat, idx) => {
-          const coords = feat.geometry?.coordinates;
-          const props = feat.properties;
-          if (!coords || coords.length < 2 || !props?.name) return null;
-          const parts = [props.name, props.state, props.country].filter(Boolean);
-          const label = parts.join(', ');
-          if (!label || seen.has(label)) return null;
-          seen.add(label);
-          return {
-            id: props.osm_id ?? idx + 1,
-            label,
-            latitude: coords[1],
-            longitude: coords[0],
-          };
-        })
-        .filter((p): p is GeocodedPlace => Boolean(p && Number.isFinite(p.latitude) && Number.isFinite(p.longitude)));
-      if (mapped.length > 0) return mapped;
+  // 1. On native mobile, Photon is fast with clean OSM attribution.
+  //    On web, Photon blocks browser origins via CORS, so skip straight to Nominatim to prevent console errors.
+  if (Platform.OS !== 'web') {
+    try {
+      const url = `https://photon.komoot.io/api/?q=${encodeURIComponent(
+        trimmed
+      )}&limit=6&lang=en`;
+      const response = await fetchWithTimeout(url, { Accept: 'application/json' }, 7000);
+      if (response.ok) {
+        const json = (await response.json()) as PhotonResponse;
+        const seen = new Set<string>();
+        const mapped = (json.features ?? [])
+          .map((feat, idx) => {
+            const coords = feat.geometry?.coordinates;
+            const props = feat.properties;
+            if (!coords || coords.length < 2 || !props?.name) return null;
+            const parts = [props.name, props.state, props.country].filter(Boolean);
+            const label = parts.join(', ');
+            if (!label || seen.has(label)) return null;
+            seen.add(label);
+            return {
+              id: props.osm_id ?? idx + 1,
+              label,
+              latitude: coords[1],
+              longitude: coords[0],
+            };
+          })
+          .filter((p): p is GeocodedPlace => Boolean(p && Number.isFinite(p.latitude) && Number.isFinite(p.longitude)));
+        if (mapped.length > 0) return mapped;
+      }
+    } catch {
+      // Fall through to secondary provider
     }
-  } catch {
-    // Fall through to secondary provider
   }
 
-  // 2. Fallback: OpenStreetMap Nominatim
+  // 2. OpenStreetMap Nominatim (primary on web, fallback on native)
   try {
     const nomUrl = `https://nominatim.openstreetmap.org/search?format=json&limit=6&q=${encodeURIComponent(
       trimmed
     )}`;
-    const nomRes = await fetchWithTimeout(
-      nomUrl,
-      {
-        Accept: 'application/json',
-        'User-Agent': 'AstroDrop/1.0 (mailto:orbitworks.co@gmail.com)',
-      },
-      7000
-    );
+    const nomHeaders: Record<string, string> = { Accept: 'application/json' };
+    if (Platform.OS !== 'web') {
+      nomHeaders['User-Agent'] = 'AstroDrop/1.0 (mailto:orbitworks.co@gmail.com)';
+    }
+    const nomRes = await fetchWithTimeout(nomUrl, nomHeaders, 7000);
     if (nomRes.ok) {
       const nomJson = (await nomRes.json()) as NominatimItem[];
       const mapped = (nomJson ?? [])

@@ -184,6 +184,7 @@ export function ShareReadingModal({
       visible={visible}
       animationType="slide"
       presentationStyle="fullScreen"
+      accessibilityLabel="Share reading card"
       onRequestClose={handleClose}
     >
       <SafeAreaView style={styles.screen} edges={['top', 'bottom']}>

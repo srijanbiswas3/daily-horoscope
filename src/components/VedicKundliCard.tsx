@@ -1257,7 +1257,7 @@ export function VedicKundliCard({
             <Text style={[styles.subtitle, { color: ink.secondary }]}>
               {system === 'vedic'
                 ? activeVargaMeta.id === 'D1'
-                  ? `${insights.chartBasis === 'lagna' && insights.lagnaSign ? `Lagna: ${insights.lagnaSign} · ` : 'Chandra Kundli · '}${labels.rashiLabel}: ${insights.rashi} · ${insights.nakshatra} (${labels.padaLabel} ${insights.pada})`
+                  ? `${insights.chartBasis === 'lagna' && insights.lagnaSign ? `Lagna: ${insights.lagnaSign} · ` : 'Chandra Kundli · '}${labels.rashiLabel}: ${insights.rashi} · ${insights.nakshatra} (${labels.padaLabel} ${insights.pada}${insights.timeKnown ? '' : ' est.'})`
                   : activeVargaLocalized.purpose
                 : `${labels.sunLabel}: ${insights.westernSunSign} · ${labels.moonLabel}: ${insights.westernMoonSign}`}
             </Text>
@@ -1565,9 +1565,32 @@ export function VedicKundliCard({
             numberOfLines={1}
             style={[styles.badge, { color: theme.accent, backgroundColor: theme.accentSoft }]}
           >
-            {`${insights.activeDoshaCount}/${insights.totalDoshaCount} active`}
+            {`${insights.activeDoshaCount}/${insights.totalDoshaCount} ${insights.timeKnown ? 'active' : 'est.'}`}
           </Text>
         </View>
+        {!insights.timeKnown ? (
+          <View
+            style={[
+              styles.accuracyNoteBox,
+              { backgroundColor: ink.warningBg, borderColor: 'transparent' },
+            ]}
+          >
+            <Ionicons name="time-outline" size={14} color={ink.warningInk} />
+            <Text style={[styles.accuracyNoteText, { color: ink.warningInk }]}>
+              {language === 'hi'
+                ? 'दोपहर के अनुमान से — सटीक दोष और योग के लिए जन्म समय जोड़ें।'
+                : language === 'bn'
+                ? 'দুপুরের আনুমানিক হিসাব — সঠিক দোষ ও যোগ জানতে জন্ম সময় যোগ করুন।'
+                : language === 'mr'
+                ? 'दुपारच्या अंदाजावरून — अचूक दोष व योगासाठी जन्मवेळ जोडा.'
+                : language === 'ta'
+                ? 'மதிய நேரக் கணிப்பு — துல்லியமான தோஷம்/யோகத்திற்கு பிறந்த நேரத்தைச் சேர்க்கவும்.'
+                : language === 'gu'
+                ? 'બપોરના અંદાજ પરથી — ચોક્કસ દોષ અને યોગ માટે જન્મ સમય ઉમેરો.'
+                : 'Estimated from noon — add your exact birth time to confirm Doshas, Pada & Yogas.'}
+            </Text>
+          </View>
+        ) : null}
         <View style={styles.doshaList}>
           {insights.doshas.slice(0, 2).map((d, idx) => {
             const isPlusRow = idx >= 1;
@@ -2002,6 +2025,7 @@ export function VedicKundliCard({
         visible={modalMounted && selectedInterpretation !== null}
         transparent
         animationType="none"
+        accessibilityLabel="House interpretation"
         onRequestClose={closeHouseModal}
       >
         <Animated.View

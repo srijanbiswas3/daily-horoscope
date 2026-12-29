@@ -402,7 +402,7 @@ export function TokenGuideModal({
   const hasLoyalty = currentStreak >= 20;
 
   return (
-    <Modal visible={visible} animationType="slide" onRequestClose={onClose}>
+    <Modal visible={visible} animationType="slide" accessibilityLabel="Cosmic Tokens and Plus guide" onRequestClose={onClose}>
       <CosmicBackdrop>
         <View style={[styles.root, { paddingTop: topInset, paddingBottom: bottomInset }]}>
           <View style={styles.shell}>
