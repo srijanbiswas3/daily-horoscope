@@ -23,7 +23,7 @@ import {
   PRODUCT_PRICING,
 } from '../utils/currency';
 import { CosmicBackdrop } from './CosmicBackdrop';
-import { CosmicTokenIcon } from './CosmicIcons';
+import { CosmicTokenBadge, CosmicTokenIcon } from './CosmicIcons';
 
 interface TokenGuideModalProps {
   visible: boolean;
@@ -435,11 +435,15 @@ export function TokenGuideModal({
                 ]}
               >
                 <View style={styles.statusLeft}>
-                  <CosmicTokenIcon size={20} color={theme.accent} />
+                  <CosmicTokenBadge
+                    value={String(tokensBalance)}
+                    label={copy.balanceLabel}
+                    iconSize={20}
+                    fontSize={19}
+                    color={theme.accent}
+                    textColor={ink.primary}
+                  />
                   <View>
-                    <Text style={[styles.balanceValue, { color: ink.primary }]}>
-                      {tokensBalance} {copy.balanceLabel}
-                    </Text>
                     <Text style={[styles.balanceHint, { color: ink.muted }]}>
                       {hasLoyalty
                         ? '20-day streak unlocked · 25% off Plus'
@@ -483,14 +487,17 @@ export function TokenGuideModal({
                       <Text style={[styles.rowTitle, { color: ink.primary }]}>{item.title}</Text>
                       <Text style={[styles.rowDesc, { color: ink.secondary }]}>{item.desc}</Text>
                     </View>
-                    <View
-                      style={[
-                        styles.badgePill,
-                        { backgroundColor: theme.accentSoft, borderColor: theme.accentBorder },
-                      ]}
-                    >
-                      <Text style={[styles.badgeText, { color: theme.accent }]}>{item.badge}</Text>
-                    </View>
+                    <CosmicTokenBadge
+                      pill
+                      value={item.badge}
+                      label="Cosmic Tokens"
+                      iconSize={11}
+                      fontSize={11}
+                      color={theme.accent}
+                      textColor={theme.accent}
+                      backgroundColor={theme.accentSoft}
+                      borderColor={theme.accentBorder}
+                    />
                   </View>
                 ))}
               </View>
@@ -525,14 +532,17 @@ export function TokenGuideModal({
                       <Text style={[styles.rowTitle, { color: ink.primary }]}>{item.title}</Text>
                       <Text style={[styles.rowDesc, { color: ink.secondary }]}>{item.desc}</Text>
                     </View>
-                    <View
-                      style={[
-                        styles.badgePill,
-                        { backgroundColor: theme.accentSoft, borderColor: theme.accentBorder },
-                      ]}
-                    >
-                      <Text style={[styles.badgeText, { color: theme.accent }]}>{item.badge}</Text>
-                    </View>
+                    <CosmicTokenBadge
+                      pill
+                      value={item.badge}
+                      label="Cosmic Tokens"
+                      iconSize={11}
+                      fontSize={11}
+                      color={theme.accent}
+                      textColor={theme.accent}
+                      backgroundColor={theme.accentSoft}
+                      borderColor={theme.accentBorder}
+                    />
                   </View>
                 ))}
               </View>

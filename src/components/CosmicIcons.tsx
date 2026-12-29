@@ -1,5 +1,5 @@
-import React, { useEffect, useRef } from 'react';
-import { Animated, Easing, StyleSheet, View } from 'react-native';
+import React, { useEffect, useRef, useState } from 'react';
+import { Animated, Easing, Platform, Pressable, StyleSheet, Text, View } from 'react-native';
 import Svg, {
   Circle,
   Ellipse,
@@ -288,3 +288,147 @@ export function CosmicTokenIcon({
     </Svg>
   );
 }
+
+/**
+ * Compact Cosmic Token badge: shows `<value>` + token gem icon (`+15 ⬡`, `5 ⬡`, `5/15 ⬡`).
+ * Tapping smoothly expands to reveal "Cosmic Token(s)" and auto-closes after 2.2 seconds.
+ */
+export function CosmicTokenBadge({
+  value,
+  label = 'Cosmic Token',
+  iconSize = 13,
+  color = '#F5C451',
+  textColor,
+  backgroundColor = 'transparent',
+  borderColor = 'transparent',
+  fontSize = 12,
+  pill = false,
+}: {
+  value?: string | number;
+  label?: string;
+  iconSize?: number;
+  color?: string;
+  textColor?: string;
+  backgroundColor?: string;
+  borderColor?: string;
+  fontSize?: number;
+  pill?: boolean;
+}) {
+  const [expanded, setExpanded] = useState(false);
+  const labelAnim = useRef(new Animated.Value(0)).current;
+  const closeTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+
+  useEffect(() => {
+    return () => {
+      if (closeTimerRef.current) {
+        clearTimeout(closeTimerRef.current);
+      }
+    };
+  }, []);
+
+  const toggle = () => {
+    const next = !expanded;
+    if (closeTimerRef.current) {
+      clearTimeout(closeTimerRef.current);
+      closeTimerRef.current = null;
+    }
+    setExpanded(next);
+    Animated.timing(labelAnim, {
+      toValue: next ? 1 : 0,
+      duration: 240,
+      easing: Easing.bezier(0.22, 1, 0.36, 1),
+      useNativeDriver: false,
+    }).start();
+    if (next) {
+      closeTimerRef.current = setTimeout(() => {
+        setExpanded(false);
+        Animated.timing(labelAnim, {
+          toValue: 0,
+          duration: 240,
+          easing: Easing.bezier(0.22, 1, 0.36, 1),
+          useNativeDriver: false,
+        }).start();
+        closeTimerRef.current = null;
+      }, 2200);
+    }
+  };
+
+  return (
+    <Pressable
+      accessibilityRole="button"
+      accessibilityLabel={`${value !== undefined ? `${value} ` : ''}${label} — tap to ${expanded ? 'hide' : 'show'} label`}
+      accessibilityState={{ expanded }}
+      hitSlop={6}
+      onPress={toggle}
+    >
+      <View
+        style={[
+          tokenBadgeStyles.row,
+          pill && {
+            paddingHorizontal: 8,
+            paddingVertical: 3,
+            borderRadius: 999,
+            borderWidth: 1,
+            backgroundColor,
+            borderColor,
+          },
+          Platform.OS === 'web' &&
+            ({
+              transition: 'all 240ms cubic-bezier(0.22, 1, 0.36, 1)',
+            } as object),
+        ]}
+      >
+        {value !== undefined ? (
+          <Text
+            style={[
+              tokenBadgeStyles.valueText,
+              { color: textColor ?? color, fontSize },
+            ]}
+          >
+            {value}
+          </Text>
+        ) : null}
+        <CosmicTokenIcon size={iconSize} color={color} />
+        <Animated.View
+          style={{
+            overflow: 'hidden',
+            opacity: labelAnim,
+            maxWidth: labelAnim.interpolate({
+              inputRange: [0, 1],
+              outputRange: [0, 118],
+            }),
+            marginLeft: labelAnim.interpolate({
+              inputRange: [0, 1],
+              outputRange: [0, 4],
+            }),
+          }}
+        >
+          <Text
+            numberOfLines={1}
+            style={[
+              tokenBadgeStyles.labelText,
+              { color: textColor ?? color, fontSize: Math.max(10.5, fontSize - 1) },
+            ]}
+          >
+            {label}
+          </Text>
+        </Animated.View>
+      </View>
+    </Pressable>
+  );
+}
+
+const tokenBadgeStyles = StyleSheet.create({
+  row: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 4,
+  },
+  valueText: {
+    fontWeight: '800',
+  },
+  labelText: {
+    fontWeight: '700',
+    letterSpacing: 0.2,
+  },
+});

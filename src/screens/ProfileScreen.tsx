@@ -17,7 +17,7 @@ import {
 } from 'react-native';
 import { BirthPlaceField } from '../components/BirthPlaceField';
 import { BirthTimeField } from '../components/BirthTimeField';
-import { CosmicTokenIcon } from '../components/CosmicIcons';
+import { CosmicTokenBadge, CosmicTokenIcon } from '../components/CosmicIcons';
 import { DobField } from '../components/DobField';
 import { FeedbackModal } from '../components/FeedbackModal';
 import { InfoTooltipButton } from '../components/InfoTooltipButton';
@@ -492,9 +492,14 @@ export function ProfileScreen({
           </View>
         </View>
         <View style={styles.tokenBalanceRow}>
-          <CosmicTokenIcon size={16} color={theme.accent} />
-          <Text style={styles.tokenBalanceValue}>{tokensBalance}</Text>
-          <Text style={styles.tokenBalanceLabel}>Cosmic Tokens</Text>
+          <CosmicTokenBadge
+            value={String(tokensBalance)}
+            label={tokensBalance === 1 ? 'Cosmic Token' : 'Cosmic Tokens'}
+            iconSize={18}
+            fontSize={22}
+            color={theme.accent}
+            textColor={ink.primary}
+          />
         </View>
         <Pressable
           accessibilityRole="button"
@@ -516,9 +521,13 @@ export function ProfileScreen({
             style={[styles.saveBtn, { backgroundColor: theme.accent }]}
             onPress={onOpenAuthModal}
           >
-            <Text style={[styles.saveBtnText, { color: ink.btnInk }]}>
-              {t.profile.signInPlusTokens}
-            </Text>
+            <View style={{ flexDirection: 'row', alignItems: 'center', gap: 5 }}>
+              <Text style={[styles.saveBtnText, { color: ink.btnInk }]}>
+                {t.profile.signInPlusTokens.replace(/\s*\(\+15\s+Tokens?\)\s*/i, ' (+15')}
+              </Text>
+              <CosmicTokenIcon size={14} color={ink.btnInk} />
+              <Text style={[styles.saveBtnText, { color: ink.btnInk }]}>)</Text>
+            </View>
           </Pressable>
         ) : null}
         <Pressable
@@ -918,11 +927,14 @@ export function ProfileScreen({
                     }
                   }}
                 >
-                  <Text style={[styles.themeUnlockTokenText, { color: ink.btnInk }]}>
-                    {tokensBalance >= 25
-                      ? `Unlock (25 / ${tokensBalance} tokens)`
-                      : `Need 25 Tokens (${tokensBalance} left)`}
-                  </Text>
+                  <View style={{ flexDirection: 'row', alignItems: 'center', gap: 5 }}>
+                    <Text style={[styles.themeUnlockTokenText, { color: ink.btnInk }]}>
+                      {tokensBalance >= 25
+                        ? `Unlock · 25/${tokensBalance}`
+                        : `Need 25 (${tokensBalance} left)`}
+                    </Text>
+                    <CosmicTokenIcon size={13} color={ink.btnInk} />
+                  </View>
                 </Pressable>
                 <Pressable
                   accessibilityRole="button"

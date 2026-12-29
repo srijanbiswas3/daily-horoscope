@@ -24,6 +24,11 @@ import { animateLayoutTransition } from '../utils/motion';
 import { shareRemoteImage } from '../utils/shareImage';
 import { ConstellationLoader } from './ConstellationLoader';
 import { LiquidGlassSurface } from './LiquidGlassSurface';
+import {
+  CosmicPressable,
+  RotatingChevron,
+  SmoothCollapsible,
+} from './MotionPrimitives';
 import { Animated, Easing } from 'react-native';
 
 const MEME_COLLAPSED_KEY = 'astrodrop_meme_collapsed_v1';
@@ -204,10 +209,11 @@ export function AstrologyMemeCard({
           },
       ]}
     >
-      <Pressable
+      <CosmicPressable
         accessibilityRole="button"
         accessibilityLabel={collapsed ? 'Show daily meme' : 'Hide daily meme'}
         accessibilityState={{ expanded: !collapsed }}
+        activeScale={0.98}
         style={styles.headerRow}
         onPress={toggleCollapsed}
       >
@@ -231,19 +237,16 @@ export function AstrologyMemeCard({
           ) : null}
         </View>
         <View style={[styles.dailyPill, { backgroundColor: ink.surfaceAlt, borderColor: ink.border }]}>
-          <Ionicons
-            name={collapsed ? 'chevron-down' : 'chevron-up'}
-            size={13}
-            color={ink.secondary}
-          />
+          <RotatingChevron expanded={!collapsed} color={ink.secondary} size={13} />
           <Text style={[styles.dailyPillText, { color: ink.muted }]}>
             {collapsed ? 'Show' : 'Hide'}
           </Text>
         </View>
-      </Pressable>
+      </CosmicPressable>
 
-      {collapsed ? null : loading && !meme ? (
-        <View style={styles.stateBox}>
+      <SmoothCollapsible expanded={!collapsed} estimatedMaxHeight={620}>
+        {loading && !meme ? (
+          <View style={styles.stateBox}>
           <ConstellationLoader size="small" color={theme.accent} />
           <Text style={[styles.stateText, { color: ink.secondary }]}>Picking today’s meme for you...</Text>
         </View>
@@ -326,6 +329,7 @@ export function AstrologyMemeCard({
           </View>
         </>
       ) : null}
+      </SmoothCollapsible>
     </LiquidGlassSurface>
   );
 }

@@ -294,9 +294,18 @@ export function ShareCompatibilityModal({
               <View style={styles.cardHeader}>
                 <View style={styles.brandRow}>
                   <Image
-                    source={require('../../assets/icon.png')}
-                    style={[styles.brandLogo, { borderColor: activeTheme.accentBorder }]}
-                    resizeMode="cover"
+                    source={require('../../assets/brand-wheel.png')}
+                    style={[
+                      styles.brandLogo,
+                      {
+                        borderRadius: 999,
+                        borderColor: activeTheme.isLight
+                          ? 'rgba(180, 130, 30, 0.55)'
+                          : activeTheme.accentBorder,
+                        backgroundColor: activeTheme.isLight ? '#181136' : 'transparent',
+                      },
+                    ]}
+                    resizeMode="contain"
                   />
                   <Text style={[styles.brandText, { color: cardAccentText }]}>
                     ASTRODROP

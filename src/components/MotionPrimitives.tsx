@@ -1,5 +1,16 @@
-import React, { useEffect, useRef } from 'react';
-import { Animated, Easing, StyleProp, ViewStyle } from 'react-native';
+import { Ionicons } from '@expo/vector-icons';
+import React, { useEffect, useRef, useState } from 'react';
+import {
+  Animated,
+  Easing,
+  LayoutChangeEvent,
+  Platform,
+  Pressable,
+  PressableProps,
+  StyleProp,
+  View,
+  ViewStyle,
+} from 'react-native';
 
 interface PeacefulTabPaneProps {
   active: boolean;
@@ -163,5 +174,308 @@ export function BreathingSkeleton({
         opacity: pulse,
       }}
     />
+  );
+}
+
+interface CosmicPressableProps extends Omit<PressableProps, 'style'> {
+  style?: StyleProp<ViewStyle>;
+  activeScale?: number;
+  children: React.ReactNode;
+}
+
+/**
+ * Tactile spring-scale button wrapper giving every tap a soft morph feel.
+ */
+export function CosmicPressable({
+  style,
+  activeScale = 0.955,
+  onPressIn,
+  onPressOut,
+  children,
+  ...rest
+}: CosmicPressableProps) {
+  const scale = useRef(new Animated.Value(1)).current;
+  const opacity = useRef(new Animated.Value(1)).current;
+
+  const animateTo = (nextScale: number, nextOpacity: number, spring: boolean) => {
+    Animated.parallel([
+      spring
+        ? Animated.spring(scale, {
+            toValue: nextScale,
+            friction: 6,
+            tension: 210,
+            useNativeDriver: true,
+          })
+        : Animated.timing(scale, {
+            toValue: nextScale,
+            duration: 95,
+            easing: Easing.out(Easing.quad),
+            useNativeDriver: true,
+          }),
+      Animated.timing(opacity, {
+        toValue: nextOpacity,
+        duration: spring ? 160 : 90,
+        easing: Easing.out(Easing.quad),
+        useNativeDriver: true,
+      }),
+    ]).start();
+  };
+
+  return (
+    <Pressable
+      {...rest}
+      onPressIn={(e) => {
+        animateTo(activeScale, 0.88, false);
+        onPressIn?.(e);
+      }}
+      onPressOut={(e) => {
+        animateTo(1, 1, true);
+        onPressOut?.(e);
+      }}
+    >
+      <Animated.View style={[style, { opacity, transform: [{ scale }] }]}>
+        {children}
+      </Animated.View>
+    </Pressable>
+  );
+}
+
+/**
+ * Smoothly rotates a chevron icon 0deg -> 180deg when toggling expand/collapse.
+ */
+export function RotatingChevron({
+  expanded,
+  color,
+  size = 14,
+}: {
+  expanded: boolean;
+  color: string;
+  size?: number;
+}) {
+  const spin = useRef(new Animated.Value(expanded ? 1 : 0)).current;
+
+  useEffect(() => {
+    Animated.spring(spin, {
+      toValue: expanded ? 1 : 0,
+      friction: 8,
+      tension: 120,
+      useNativeDriver: true,
+    }).start();
+  }, [expanded, spin]);
+
+  const rotate = spin.interpolate({
+    inputRange: [0, 1],
+    outputRange: ['0deg', '180deg'],
+  });
+
+  return (
+    <Animated.View style={{ transform: [{ rotate }] }}>
+      <Ionicons name="chevron-down" size={size} color={color} />
+    </Animated.View>
+  );
+}
+
+interface SmoothCollapsibleProps {
+  expanded: boolean;
+  style?: StyleProp<ViewStyle>;
+  /** Estimated max pixel height used on web CSS transitions (auto-overridden after measurement). */
+  estimatedMaxHeight?: number;
+  children: React.ReactNode;
+}
+
+/**
+ * Gradually unrolls and fades content open/closed across Web, iOS, and Android
+ * instead of abruptly appearing or disappearing.
+ */
+export function SmoothCollapsible({
+  expanded,
+  style,
+  estimatedMaxHeight = 1400,
+  children,
+}: SmoothCollapsibleProps) {
+  const [measuredHeight, setMeasuredHeight] = useState<number>(0);
+  const progress = useRef(new Animated.Value(expanded ? 1 : 0)).current;
+  const [shouldRender, setShouldRender] = useState(expanded);
+
+  useEffect(() => {
+    if (expanded) {
+      setShouldRender(true);
+    }
+    Animated.timing(progress, {
+      toValue: expanded ? 1 : 0,
+      duration: expanded ? 360 : 250,
+      easing: expanded
+        ? Easing.bezier(0.22, 1, 0.36, 1)
+        : Easing.inOut(Easing.cubic),
+      useNativeDriver: Platform.OS !== 'web',
+    }).start(({ finished }) => {
+      if (finished && !expanded) {
+        setShouldRender(false);
+      }
+    });
+  }, [expanded, progress]);
+
+  const handleLayout = (e: LayoutChangeEvent) => {
+    const h = e.nativeEvent.layout.height;
+    if (h > 4 && Math.abs(h - measuredHeight) > 2) {
+      setMeasuredHeight(h);
+    }
+  };
+
+  if (Platform.OS === 'web') {
+    const maxH = expanded
+      ? measuredHeight > 0
+        ? measuredHeight + 12
+        : estimatedMaxHeight
+      : 0;
+    return (
+      <View
+        style={[
+          style,
+          {
+            overflow: 'hidden',
+            maxHeight: maxH,
+            opacity: expanded ? 1 : 0,
+            transform: [{ translateY: expanded ? 0 : -6 }],
+            // Smooth cubic-bezier CSS reveal on web
+            ...({
+              transition:
+                'max-height 380ms cubic-bezier(0.22, 1, 0.36, 1), opacity 280ms ease, transform 320ms cubic-bezier(0.22, 1, 0.36, 1)',
+              willChange: 'max-height, opacity, transform',
+            } as object),
+          },
+        ]}
+        pointerEvents={expanded ? 'auto' : 'none'}
+      >
+        <View onLayout={handleLayout}>{children}</View>
+      </View>
+    );
+  }
+
+  if (!shouldRender && !expanded) return null;
+
+  const translateY = progress.interpolate({
+    inputRange: [0, 1],
+    outputRange: [-8, 0],
+  });
+  const scaleY = progress.interpolate({
+    inputRange: [0, 1],
+    outputRange: [0.96, 1],
+  });
+
+  return (
+    <Animated.View
+      style={[
+        style,
+        {
+          overflow: 'hidden',
+          opacity: progress,
+          transform: [{ translateY }, { scaleY }],
+        },
+      ]}
+      pointerEvents={expanded ? 'auto' : 'none'}
+    >
+      {children}
+    </Animated.View>
+  );
+}
+
+interface SmoothExpandableTextProps {
+  expanded: boolean;
+  /** Height showing ~2 lines when collapsed (default 44px). */
+  collapsedHeight?: number;
+  style?: StyleProp<ViewStyle>;
+  onOverflowChange?: (overflows: boolean) => void;
+  children: React.ReactNode;
+}
+
+/**
+ * Smoothly expands multi-line text blocks ("See more" / "Show less") by gradually
+ * gliding height and subtly revealing full opacity instead of snapping instantaneously.
+ */
+export function SmoothExpandableText({
+  expanded,
+  collapsedHeight = 44,
+  style,
+  onOverflowChange,
+  children,
+}: SmoothExpandableTextProps) {
+  const [fullHeight, setFullHeight] = useState(0);
+  const animProgress = useRef(new Animated.Value(expanded ? 1 : 0)).current;
+
+  useEffect(() => {
+    Animated.timing(animProgress, {
+      toValue: expanded ? 1 : 0,
+      duration: expanded ? 360 : 250,
+      easing: expanded
+        ? Easing.bezier(0.22, 1, 0.36, 1)
+        : Easing.inOut(Easing.cubic),
+      useNativeDriver: false,
+    }).start();
+  }, [expanded, animProgress]);
+
+  const handleLayout = (e: LayoutChangeEvent) => {
+    const h = e.nativeEvent.layout.height;
+    if (h > 4 && Math.abs(h - fullHeight) > 2) {
+      setFullHeight(h);
+      if (onOverflowChange) {
+        onOverflowChange(h > collapsedHeight + 8);
+      }
+    }
+  };
+
+  const targetMaxHeight =
+    fullHeight > 0 ? Math.max(collapsedHeight, fullHeight + 4) : 600;
+
+  if (Platform.OS === 'web') {
+    const webStyle = {
+      overflow: 'hidden' as const,
+      maxHeight: expanded ? targetMaxHeight : collapsedHeight,
+      opacity: expanded ? 1 : 0.92,
+      transition:
+        'max-height 380ms cubic-bezier(0.22, 1, 0.36, 1), opacity 280ms ease',
+      willChange: 'max-height, opacity',
+      maskImage:
+        !expanded && fullHeight > collapsedHeight + 8
+          ? 'linear-gradient(to bottom, rgba(0,0,0,1) 56%, rgba(0,0,0,0.08) 100%)'
+          : 'none',
+      WebkitMaskImage:
+        !expanded && fullHeight > collapsedHeight + 8
+          ? 'linear-gradient(to bottom, rgba(0,0,0,1) 56%, rgba(0,0,0,0.08) 100%)'
+          : 'none',
+    };
+    return (
+      <View style={[style, webStyle as unknown as ViewStyle]}>
+        <View onLayout={handleLayout}>{children}</View>
+      </View>
+    );
+  }
+
+  const maxHeight =
+    fullHeight > 0
+      ? animProgress.interpolate({
+          inputRange: [0, 1],
+          outputRange: [Math.min(collapsedHeight, fullHeight), fullHeight + 4],
+        })
+      : undefined;
+
+  const opacity = animProgress.interpolate({
+    inputRange: [0, 1],
+    outputRange: [0.92, 1],
+  });
+
+  return (
+    <Animated.View
+      style={[
+        style,
+        {
+          overflow: 'hidden',
+          maxHeight: maxHeight ?? (expanded ? undefined : collapsedHeight),
+          opacity,
+        },
+      ]}
+    >
+      <View onLayout={handleLayout}>{children}</View>
+    </Animated.View>
   );
 }

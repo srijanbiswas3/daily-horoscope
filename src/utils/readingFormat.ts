@@ -154,6 +154,145 @@ export function classifyReadingBullet(
   };
 }
 
+const HAS_EMOJI_RE = /[\u{1F300}-\u{1FAFF}\u{2600}-\u{27BF}\u{2648}-\u{2653}\u{263D}-\u{2647}]/u;
+
+// Ordered carefully: specific multi-word phrases & mood cues before single words.
+const INLINE_EMOJI_RULES: readonly { re: RegExp; emoji: string }[] = [
+  // Tone & action cues
+  {
+    re: /\b(ambition|ambitious|passion|passionate|bold|fearless|courage)\b/gi,
+    emoji: '🔥',
+  },
+  {
+    re: /\b(sharpens focus|focus|precision|target|locked in)\b/gi,
+    emoji: '🎯',
+  },
+  {
+    re: /\b(study|studying|learning|reading|research|education|exams?)\b/gi,
+    emoji: '📚',
+  },
+  {
+    re: /\b(lights up|shines?|glows?|illuminates?|sparks?)\b/gi,
+    emoji: '✨',
+  },
+  {
+    re: /\b(creative work|ship|launch|breakthrough|momentum|exciting|level up)\b/gi,
+    emoji: '🚀',
+  },
+  {
+    re: /\b(\d+\s*(?:days?|weeks?|months?|hours?)|soon|patience|timing|deadline|deadlines)\b/gi,
+    emoji: '⏳',
+  },
+  {
+    re: /\b(overspend|overspending|rushing|burnout|conflicts?|arguments?|tension|delays?|careful|caution)\b/gi,
+    emoji: '⚠️',
+  },
+  // Life domains
+  {
+    re: /\b(partners?|romance|romantic|crush|relationships?|dating|love|heart|marriage)\b/gi,
+    emoji: '💖',
+  },
+  {
+    re: /\b(career|work|job|boss|coworkers?|colleagues?|meetings?|projects?|office|hustle)\b/gi,
+    emoji: '💼',
+  },
+  {
+    re: /\b(money|cash|wealth|budget|spending|savings?|wallet|finances?|financial|income|bills?)\b/gi,
+    emoji: '💸',
+  },
+  {
+    re: /\b(rest|sleep|nap|health|wellness|workout|gym|breathe|walk|recharge)\b/gi,
+    emoji: '🌿',
+  },
+  {
+    re: /\b(calm|peace|mood|emotions?|feelings?|stress|pause|mind)\b/gi,
+    emoji: '🧘',
+  },
+  {
+    re: /\b(friends?|family|chat|messages?|text|reply|call|conversations?|network)\b/gi,
+    emoji: '💬',
+  },
+  // Zodiac signs
+  { re: /\bAries\b/gi, emoji: '♈' },
+  { re: /\bTaurus\b/gi, emoji: '♉' },
+  { re: /\bGemini\b/gi, emoji: '♊' },
+  { re: /\bCancer\b/gi, emoji: '♋' },
+  { re: /\bLeo\b/gi, emoji: '♌' },
+  { re: /\bVirgo\b/gi, emoji: '♍' },
+  { re: /\bLibra\b/gi, emoji: '♎' },
+  { re: /\bScorpio\b/gi, emoji: '♏' },
+  { re: /\bSagittarius\b/gi, emoji: '♐' },
+  { re: /\bCapricorn\b/gi, emoji: '♑' },
+  { re: /\bAquarius\b/gi, emoji: '♒' },
+  { re: /\bPisces\b/gi, emoji: '♓' },
+  // Classical planets (placed once per mention style so it never clutters)
+  { re: /\bMercury\b/gi, emoji: '☿️' },
+  { re: /\bJupiter\b/gi, emoji: '♃' },
+  { re: /\bVenus\b/gi, emoji: '♀️' },
+  { re: /\bSaturn\b/gi, emoji: '♄' },
+  { re: /\bMars\b/gi, emoji: '♂️' },
+  { re: /\bMoon\b/gi, emoji: '🌙' },
+  { re: /\bSun\b/gi, emoji: '☀️' },
+  { re: /\bRahu\b/gi, emoji: '☊' },
+  { re: /\bKetu\b/gi, emoji: '☋' },
+];
+
+/**
+ * Weaves tasteful, topic/tone/planet/sign inline emojis into reading & insight
+ * text when it does not already contain emojis (keeps LLM-generated emojis untouched).
+ */
+export function withInlineEmojis(text: string, maxEmojis = 3): string {
+  const trimmed = text.trim();
+  if (!trimmed || maxEmojis <= 0 || HAS_EMOJI_RE.test(trimmed)) {
+    return trimmed;
+  }
+
+  const candidates: { start: number; end: number; emoji: string }[] = [];
+  for (const rule of INLINE_EMOJI_RULES) {
+    let m: RegExpExecArray | null;
+    rule.re.lastIndex = 0;
+    while ((m = rule.re.exec(trimmed)) !== null) {
+      candidates.push({
+        start: m.index,
+        end: m.index + m[0].length,
+        emoji: rule.emoji,
+      });
+      // For planetary/sign rules, keep only the first occurrence check simple;
+      // duplicate emoji filtering below prevents repeats anyway.
+      break;
+    }
+    rule.re.lastIndex = 0;
+  }
+  // Prefer earlier matches, and longer phrase matches when starting at same position.
+  candidates.sort((a, b) => a.start - b.start || b.end - a.end);
+
+  const chosen: { start: number; end: number; emoji: string }[] = [];
+  const usedEmojis = new Set<string>();
+  for (const cand of candidates) {
+    if (chosen.length >= maxEmojis) break;
+    if (usedEmojis.has(cand.emoji)) continue;
+    // Prevent overlapping keyword spans or back-to-back emojis inside the same word chunk.
+    const overlaps = chosen.some(
+      (c) => cand.start < c.end && cand.end > c.start
+    );
+    if (overlaps) continue;
+    chosen.push(cand);
+    usedEmojis.add(cand.emoji);
+  }
+
+  if (chosen.length === 0) {
+    return trimmed;
+  }
+
+  // Insert from end to start so earlier indices remain valid.
+  chosen.sort((a, b) => b.end - a.end);
+  let out = trimmed;
+  for (const { end, emoji } of chosen) {
+    out = `${out.slice(0, end)} ${emoji}${out.slice(end)}`;
+  }
+  return out;
+}
+
 export type SentenceMood = 'good' | 'caution' | 'tricky' | 'neutral';
 
 export interface SentenceMoodStyle {
@@ -504,60 +643,188 @@ export function parseDailyPoints(
   return parsed.length >= 2 ? parsed : [];
 }
 
+export type ClassicalPlanet =
+  | 'sun'
+  | 'moon'
+  | 'mars'
+  | 'mercury'
+  | 'jupiter'
+  | 'venus'
+  | 'saturn';
+
 export interface DailyLuckyInfo {
   colorName: string;
   colorSwatch: string;
   number: number;
-  bestTime: string;
+  rulerName: string;
+  dayLordName: string | null;
+  dayLabel: string;
+  contextValue: string;
+  sourceNote: string;
 }
 
-const LUCKY_COLORS: readonly { name: string; swatch: string }[] = [
-  { name: 'Sage', swatch: '#6B9080' },
-  { name: 'Amber', swatch: '#D97706' },
-  { name: 'Sky Blue', swatch: '#38BDF8' },
-  { name: 'Rose', swatch: '#E11D48' },
-  { name: 'Lavender', swatch: '#8B5CF6' },
-  { name: 'Ivory', swatch: '#E5DEC9' },
-  { name: 'Teal', swatch: '#0D9488' },
-  { name: 'Coral', swatch: '#FB7185' },
-  { name: 'Gold', swatch: '#EAB308' },
-  { name: 'Indigo', swatch: '#4F46E5' },
-  { name: 'Emerald', swatch: '#10B981' },
-  { name: 'Peach', swatch: '#FB923C' },
+interface ClassicalPlanetInfo {
+  name: string;
+  number: number;
+  colorName: string;
+  colorSwatch: string;
+  // Brihat Parashara Hora Shastra (BPHS) natural planetary friendships (Naisargika Maitri).
+  friends: readonly ClassicalPlanet[];
+}
+
+const PLANET_INFO: Record<ClassicalPlanet, ClassicalPlanetInfo> = {
+  sun: {
+    name: 'Sun',
+    number: 1,
+    colorName: 'Gold',
+    colorSwatch: '#EAB308',
+    friends: ['moon', 'mars', 'jupiter'],
+  },
+  moon: {
+    name: 'Moon',
+    number: 2,
+    colorName: 'Pearl',
+    colorSwatch: '#E5E7EB',
+    friends: ['sun', 'mercury'],
+  },
+  mars: {
+    name: 'Mars',
+    number: 9,
+    colorName: 'Crimson',
+    colorSwatch: '#DC2626',
+    friends: ['sun', 'moon', 'jupiter'],
+  },
+  mercury: {
+    name: 'Mercury',
+    number: 5,
+    colorName: 'Emerald',
+    colorSwatch: '#10B981',
+    friends: ['sun', 'venus'],
+  },
+  jupiter: {
+    name: 'Jupiter',
+    number: 3,
+    colorName: 'Saffron',
+    colorSwatch: '#F59E0B',
+    friends: ['sun', 'moon', 'mars'],
+  },
+  venus: {
+    name: 'Venus',
+    number: 6,
+    colorName: 'Ivory',
+    colorSwatch: '#E5DEC9',
+    friends: ['mercury', 'saturn'],
+  },
+  saturn: {
+    name: 'Saturn',
+    number: 8,
+    colorName: 'Indigo',
+    colorSwatch: '#4F46E5',
+    friends: ['mercury', 'venus'],
+  },
+};
+
+// Traditional ruling planets shared by Vedic Jyotish and classical Western astrology.
+const SIGN_RULERS: Record<string, ClassicalPlanet> = {
+  aries: 'mars',
+  taurus: 'venus',
+  gemini: 'mercury',
+  cancer: 'moon',
+  leo: 'sun',
+  virgo: 'mercury',
+  libra: 'venus',
+  scorpio: 'mars',
+  sagittarius: 'jupiter',
+  capricorn: 'saturn',
+  aquarius: 'saturn',
+  pisces: 'jupiter',
+};
+
+// Classical weekday lords (Vara): 0 = Sunday .. 6 = Saturday.
+const WEEKDAY_LORDS: readonly { planet: ClassicalPlanet; shortDay: string }[] = [
+  { planet: 'sun', shortDay: 'Sun' },
+  { planet: 'moon', shortDay: 'Mon' },
+  { planet: 'mars', shortDay: 'Tue' },
+  { planet: 'mercury', shortDay: 'Wed' },
+  { planet: 'jupiter', shortDay: 'Thu' },
+  { planet: 'venus', shortDay: 'Fri' },
+  { planet: 'saturn', shortDay: 'Sat' },
 ];
 
-const LUCKY_TIMES: readonly string[] = [
-  '9–11 AM',
-  '11 AM–1 PM',
-  '1–3 PM',
-  '3–5 PM',
-  '4–6 PM',
-  '5–7 PM',
-  '6–8 PM',
-  '7–9 PM',
-];
+function parseWeekday(dateKey: string): number | null {
+  const trimmed = dateKey.trim();
+  if (!trimmed || /^(weekly|monthly):/i.test(trimmed)) return null;
 
-function hashLuckySeed(str: string): number {
-  let h = 2166136261;
-  for (let i = 0; i < str.length; i += 1) {
-    h ^= str.charCodeAt(i);
-    h = Math.imul(h, 16777619);
+  const isoMatch = /^(\d{4})-(\d{2})-(\d{2})$/.exec(trimmed);
+  if (isoMatch) {
+    const year = Number(isoMatch[1]);
+    const month = Number(isoMatch[2]);
+    const day = Number(isoMatch[3]);
+    const dt = new Date(year, month - 1, day);
+    if (
+      dt.getFullYear() === year &&
+      dt.getMonth() === month - 1 &&
+      dt.getDate() === day
+    ) {
+      return dt.getDay();
+    }
+    return null;
   }
-  return Math.abs(h);
+
+  // Only accept full date strings containing a day number + 4-digit year.
+  if (/\d{1,2}/.test(trimmed) && /\b\d{4}\b/.test(trimmed)) {
+    const parsed = Date.parse(trimmed);
+    if (!Number.isNaN(parsed)) {
+      return new Date(parsed).getDay();
+    }
+  }
+  return null;
 }
 
 /**
- * Generates a deterministic, zero-API-cost Lucky Strip for a sign and date.
+ * Computes traditional color, number, and planetary ruler correspondences strictly
+ * from Brihat Parashara Hora Shastra (BPHS) sign rulers, natural planetary friendships
+ * (Naisargika Maitri), and the real weekday lord (Vara). Zero hashes or fake time slots.
  */
 export function getDailyLuckyInfo(signKey: string, dateKey: string): DailyLuckyInfo {
-  const seed = hashLuckySeed(`${signKey.toLowerCase()}:${dateKey}`);
-  const color = LUCKY_COLORS[seed % LUCKY_COLORS.length];
-  const number = (Math.floor(seed / 13) % 9) + 1;
-  const bestTime = LUCKY_TIMES[Math.floor(seed / 31) % LUCKY_TIMES.length];
+  const normalizedSign = signKey.trim().toLowerCase();
+  const rulerKey = SIGN_RULERS[normalizedSign] ?? 'mars';
+  const ruler = PLANET_INFO[rulerKey];
+  const weekday = parseWeekday(dateKey);
+
+  if (weekday === null) {
+    return {
+      colorName: ruler.colorName,
+      colorSwatch: ruler.colorSwatch,
+      number: ruler.number,
+      rulerName: ruler.name,
+      dayLordName: null,
+      dayLabel: 'Ruling Planet',
+      contextValue: ruler.name,
+      sourceNote: `Traditional BPHS symbolism · Sign ruler: ${ruler.name}`,
+    };
+  }
+
+  const dayEntry = WEEKDAY_LORDS[weekday];
+  const dayLord = PLANET_INFO[dayEntry.planet];
+  const isRulerDay = dayEntry.planet === rulerKey;
+  const isFriendDay = ruler.friends.includes(dayEntry.planet);
+  const activePlanet = isRulerDay || isFriendDay ? dayLord : ruler;
+
+  const sourceNote = isRulerDay
+    ? `Traditional BPHS symbolism · ${dayEntry.shortDay} is ruled by ${ruler.name}`
+    : isFriendDay
+      ? `Traditional BPHS symbolism · ${dayEntry.shortDay} lord ${dayLord.name} befriends ${ruler.name}`
+      : `Traditional BPHS symbolism · Anchored to sign ruler ${ruler.name}`;
+
   return {
-    colorName: color.name,
-    colorSwatch: color.swatch,
-    number,
-    bestTime,
+    colorName: activePlanet.colorName,
+    colorSwatch: activePlanet.colorSwatch,
+    number: activePlanet.number,
+    rulerName: ruler.name,
+    dayLordName: dayLord.name,
+    dayLabel: 'Ruler & Day',
+    contextValue: `${ruler.name} · ${dayEntry.shortDay}`,
+    sourceNote,
   };
 }

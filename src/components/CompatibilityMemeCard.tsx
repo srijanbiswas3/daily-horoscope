@@ -24,6 +24,7 @@ import { useCosmicTheme } from '../theme/ThemeContext';
 import { animateLayoutTransition } from '../utils/motion';
 import { shareRemoteImage } from '../utils/shareImage';
 import { ConstellationLoader } from './ConstellationLoader';
+import { CosmicPressable, SmoothCollapsible } from './MotionPrimitives';
 
 interface CompatibilityMemeCardProps {
   category: CompatibilityMemeCategory;
@@ -218,7 +219,8 @@ export function CompatibilityMemeCard({
         </View>
       </View>
 
-      {collapsed ? null : loading ? (
+      <SmoothCollapsible expanded={!collapsed} estimatedMaxHeight={580}>
+      {loading ? (
         <View style={styles.loadingRow}>
           <ConstellationLoader size="small" color={theme.accent} />
         </View>
@@ -276,6 +278,7 @@ export function CompatibilityMemeCard({
           </View>
         </View>
       ) : null}
+      </SmoothCollapsible>
     </View>
   );
 }

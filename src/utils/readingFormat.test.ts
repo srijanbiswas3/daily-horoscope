@@ -8,6 +8,7 @@ import {
   parseDailyPoints,
   previewSentences,
   splitReadingIntoBullets,
+  withInlineEmojis,
 } from './readingFormat';
 
 test('splitReadingIntoBullets splits English multi-sentence readings cleanly', () => {
@@ -118,12 +119,66 @@ test('parseDailyPoints parses new labeled lines and legacy paragraphs cleanly', 
   assert.equal(parsed[3].label, 'Avoid');
   assert.equal(parsed[4].label, 'Emotion check');
 
-  const luckyA = getDailyLuckyInfo('aries', '2026-12-27');
-  const luckyB = getDailyLuckyInfo('aries', '2026-12-27');
-  assert.deepEqual(luckyA, luckyB);
-  assert.ok(luckyA.number >= 1 && luckyA.number <= 9);
-  assert.ok(luckyA.colorName.length > 0);
-  assert.ok(luckyA.bestTime.length > 0);
+  // 2026-12-27 is Sunday (Sun = friend of Mars -> Gold, 1)
+  const ariesSun = getDailyLuckyInfo('aries', '2026-12-27');
+  assert.deepEqual(ariesSun, getDailyLuckyInfo('aries', '2026-12-27'));
+  assert.equal(ariesSun.colorName, 'Gold');
+  assert.equal(ariesSun.number, 1);
+  assert.equal(ariesSun.contextValue, 'Mars · Sun');
+  assert.equal(ariesSun.dayLabel, 'Ruler & Day');
+
+  // 2026-12-29 is Tuesday (Mars = ruler of Aries -> Crimson, 9)
+  const ariesTue = getDailyLuckyInfo('aries', '2026-12-29');
+  assert.equal(ariesTue.colorName, 'Crimson');
+  assert.equal(ariesTue.number, 9);
+  assert.equal(ariesTue.contextValue, 'Mars · Tue');
+
+  // 2026-12-30 is Wednesday (Mercury = enemy of Mars -> anchored to Mars 9, Crimson)
+  const ariesWed = getDailyLuckyInfo('aries', '2026-12-30');
+  assert.equal(ariesWed.colorName, 'Crimson');
+  assert.equal(ariesWed.number, 9);
+  assert.equal(ariesWed.contextValue, 'Mars · Wed');
+
+  // 2026-12-28 is Monday (Moon = enemy of Mercury/Virgo -> anchored to Mercury 5, Emerald)
+  const virgoMon = getDailyLuckyInfo('virgo', '2026-12-28');
+  assert.equal(virgoMon.colorName, 'Emerald');
+  assert.equal(virgoMon.number, 5);
+  assert.equal(virgoMon.contextValue, 'Mercury · Mon');
+
+  // 2026-12-27 is Sunday (Sun = enemy of Saturn/Aquarius -> anchored to Saturn 8, Indigo)
+  const aquariusSun = getDailyLuckyInfo('aquarius', '2026-12-27');
+  assert.equal(aquariusSun.colorName, 'Indigo');
+  assert.equal(aquariusSun.number, 8);
+  assert.equal(aquariusSun.contextValue, 'Saturn · Sun');
+
+  // Weekly / monthly non-daily keys show fixed sign ruler only
+  const weekly = getDailyLuckyInfo('taurus', 'weekly:Dec 28 – Jan 3');
+  assert.equal(weekly.colorName, 'Ivory');
+  assert.equal(weekly.number, 6);
+  assert.equal(weekly.dayLabel, 'Ruling Planet');
+  assert.equal(weekly.contextValue, 'Venus');
+  assert.equal(weekly.dayLordName, null);
+
+  assert.equal(
+    withInlineEmojis('Protect your budget and keep your work calm.', 3),
+    'Protect your budget 💸 and keep your work 💼 calm 🧘.'
+  );
+  assert.equal(
+    withInlineEmojis('Already has an emoji ✨ so leave work alone.', 2),
+    'Already has an emoji ✨ so leave work alone.'
+  );
+  const career = withInlineEmojis(
+    'Sun drives your ambition, while Mercury sharpens focus, study, and lights up creative work. Enters Capricorn in ~14 days.',
+    10
+  );
+  assert.match(career, /ambition 🔥/);
+  assert.match(career, /focus 🎯/);
+  assert.match(career, /study 📚/);
+  assert.match(career, /lights up ✨/);
+  assert.match(career, /creative work 🚀/);
+  assert.match(career, /Mercury ☿️/);
+  assert.match(career, /Capricorn ♑/);
+  assert.match(career, /14 days ⏳/);
 
   const legacy =
     'A coworker pings you unexpectedly today. Keep your reply calm and brief. Avoid jumping into arguments.\n⚠️ Caution: Rushing decisions before dinner.';

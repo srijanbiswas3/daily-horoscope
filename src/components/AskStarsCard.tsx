@@ -490,13 +490,21 @@ export function AskStarsCard({
         </Pressable>
       </View>
 
-      <Text style={[styles.costNote, { color: ink.muted }]}>
-        {!isLoggedIn && onRequestAuth
-          ? t.askStars.costNote
-          : questionsRemaining === 0
-            ? `0 questions remaining (${tokensBalance} tokens) · 5 tokens per question — tap above to get more.`
-            : `${questionsRemaining} question${questionsRemaining === 1 ? '' : 's'} remaining · ${tokensBalance} tokens (5 per question)`}
-      </Text>
+      <View style={{ flexDirection: 'row', alignItems: 'center', flexWrap: 'wrap', gap: 4 }}>
+        <Text style={[styles.costNote, { color: ink.muted }]}>
+          {!isLoggedIn && onRequestAuth
+            ? t.askStars.costNote
+            : questionsRemaining === 0
+              ? `0 left · ${tokensBalance}`
+              : `${questionsRemaining} left · ${tokensBalance}`}
+        </Text>
+        {!isLoggedIn && onRequestAuth ? null : (
+          <>
+            <CosmicTokenIcon size={12} color={ink.muted} />
+            <Text style={[styles.costNote, { color: ink.muted }]}>(5 / Q)</Text>
+          </>
+        )}
+      </View>
 
       {thread.length === 0 ? (
         <View style={styles.chipsRow}>

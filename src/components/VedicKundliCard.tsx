@@ -1,6 +1,16 @@
 import { Ionicons } from '@expo/vector-icons';
-import React, { useState } from 'react';
-import { Platform, Pressable, StyleSheet, Text, View } from 'react-native';
+import React, { useEffect, useRef, useState } from 'react';
+import {
+  Animated,
+  Easing,
+  Modal,
+  Platform,
+  Pressable,
+  ScrollView,
+  StyleSheet,
+  Text,
+  View,
+} from 'react-native';
 import Svg, {
   Circle,
   Ellipse,
@@ -17,11 +27,25 @@ import { useLanguage } from '../context/LanguageContext';
 import { COLORS, getGlassCardStyle, getThemeInk } from '../theme/colors';
 import { useCosmicTheme } from '../theme/ThemeContext';
 import { getAstrologyLabels } from '../utils/astrologyI18n';
+import { getHouseInterpretation } from '../utils/chartHouseMeanings';
 import { VARGA_CHARTS, VargaChartId } from '../utils/divisionalCharts';
 import { animateLayoutTransition } from '../utils/motion';
+import { withInlineEmojis } from '../utils/readingFormat';
 import { getYogaSectionLabels } from '../utils/vedicYogas';
-import { EnragingSunFlare, PlanetIcon, PlanetIconId } from './CosmicIcons';
-import { CosmicFadeView } from './MotionPrimitives';
+import {
+  CosmicTokenBadge,
+  CosmicTokenIcon,
+  EnragingSunFlare,
+  PlanetIcon,
+  PlanetIconId,
+} from './CosmicIcons';
+import {
+  CosmicFadeView,
+  CosmicPressable,
+  RotatingChevron,
+  SmoothCollapsible,
+  SmoothExpandableText,
+} from './MotionPrimitives';
 import { SlidingSegmentedToggle } from './SlidingSegmentedToggle';
 
 interface VedicKundliCardProps {
@@ -32,6 +56,158 @@ interface VedicKundliCardProps {
   tokensBalance?: number;
   onPeekDoshaWithTokens?: () => void;
   onUnlockPress?: () => void;
+}
+
+// Free tier unlocks the 3 core life houses: H1 (Self), H7 (Marriage/Partners), H10 (Career).
+const FREE_CHART_HOUSES = new Set([1, 7, 10]);
+
+function TierBadge({
+  tier,
+  unlocked = true,
+  isLight,
+  labelOverride,
+  alwaysExpanded = false,
+}: {
+  tier: 'free' | 'plus';
+  unlocked?: boolean;
+  isLight: boolean;
+  labelOverride?: string;
+  alwaysExpanded?: boolean;
+}) {
+  const [expanded, setExpanded] = useState(alwaysExpanded);
+  const labelAnim = useRef(new Animated.Value(alwaysExpanded ? 1 : 0)).current;
+  const closeTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const isOpen = alwaysExpanded || expanded;
+  const isPlus = tier === 'plus';
+  const fg = isPlus
+    ? isLight
+      ? '#B45309'
+      : '#FCD34D'
+    : isLight
+      ? '#047857'
+      : '#6EE7B7';
+  const bg = isPlus
+    ? isLight
+      ? 'rgba(245, 158, 11, 0.14)'
+      : 'rgba(251, 191, 36, 0.15)'
+    : isLight
+      ? 'rgba(16, 185, 129, 0.11)'
+      : 'rgba(52, 211, 153, 0.12)';
+  const border = isPlus
+    ? isLight
+      ? 'rgba(217, 119, 6, 0.36)'
+      : 'rgba(251, 191, 36, 0.38)'
+    : isLight
+      ? 'rgba(5, 150, 105, 0.28)'
+      : 'rgba(52, 211, 153, 0.3)';
+  const textLabel = labelOverride ?? (isPlus ? 'PLUS' : 'FREE');
+
+  const setOpenState = (next: boolean) => {
+    if (closeTimerRef.current) {
+      clearTimeout(closeTimerRef.current);
+      closeTimerRef.current = null;
+    }
+    animateLayoutTransition();
+    setExpanded(next);
+    Animated.timing(labelAnim, {
+      toValue: next ? 1 : 0,
+      duration: 240,
+      easing: Easing.bezier(0.22, 1, 0.36, 1),
+      useNativeDriver: false,
+    }).start();
+    if (next) {
+      closeTimerRef.current = setTimeout(() => {
+        animateLayoutTransition();
+        setExpanded(false);
+        Animated.timing(labelAnim, {
+          toValue: 0,
+          duration: 240,
+          easing: Easing.bezier(0.22, 1, 0.36, 1),
+          useNativeDriver: false,
+        }).start();
+        closeTimerRef.current = null;
+      }, 2200);
+    }
+  };
+
+  useEffect(() => {
+    return () => {
+      if (closeTimerRef.current) {
+        clearTimeout(closeTimerRef.current);
+      }
+    };
+  }, []);
+
+  const toggle = () => {
+    if (alwaysExpanded) return;
+    setOpenState(!expanded);
+  };
+
+  const inner = (
+    <View
+      style={[
+        styles.tierBadge,
+        !isOpen && styles.tierBadgeCompact,
+        { backgroundColor: bg, borderColor: border },
+        Platform.OS === 'web' &&
+          ({
+            transition: 'padding 260ms cubic-bezier(0.22, 1, 0.36, 1)',
+          } as object),
+      ]}
+    >
+      {isPlus ? (
+        <Ionicons
+          name={unlocked ? 'sparkles' : 'lock-closed'}
+          size={isOpen ? 9.5 : 10.5}
+          color={fg}
+        />
+      ) : (
+        <View
+          style={[
+            styles.tierDot,
+            !isOpen && { width: 6.5, height: 6.5, borderRadius: 3.25 },
+            { backgroundColor: fg },
+          ]}
+        />
+      )}
+      {alwaysExpanded ? (
+        <Text style={[styles.tierBadgeText, { color: fg, marginLeft: 4 }]}>{textLabel}</Text>
+      ) : (
+        <Animated.View
+          style={{
+            overflow: 'hidden',
+            opacity: labelAnim,
+            maxWidth: labelAnim.interpolate({
+              inputRange: [0, 1],
+              outputRange: [0, 120],
+            }),
+            marginLeft: labelAnim.interpolate({
+              inputRange: [0, 1],
+              outputRange: [0, 4],
+            }),
+          }}
+        >
+          <Text numberOfLines={1} style={[styles.tierBadgeText, { color: fg }]}>
+            {textLabel}
+          </Text>
+        </Animated.View>
+      )}
+    </View>
+  );
+
+  if (alwaysExpanded) return inner;
+
+  return (
+    <Pressable
+      accessibilityRole="button"
+      accessibilityLabel={`${textLabel} feature badge — tap to ${isOpen ? 'collapse' : 'expand'}`}
+      accessibilityState={{ expanded: isOpen }}
+      hitSlop={8}
+      onPress={toggle}
+    >
+      {inner}
+    </Pressable>
+  );
 }
 
 // Center coordinates for each of the 12 North-Indian Kundli houses in a 300x300 viewBox
@@ -48,6 +224,22 @@ const HOUSE_COORDS: Record<number, { x: number; y: number }> = {
   10: { x: 225, y: 150 },
   11: { x: 266, y: 75 },
   12: { x: 225, y: 34 },
+};
+
+// Exact non-overlapping polygons matching the 12 North-Indian diamond houses (4..296 grid)
+const HOUSE_POLYGONS: Record<number, string> = {
+  1: '150,4 223,77 150,150 77,77',
+  2: '4,4 150,4 77,77',
+  3: '4,4 77,77 4,150',
+  4: '4,150 77,77 150,150 77,223',
+  5: '4,150 77,223 4,296',
+  6: '4,296 77,223 150,296',
+  7: '77,223 150,150 223,223 150,296',
+  8: '150,296 223,223 296,296',
+  9: '223,223 296,150 296,296',
+  10: '150,150 223,77 296,150 223,223',
+  11: '223,77 296,4 296,150',
+  12: '150,4 296,4 223,77',
 };
 
 const GRAHA_LEGEND = [
@@ -199,16 +391,26 @@ function NorthIndianKundliSvg({
   showSymbols,
   accentColor,
   isLight,
+  isPremium,
+  selectedHouse,
+  onSelectHouse,
 }: {
   houses: VedicHouse[];
   showSymbols: boolean;
   accentColor: string;
   isLight: boolean;
+  isPremium: boolean;
+  selectedHouse: number | null;
+  onSelectHouse: (houseNumber: number) => void;
 }) {
   const chartBg = isLight ? '#FFFDF9' : '#101633';
   const diamondFill = isLight ? 'rgba(180, 83, 9, 0.04)' : 'rgba(245, 196, 81, 0.04)';
   const gridStroke = isLight ? 'rgba(67, 56, 96, 0.28)' : 'rgba(160, 169, 209, 0.35)';
   const houseLabelFill = isLight ? '#655A82' : '#8F98C4';
+  const plusColor = isLight ? '#B45309' : '#FCD34D';
+  const freeColor = isLight ? '#047857' : '#6EE7B7';
+  const plusTint = isLight ? 'rgba(245, 158, 11, 0.07)' : 'rgba(251, 191, 36, 0.06)';
+  const freeTint = isLight ? 'rgba(16, 185, 129, 0.07)' : 'rgba(52, 211, 153, 0.06)';
   const signLabelFill = isLight ? '#1E1633' : '#E2E8F8';
   const emptyFill = isLight ? '#9CA3AF' : '#5E6892';
 
@@ -233,11 +435,39 @@ function NorthIndianKundliSvg({
           strokeOpacity={0.48}
           strokeWidth={1.6}
         />
+
+        {/* Subtle Free (emerald) vs Plus (gold) tint per house — stays visible for Plus members too */}
+        {houses.map((house) => {
+          const isFree = FREE_CHART_HOUSES.has(house.houseNumber);
+          return (
+            <Polygon
+              key={`tier-${house.houseNumber}`}
+              points={HOUSE_POLYGONS[house.houseNumber]}
+              fill={isFree ? freeTint : plusTint}
+              stroke={isFree ? freeColor : plusColor}
+              strokeOpacity={isFree ? 0.34 : isPremium ? 0.24 : 0.28}
+              strokeWidth={isFree ? 1.1 : 0.9}
+            />
+          );
+        })}
+
+        {/* Selected house visual highlight under grid lines & glyphs */}
+        {selectedHouse && HOUSE_POLYGONS[selectedHouse] ? (
+          <Polygon
+            points={HOUSE_POLYGONS[selectedHouse]}
+            fill={accentColor}
+            fillOpacity={isLight ? 0.22 : 0.26}
+            stroke={accentColor}
+            strokeWidth={2.4}
+          />
+        ) : null}
+
         <Line x1={4} y1={4} x2={296} y2={296} stroke={gridStroke} strokeWidth={1.2} />
         <Line x1={296} y1={4} x2={4} y2={296} stroke={gridStroke} strokeWidth={1.2} />
 
         {houses.map((house) => {
           const pos = HOUSE_COORDS[house.houseNumber];
+          const isFree = FREE_CHART_HOUSES.has(house.houseNumber);
           const planetLine = house.planets.length > 0 ? house.planets.join(' ') : '—';
           const rashiPrefix =
             typeof house.rashiNumber === 'number' ? `${house.rashiNumber} ` : '';
@@ -246,12 +476,18 @@ function NorthIndianKundliSvg({
               <SvgText
                 x={pos.x}
                 y={pos.y - 16}
-                fill={houseLabelFill}
+                fill={
+                  selectedHouse === house.houseNumber
+                    ? accentColor
+                    : isFree
+                      ? freeColor
+                      : plusColor
+                }
                 fontSize={7.5}
-                fontWeight="600"
+                fontWeight="800"
                 textAnchor="middle"
               >
-                {`H${house.houseNumber}`}
+                {isFree ? `H${house.houseNumber}` : `H${house.houseNumber} ✦`}
               </SvgText>
               <SvgText
                 x={pos.x}
@@ -299,6 +535,16 @@ function NorthIndianKundliSvg({
             </React.Fragment>
           );
         })}
+
+        {/* Transparent hit polygons layered on top so tapping anywhere inside a house works */}
+        {houses.map((house) => (
+          <Polygon
+            key={`hit-${house.houseNumber}`}
+            points={HOUSE_POLYGONS[house.houseNumber]}
+            fill="transparent"
+            onPress={() => onSelectHouse(house.houseNumber)}
+          />
+        ))}
       </Svg>
     </View>
   );
@@ -313,6 +559,9 @@ function WesternNatalWheelSvg({
   showSymbols,
   accentColor,
   isLight,
+  isPremium,
+  selectedHouse,
+  onSelectHouse,
 }: {
   houses: VedicHouse[];
   sunSign: string;
@@ -322,6 +571,9 @@ function WesternNatalWheelSvg({
   showSymbols: boolean;
   accentColor: string;
   isLight: boolean;
+  isPremium: boolean;
+  selectedHouse: number | null;
+  onSelectHouse: (houseNumber: number) => void;
 }) {
   const cx = 150;
   const cy = 150;
@@ -332,6 +584,26 @@ function WesternNatalWheelSvg({
   const hubBg = isLight ? '#F7F1E8' : '#0B1028';
   const spokeStroke = isLight ? 'rgba(67, 56, 96, 0.25)' : 'rgba(160, 169, 209, 0.32)';
   const ringLabelFill = isLight ? '#1E1633' : '#C8D0EC';
+  const plusColor = isLight ? '#B45309' : '#FCD34D';
+  const freeColor = isLight ? '#047857' : '#6EE7B7';
+  const plusTint = isLight ? 'rgba(245, 158, 11, 0.08)' : 'rgba(251, 191, 36, 0.06)';
+  const freeTint = isLight ? 'rgba(16, 185, 129, 0.09)' : 'rgba(52, 211, 153, 0.08)';
+
+  const makeWedgePath = (idx: number) => {
+    const startDeg = 180 - idx * 30;
+    const endDeg = startDeg - 30;
+    const startRad = (startDeg * Math.PI) / 180;
+    const endRad = (endDeg * Math.PI) / 180;
+    const xO1 = cx + outerR * Math.cos(startRad);
+    const yO1 = cy + outerR * Math.sin(startRad);
+    const xO2 = cx + outerR * Math.cos(endRad);
+    const yO2 = cy + outerR * Math.sin(endRad);
+    const xI2 = cx + hubR * Math.cos(endRad);
+    const yI2 = cy + hubR * Math.sin(endRad);
+    const xI1 = cx + hubR * Math.cos(startRad);
+    const yI1 = cy + hubR * Math.sin(startRad);
+    return `M ${xO1} ${yO1} A ${outerR} ${outerR} 0 0 0 ${xO2} ${yO2} L ${xI2} ${yI2} A ${hubR} ${hubR} 0 0 1 ${xI1} ${yI1} Z`;
+  };
 
   return (
     <View style={styles.svgWrap}>
@@ -345,6 +617,36 @@ function WesternNatalWheelSvg({
           strokeOpacity={0.55}
           strokeWidth={2}
         />
+
+        {/* Subtle Free (emerald) vs Plus (gold) tint per wedge */}
+        {houses.map((house, idx) => {
+          const isFree = FREE_CHART_HOUSES.has(house.houseNumber);
+          return (
+            <Path
+              key={`tier-w-${house.houseNumber}`}
+              d={makeWedgePath(idx)}
+              fill={isFree ? freeTint : plusTint}
+              stroke={isFree ? freeColor : plusColor}
+              strokeOpacity={isFree ? 0.34 : isPremium ? 0.2 : 0.25}
+              strokeWidth={isFree ? 1.1 : 0.8}
+            />
+          );
+        })}
+
+        {/* Selected house wedge highlight */}
+        {houses.map((house, idx) =>
+          selectedHouse === house.houseNumber ? (
+            <Path
+              key={`sel-w-${house.houseNumber}`}
+              d={makeWedgePath(idx)}
+              fill={accentColor}
+              fillOpacity={isLight ? 0.22 : 0.26}
+              stroke={accentColor}
+              strokeWidth={2}
+            />
+          ) : null
+        )}
+
         <Circle
           cx={cx}
           cy={cy}
@@ -394,7 +696,7 @@ function WesternNatalWheelSvg({
               <SvgText
                 x={lx}
                 y={ly + 3.5}
-                fill={ringLabelFill}
+                fill={selectedHouse === house.houseNumber ? accentColor : ringLabelFill}
                 fontSize={9.5}
                 fontWeight="700"
                 textAnchor="middle"
@@ -456,9 +758,148 @@ function WesternNatalWheelSvg({
         >
           {`${moonLabel} ${moonSign.slice(0, 3).toUpperCase()}`}
         </SvgText>
+
+        {/* Transparent clickable wedges layered above labels/glyphs */}
+        {houses.map((house, idx) => (
+          <Path
+            key={`hit-w-${house.houseNumber}`}
+            d={makeWedgePath(idx)}
+            fill="transparent"
+            onPress={() => onSelectHouse(house.houseNumber)}
+          />
+        ))}
       </Svg>
     </View>
   );
+}
+
+function MiniHouseBlockPreview({
+  system,
+  houseNumber,
+  accentColor,
+  isLight,
+}: {
+  system: 'vedic' | 'western';
+  houseNumber: number;
+  accentColor: string;
+  isLight: boolean;
+}) {
+  const bg = isLight ? '#FFFDF9' : '#101633';
+  const gridStroke = isLight ? 'rgba(67, 56, 96, 0.28)' : 'rgba(160, 169, 209, 0.34)';
+  const outerStroke = isLight ? 'rgba(67, 56, 96, 0.42)' : 'rgba(160, 169, 209, 0.5)';
+
+  if (system === 'western') {
+    const cx = 150;
+    const cy = 150;
+    const outerR = 138;
+    const hubR = 46;
+    const idx = Math.max(0, Math.min(11, houseNumber - 1));
+    const startDeg = 180 - idx * 30;
+    const endDeg = startDeg - 30;
+    const startRad = (startDeg * Math.PI) / 180;
+    const endRad = (endDeg * Math.PI) / 180;
+    const wedgePath = `M ${cx + outerR * Math.cos(startRad)} ${cy + outerR * Math.sin(startRad)} A ${outerR} ${outerR} 0 0 0 ${cx + outerR * Math.cos(endRad)} ${cy + outerR * Math.sin(endRad)} L ${cx + hubR * Math.cos(endRad)} ${cy + hubR * Math.sin(endRad)} A ${hubR} ${hubR} 0 0 1 ${cx + hubR * Math.cos(startRad)} ${cy + hubR * Math.sin(startRad)} Z`;
+
+    return (
+      <View
+        style={[
+          styles.miniChartBox,
+          { backgroundColor: bg, borderColor: gridStroke },
+        ]}
+      >
+        <Svg width={56} height={56} viewBox="0 0 300 300">
+          <Circle cx={cx} cy={cy} r={outerR} fill="none" stroke={outerStroke} strokeWidth={5} />
+          <Circle cx={cx} cy={cy} r={hubR} fill="none" stroke={gridStroke} strokeWidth={4} />
+          {Array.from({ length: 12 }, (_, i) => {
+            const rad = ((180 - i * 30) * Math.PI) / 180;
+            return (
+              <Line
+                key={`mw-${i}`}
+                x1={cx + hubR * Math.cos(rad)}
+                y1={cy + hubR * Math.sin(rad)}
+                x2={cx + outerR * Math.cos(rad)}
+                y2={cy + outerR * Math.sin(rad)}
+                stroke={gridStroke}
+                strokeWidth={3}
+              />
+            );
+          })}
+          <Path
+            d={wedgePath}
+            fill={accentColor}
+            fillOpacity={0.35}
+            stroke={accentColor}
+            strokeWidth={7}
+          />
+          <SvgText
+            x={cx}
+            y={cy + 14}
+            fill={accentColor}
+            fontSize={42}
+            fontWeight="800"
+            textAnchor="middle"
+          >
+            {`H${houseNumber}`}
+          </SvgText>
+        </Svg>
+      </View>
+    );
+  }
+
+  const pos = HOUSE_COORDS[houseNumber] ?? { x: 150, y: 150 };
+  const poly = HOUSE_POLYGONS[houseNumber] ?? HOUSE_POLYGONS[1];
+  return (
+    <View
+      style={[
+        styles.miniChartBox,
+        { backgroundColor: bg, borderColor: gridStroke },
+      ]}
+    >
+      <Svg width={56} height={56} viewBox="0 0 300 300">
+        <Rect
+          x={6}
+          y={6}
+          width={288}
+          height={288}
+          rx={18}
+          fill="none"
+          stroke={outerStroke}
+          strokeWidth={6}
+        />
+        <Polygon
+          points="150,6 294,150 150,294 6,150"
+          fill="none"
+          stroke={gridStroke}
+          strokeWidth={4.5}
+        />
+        <Line x1={6} y1={6} x2={294} y2={294} stroke={gridStroke} strokeWidth={4} />
+        <Line x1={294} y1={6} x2={6} y2={294} stroke={gridStroke} strokeWidth={4} />
+        <Polygon
+          points={poly}
+          fill={accentColor}
+          fillOpacity={0.35}
+          stroke={accentColor}
+          strokeWidth={8}
+        />
+        <Circle cx={pos.x} cy={pos.y} r={16} fill={accentColor} />
+      </Svg>
+    </View>
+  );
+}
+
+function getHouseOriginOffset(
+  houseNumber: number,
+  system: 'vedic' | 'western'
+): { x: number; y: number } {
+  const scale = 276 / 300;
+  if (system === 'western') {
+    const midDeg = 180 - (houseNumber - 1) * 30 - 15;
+    const midRad = (midDeg * Math.PI) / 180;
+    const r = 82 * scale;
+    return { x: Math.cos(midRad) * r, y: Math.sin(midRad) * r };
+  }
+  const pos = HOUSE_COORDS[houseNumber] ?? { x: 150, y: 150 };
+  return { x: (pos.x - 150) * scale, y: (pos.y - 150) * scale };
 }
 
 export function VedicKundliCard({
@@ -478,13 +919,239 @@ export function VedicKundliCard({
   const yogaLabels = getYogaSectionLabels(language);
   const [showSymbols, setShowSymbols] = useState(true);
   const [selectedVarga, setSelectedVarga] = useState<VargaChartId>('D1');
+  const [selectedHouseNumber, setSelectedHouseNumber] = useState<number | null>(null);
+  const [modalMounted, setModalMounted] = useState(false);
+  const [rippleHouse, setRippleHouse] = useState<{ x: number; y: number; key: number } | null>(null);
   const [showAllDoshas, setShowAllDoshas] = useState(false);
   const [showAllYogas, setShowAllYogas] = useState(false);
+
+  // Choreography refs for house-to-popup morph, ripple burst & house-to-house slide
+  const backdropOpacity = useRef(new Animated.Value(0)).current;
+  const cardProgress = useRef(new Animated.Value(0)).current;
+  const cardScale = useRef(new Animated.Value(0.45)).current;
+  const cardOriginX = useRef(new Animated.Value(0)).current;
+  const cardOriginY = useRef(new Animated.Value(0)).current;
+  const contentOpacity = useRef(new Animated.Value(0)).current;
+  const contentShiftX = useRef(new Animated.Value(0)).current;
+  const contentShiftY = useRef(new Animated.Value(14)).current;
+  const chartScale = useRef(new Animated.Value(1)).current;
+  const chartOpacity = useRef(new Animated.Value(1)).current;
+  const rippleProgress = useRef(new Animated.Value(0)).current;
+  const isClosingRef = useRef(false);
+
+  const openHouseModal = (houseNumber: number) => {
+    isClosingRef.current = false;
+    const origin = getHouseOriginOffset(houseNumber, system);
+    setSelectedHouseNumber(houseNumber);
+    setRippleHouse({ x: origin.x, y: origin.y, key: Date.now() });
+
+    // Instant expanding ripple from the exact clicked house
+    rippleProgress.setValue(0);
+    Animated.timing(rippleProgress, {
+      toValue: 1,
+      duration: 420,
+      easing: Easing.out(Easing.cubic),
+      useNativeDriver: true,
+    }).start();
+
+    // Prepare popup starting right at the clicked house offset
+    cardOriginX.setValue(origin.x * 0.85);
+    cardOriginY.setValue(origin.y * 0.85);
+    cardScale.setValue(0.42);
+    cardProgress.setValue(0);
+    backdropOpacity.setValue(0);
+    contentOpacity.setValue(0);
+    contentShiftX.setValue(0);
+    contentShiftY.setValue(16);
+    setModalMounted(true);
+
+    // Slight pause lets the house highlight & ripple register before morphing out
+    Animated.parallel([
+      Animated.timing(chartScale, {
+        toValue: 0.96,
+        duration: 240,
+        easing: Easing.out(Easing.cubic),
+        useNativeDriver: true,
+      }),
+      Animated.timing(chartOpacity, {
+        toValue: 0.72,
+        duration: 240,
+        easing: Easing.out(Easing.cubic),
+        useNativeDriver: true,
+      }),
+      Animated.timing(backdropOpacity, {
+        toValue: 1,
+        duration: 260,
+        delay: 45,
+        easing: Easing.out(Easing.cubic),
+        useNativeDriver: true,
+      }),
+      Animated.timing(cardProgress, {
+        toValue: 1,
+        duration: 300,
+        delay: 55,
+        easing: Easing.out(Easing.cubic),
+        useNativeDriver: true,
+      }),
+      Animated.spring(cardScale, {
+        toValue: 1,
+        friction: 7,
+        tension: 68,
+        useNativeDriver: true,
+      }),
+      Animated.timing(cardOriginX, {
+        toValue: 0,
+        duration: 340,
+        delay: 55,
+        easing: Easing.out(Easing.cubic),
+        useNativeDriver: true,
+      }),
+      Animated.timing(cardOriginY, {
+        toValue: 0,
+        duration: 340,
+        delay: 55,
+        easing: Easing.out(Easing.cubic),
+        useNativeDriver: true,
+      }),
+      Animated.timing(contentOpacity, {
+        toValue: 1,
+        duration: 280,
+        delay: 145,
+        easing: Easing.out(Easing.cubic),
+        useNativeDriver: true,
+      }),
+      Animated.timing(contentShiftY, {
+        toValue: 0,
+        duration: 300,
+        delay: 145,
+        easing: Easing.out(Easing.cubic),
+        useNativeDriver: true,
+      }),
+    ]).start();
+  };
+
+  const closeHouseModal = () => {
+    if (isClosingRef.current) return;
+    isClosingRef.current = true;
+    const targetOrigin =
+      selectedHouseNumber !== null
+        ? getHouseOriginOffset(selectedHouseNumber, system)
+        : { x: 0, y: 0 };
+
+    Animated.parallel([
+      Animated.timing(backdropOpacity, {
+        toValue: 0,
+        duration: 210,
+        easing: Easing.in(Easing.cubic),
+        useNativeDriver: true,
+      }),
+      Animated.timing(cardProgress, {
+        toValue: 0,
+        duration: 210,
+        easing: Easing.in(Easing.cubic),
+        useNativeDriver: true,
+      }),
+      Animated.timing(cardScale, {
+        toValue: 0.48,
+        duration: 210,
+        easing: Easing.in(Easing.cubic),
+        useNativeDriver: true,
+      }),
+      Animated.timing(cardOriginX, {
+        toValue: targetOrigin.x * 0.78,
+        duration: 210,
+        easing: Easing.in(Easing.cubic),
+        useNativeDriver: true,
+      }),
+      Animated.timing(cardOriginY, {
+        toValue: targetOrigin.y * 0.78,
+        duration: 210,
+        easing: Easing.in(Easing.cubic),
+        useNativeDriver: true,
+      }),
+      Animated.timing(chartScale, {
+        toValue: 1,
+        duration: 260,
+        easing: Easing.out(Easing.cubic),
+        useNativeDriver: true,
+      }),
+      Animated.timing(chartOpacity, {
+        toValue: 1,
+        duration: 260,
+        easing: Easing.out(Easing.cubic),
+        useNativeDriver: true,
+      }),
+    ]).start(() => {
+      setModalMounted(false);
+      setSelectedHouseNumber(null);
+      setRippleHouse(null);
+      isClosingRef.current = false;
+    });
+  };
+
+  const stepHouse = (delta: -1 | 1) => {
+    if (selectedHouseNumber === null) return;
+    const nextHouse =
+      delta === -1
+        ? ((selectedHouseNumber - 2 + 12) % 12) + 1
+        : (selectedHouseNumber % 12) + 1;
+
+    Animated.parallel([
+      Animated.timing(contentOpacity, {
+        toValue: 0,
+        duration: 105,
+        easing: Easing.in(Easing.quad),
+        useNativeDriver: true,
+      }),
+      Animated.timing(contentShiftX, {
+        toValue: -delta * 20,
+        duration: 105,
+        easing: Easing.in(Easing.quad),
+        useNativeDriver: true,
+      }),
+    ]).start(() => {
+      setSelectedHouseNumber(nextHouse);
+      contentShiftX.setValue(delta * 24);
+      Animated.parallel([
+        Animated.timing(contentOpacity, {
+          toValue: 1,
+          duration: 210,
+          easing: Easing.out(Easing.cubic),
+          useNativeDriver: true,
+        }),
+        Animated.timing(contentShiftX, {
+          toValue: 0,
+          duration: 220,
+          easing: Easing.out(Easing.cubic),
+          useNativeDriver: true,
+        }),
+      ]).start();
+    });
+  };
   const activeVargaMeta =
     VARGA_CHARTS.find((c) => c.id === selectedVarga) ?? VARGA_CHARTS[0];
   const activeVargaLocalized = labels.varga[activeVargaMeta.id];
   const activeVedicHouses =
     insights.divisionalCharts?.[selectedVarga] ?? insights.houses;
+  const activeChartHouses =
+    system === 'vedic' ? activeVedicHouses : insights.westernHouses;
+  const selectedHouseObj =
+    selectedHouseNumber !== null
+      ? activeChartHouses.find((h) => h.houseNumber === selectedHouseNumber) ?? null
+      : null;
+  const selectedInterpretation = selectedHouseObj
+    ? getHouseInterpretation({
+        houseNumber: selectedHouseObj.houseNumber,
+        sign: selectedHouseObj.sign,
+        planets: selectedHouseObj.planets,
+        chartId: system === 'vedic' ? selectedVarga : 'D1',
+        system,
+      })
+    : null;
+  const isSelectedHouseLocked =
+    !isPremium &&
+    selectedInterpretation !== null &&
+    !FREE_CHART_HOUSES.has(selectedInterpretation.houseNumber);
   const visibleDoshas = showAllDoshas ? insights.doshas : insights.doshas.slice(0, 2);
   const hiddenDoshaCount = Math.max(0, insights.doshas.length - visibleDoshas.length);
   const visibleYogas = showAllYogas ? insights.yogas : insights.yogas.slice(0, 2);
@@ -542,7 +1209,10 @@ export function VedicKundliCard({
           <SlidingSegmentedToggle
             compact
             value={system}
-            onChange={(next) => setSystem(next)}
+            onChange={(next) => {
+              setSelectedHouseNumber(null);
+              setSystem(next);
+            }}
             style={{ width: 152 }}
             options={[
               {
@@ -587,11 +1257,12 @@ export function VedicKundliCard({
               {VARGA_CHARTS.map((chart) => {
                 const active = chart.id === selectedVarga;
                 return (
-                  <Pressable
+                  <CosmicPressable
                     key={chart.id}
                     accessibilityRole="button"
                     accessibilityLabel={`${chart.id} ${chart.sanskritName} chart`}
                     accessibilityState={{ selected: active }}
+                    activeScale={0.9}
                     style={[
                       styles.vargaPill,
                       { backgroundColor: ink.surfaceAlt, borderColor: ink.border },
@@ -600,7 +1271,12 @@ export function VedicKundliCard({
                         borderColor: theme.accent,
                       },
                     ]}
-                    onPress={() => setSelectedVarga(chart.id)}
+                    onPress={() => {
+                      animateLayoutTransition();
+                      setSelectedHouseNumber(null);
+                      setModalMounted(false);
+                      setSelectedVarga(chart.id);
+                    }}
                   >
                     <Text
                       style={[
@@ -611,7 +1287,7 @@ export function VedicKundliCard({
                     >
                       {chart.shortName}
                     </Text>
-                  </Pressable>
+                  </CosmicPressable>
                 );
               })}
             </View>
@@ -622,28 +1298,119 @@ export function VedicKundliCard({
               {activeVargaLocalized.purpose}
             </Text>
             <CosmicFadeView triggerKey={`${system}:${selectedVarga}:${showSymbols ? 's' : 'c'}`}>
-              <NorthIndianKundliSvg
-                houses={activeVedicHouses}
-                showSymbols={showSymbols}
-                accentColor={theme.accent}
-                isLight={ink.isLight}
-              />
+              <Animated.View
+                style={[
+                  styles.chartStage,
+                  {
+                    opacity: chartOpacity,
+                    transform: [{ scale: chartScale }],
+                  },
+                ]}
+              >
+                <NorthIndianKundliSvg
+                  houses={activeVedicHouses}
+                  showSymbols={showSymbols}
+                  accentColor={theme.accent}
+                  isLight={ink.isLight}
+                  isPremium={isPremium}
+                  selectedHouse={selectedHouseNumber}
+                  onSelectHouse={openHouseModal}
+                />
+                {rippleHouse ? (
+                  <Animated.View
+                    key={rippleHouse.key}
+                    pointerEvents="none"
+                    style={[
+                      styles.houseRipple,
+                      {
+                        borderColor: theme.accent,
+                        backgroundColor: theme.accentSoft,
+                        transform: [
+                          { translateX: rippleHouse.x },
+                          { translateY: rippleHouse.y },
+                          {
+                            scale: rippleProgress.interpolate({
+                              inputRange: [0, 1],
+                              outputRange: [0.35, 2.35],
+                            }),
+                          },
+                        ],
+                        opacity: rippleProgress.interpolate({
+                          inputRange: [0, 0.25, 1],
+                          outputRange: [0.95, 0.65, 0],
+                        }),
+                      },
+                    ]}
+                  />
+                ) : null}
+              </Animated.View>
             </CosmicFadeView>
           </>
         ) : (
           <CosmicFadeView triggerKey={`${system}:${showSymbols ? 's' : 'c'}`}>
-            <WesternNatalWheelSvg
-              houses={insights.westernHouses}
-              sunSign={insights.westernSunSign}
-              moonSign={insights.westernMoonSign}
-              sunLabel={labels.sunLabel.toUpperCase()}
-              moonLabel={labels.moonLabel.toUpperCase()}
-              showSymbols={showSymbols}
-              accentColor={theme.accent}
-              isLight={ink.isLight}
-            />
+            <Animated.View
+              style={[
+                styles.chartStage,
+                {
+                  opacity: chartOpacity,
+                  transform: [{ scale: chartScale }],
+                },
+              ]}
+            >
+              <WesternNatalWheelSvg
+                houses={insights.westernHouses}
+                sunSign={insights.westernSunSign}
+                moonSign={insights.westernMoonSign}
+                sunLabel={labels.sunLabel.toUpperCase()}
+                moonLabel={labels.moonLabel.toUpperCase()}
+                showSymbols={showSymbols}
+                accentColor={theme.accent}
+                isLight={ink.isLight}
+                isPremium={isPremium}
+                selectedHouse={selectedHouseNumber}
+                onSelectHouse={openHouseModal}
+              />
+              {rippleHouse ? (
+                <Animated.View
+                  key={rippleHouse.key}
+                  pointerEvents="none"
+                  style={[
+                    styles.houseRipple,
+                    {
+                      borderColor: theme.accent,
+                      backgroundColor: theme.accentSoft,
+                      transform: [
+                        { translateX: rippleHouse.x },
+                        { translateY: rippleHouse.y },
+                        {
+                          scale: rippleProgress.interpolate({
+                            inputRange: [0, 1],
+                            outputRange: [0.35, 2.35],
+                          }),
+                        },
+                      ],
+                      opacity: rippleProgress.interpolate({
+                        inputRange: [0, 0.25, 1],
+                        outputRange: [0.95, 0.65, 0],
+                      }),
+                    },
+                  ]}
+                />
+              ) : null}
+            </Animated.View>
           </CosmicFadeView>
         )}
+
+        <View style={styles.tierLegendRow}>
+          <TierBadge tier="free" isLight={ink.isLight} labelOverride="Free · H1, H7, H10" alwaysExpanded />
+          <TierBadge
+            tier="plus"
+            unlocked={isPremium}
+            isLight={ink.isLight}
+            labelOverride={isPremium ? 'Plus · All 12 Active' : 'Plus · All 12 Houses'}
+            alwaysExpanded
+          />
+        </View>
 
         {showSymbols ? (
           <View style={styles.symbolLegend}>
@@ -671,43 +1438,120 @@ export function VedicKundliCard({
         ]}
       >
         <View style={styles.headerRow}>
-          <Text style={[styles.sectionTitle, { color: ink.primary }]}>{t.chart.doshaTitle}</Text>
+          <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8, flexShrink: 1 }}>
+            <Text style={[styles.sectionTitle, { color: ink.primary }]}>{t.chart.doshaTitle}</Text>
+            <TierBadge tier="plus" unlocked={isPremium} isLight={ink.isLight} />
+          </View>
           <Text style={[styles.badge, { color: theme.accent, backgroundColor: theme.accentSoft }]}>
             {`${insights.activeDoshaCount} / ${insights.totalDoshaCount} active`}
           </Text>
         </View>
         <View style={styles.doshaList}>
-          {visibleDoshas.map((d) => (
-            <View key={d.name} style={[styles.doshaRow, { backgroundColor: ink.surfaceAlt, borderColor: ink.border }]}>
-              <View style={styles.doshaHeader}>
-                <View style={styles.doshaTitleLeft}>
-                  {d.present ? <EnragingSunFlare size={20} /> : null}
-                  <Text style={[styles.doshaName, { color: ink.primary }]}>{d.name}</Text>
-                </View>
-                <View
-                  style={[
-                    styles.statusPill,
-                    d.present
-                      ? { backgroundColor: theme.accentSoft }
-                      : styles.statusClear,
-                  ]}
-                >
-                  <Text
+          {insights.doshas.slice(0, 2).map((d, idx) => {
+            const isPlusRow = idx >= 1;
+            return (
+              <View
+                key={d.name}
+                style={[
+                  styles.doshaRow,
+                  {
+                    backgroundColor: ink.surfaceAlt,
+                    borderColor: isPlusRow
+                      ? ink.isLight
+                        ? 'rgba(217, 119, 6, 0.34)'
+                        : 'rgba(251, 191, 36, 0.32)'
+                      : ink.border,
+                    borderWidth: isPlusRow ? 1 : 0,
+                  },
+                ]}
+              >
+                <View style={styles.doshaHeader}>
+                  <View style={styles.doshaTitleLeft}>
+                    {d.present ? <EnragingSunFlare size={20} /> : null}
+                    <Text style={[styles.doshaName, { color: ink.primary }]}>{d.name}</Text>
+                    <TierBadge
+                      tier={isPlusRow ? 'plus' : 'free'}
+                      unlocked
+                      isLight={ink.isLight}
+                    />
+                  </View>
+                  <View
                     style={[
-                      styles.statusText,
-                      { color: d.present ? theme.accent : ink.isLight ? '#047857' : COLORS.success },
+                      styles.statusPill,
+                      d.present
+                        ? { backgroundColor: theme.accentSoft }
+                        : styles.statusClear,
                     ]}
                   >
-                    {d.present ? t.chart.present : t.chart.clear}
-                  </Text>
+                    <Text
+                      style={[
+                        styles.statusText,
+                        { color: d.present ? theme.accent : ink.isLight ? '#047857' : COLORS.success },
+                      ]}
+                    >
+                      {d.present ? t.chart.present : t.chart.clear}
+                    </Text>
+                  </View>
                 </View>
+                <Text style={[styles.doshaSummary, { color: ink.secondary }]}>
+                  {withInlineEmojis(d.summary, 3)}
+                </Text>
               </View>
-              <Text style={[styles.doshaSummary, { color: ink.secondary }]}>{d.summary}</Text>
-            </View>
-          ))}
+            );
+          })}
 
           {insights.doshas.length > 2 ? (
-            <Pressable
+            <SmoothCollapsible expanded={showAllDoshas} estimatedMaxHeight={1600}>
+              <View style={styles.doshaList}>
+                {insights.doshas.slice(2).map((d) => (
+                  <View
+                    key={d.name}
+                    style={[
+                      styles.doshaRow,
+                      {
+                        backgroundColor: ink.surfaceAlt,
+                        borderColor: ink.isLight
+                          ? 'rgba(217, 119, 6, 0.34)'
+                          : 'rgba(251, 191, 36, 0.32)',
+                        borderWidth: 1,
+                      },
+                    ]}
+                  >
+                    <View style={styles.doshaHeader}>
+                      <View style={styles.doshaTitleLeft}>
+                        {d.present ? <EnragingSunFlare size={20} /> : null}
+                        <Text style={[styles.doshaName, { color: ink.primary }]}>{d.name}</Text>
+                        <TierBadge tier="plus" unlocked={isPremium} isLight={ink.isLight} />
+                      </View>
+                      <View
+                        style={[
+                          styles.statusPill,
+                          d.present
+                            ? { backgroundColor: theme.accentSoft }
+                            : styles.statusClear,
+                        ]}
+                      >
+                        <Text
+                          style={[
+                            styles.statusText,
+                            { color: d.present ? theme.accent : ink.isLight ? '#047857' : COLORS.success },
+                          ]}
+                        >
+                          {d.present ? t.chart.present : t.chart.clear}
+                        </Text>
+                      </View>
+                    </View>
+                    <Text style={[styles.doshaSummary, { color: ink.secondary }]}>
+                      {withInlineEmojis(d.summary, 3)}
+                    </Text>
+                  </View>
+                ))}
+              </View>
+            </SmoothCollapsible>
+          ) : null}
+
+          {insights.doshas.length > 2 ? (
+            <CosmicPressable
               accessibilityRole="button"
               accessibilityState={{ expanded: showAllDoshas }}
               accessibilityLabel={
@@ -727,14 +1571,10 @@ export function VedicKundliCard({
               <Text style={[styles.moreToggleText, { color: theme.accent }]}>
                 {showAllDoshas
                   ? 'Show less'
-                  : `More (${hiddenDoshaCount} more · See all ${insights.doshas.length})`}
+                  : `More (${Math.max(0, insights.doshas.length - 2)} more · See all ${insights.doshas.length})`}
               </Text>
-              <Ionicons
-                name={showAllDoshas ? 'chevron-up' : 'chevron-down'}
-                size={15}
-                color={theme.accent}
-              />
-            </Pressable>
+              <RotatingChevron expanded={showAllDoshas} color={theme.accent} size={15} />
+            </CosmicPressable>
           ) : null}
 
           {!isPremium ? (
@@ -742,10 +1582,17 @@ export function VedicKundliCard({
               {!doshaPeekUnlocked ? (
                 <View style={[styles.lockedInsightRow, { backgroundColor: ink.surfaceAlt, borderColor: ink.border }]}>
                   <Text style={[styles.doshaName, { color: ink.primary }]}>{t.chart.hiddenDosha2}</Text>
-                  <View style={[styles.lockPill, { backgroundColor: theme.accentSoft }]}>
-                    <Ionicons name="sparkles-outline" size={11} color={theme.accent} />
-                    <Text style={[styles.lockPillText, { color: theme.accent }]}>5 tokens</Text>
-                  </View>
+                  <CosmicTokenBadge
+                    pill
+                    value="5"
+                    label="Cosmic Tokens"
+                    iconSize={12}
+                    fontSize={11}
+                    color={theme.accent}
+                    textColor={theme.accent}
+                    backgroundColor={theme.accentSoft}
+                    borderColor={theme.accentBorder}
+                  />
                 </View>
               ) : null}
               <View style={[styles.lockedInsightRow, { backgroundColor: ink.surfaceAlt, borderColor: ink.border }]}>
@@ -772,10 +1619,10 @@ export function VedicKundliCard({
                     ]}
                     onPress={onPeekDoshaWithTokens}
                   >
-                    <Ionicons name="sparkles-outline" size={15} color={theme.accent} />
+                    <CosmicTokenIcon size={14} color={theme.accent} />
                     <Text style={[styles.inlineUnlockText, { color: theme.accent }]}>
                       {tokensBalance >= 5
-                        ? `${t.chart.revealDoshasPrefix} (5 / ${tokensBalance} tokens)`
+                        ? `${t.chart.revealDoshasPrefix} · 5/${tokensBalance}`
                         : `${t.chart.needTokensPrefix} (${tokensBalance})`}
                     </Text>
                   </Pressable>
@@ -807,13 +1654,16 @@ export function VedicKundliCard({
         ]}
       >
         <View style={styles.headerRow}>
-          <Text style={[styles.sectionTitle, { color: ink.primary }]}>{yogaLabels.title}</Text>
+          <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8, flexShrink: 1 }}>
+            <Text style={[styles.sectionTitle, { color: ink.primary }]}>{yogaLabels.title}</Text>
+            <TierBadge tier="plus" unlocked={isPremium} isLight={ink.isLight} />
+          </View>
           <Text style={[styles.badge, { color: ink.isLight ? '#047857' : COLORS.success, backgroundColor: 'rgba(16, 185, 129, 0.14)' }]}>
             {`${insights.activeYogaCount} / ${insights.totalYogaCount} ${yogaLabels.active.toLowerCase()}`}
           </Text>
         </View>
         <View style={styles.doshaList}>
-          {visibleYogas.map((y) => (
+          {insights.yogas.slice(0, 2).map((y) => (
             <View key={y.id} style={[styles.doshaRow, { backgroundColor: ink.surfaceAlt, borderColor: ink.border }]}>
               <View style={styles.doshaHeader}>
                 <View style={styles.doshaTitleLeft}>
@@ -823,6 +1673,7 @@ export function VedicKundliCard({
                     color={y.present ? (ink.isLight ? '#047857' : COLORS.success) : ink.muted}
                   />
                   <Text style={[styles.doshaName, { color: ink.primary }]}>{y.name}</Text>
+                  <TierBadge tier="free" unlocked isLight={ink.isLight} />
                 </View>
                 <View
                   style={[
@@ -842,12 +1693,68 @@ export function VedicKundliCard({
                   </Text>
                 </View>
               </View>
-              <Text style={[styles.doshaSummary, { color: ink.secondary }]}>{y.summary}</Text>
+              <Text style={[styles.doshaSummary, { color: ink.secondary }]}>
+                {withInlineEmojis(y.summary, 3)}
+              </Text>
             </View>
           ))}
 
           {insights.yogas.length > 2 ? (
-            <Pressable
+            <SmoothCollapsible expanded={showAllYogas} estimatedMaxHeight={1600}>
+              <View style={styles.doshaList}>
+                {insights.yogas.slice(2).map((y) => (
+                  <View
+                    key={y.id}
+                    style={[
+                      styles.doshaRow,
+                      {
+                        backgroundColor: ink.surfaceAlt,
+                        borderColor: ink.isLight
+                          ? 'rgba(217, 119, 6, 0.34)'
+                          : 'rgba(251, 191, 36, 0.32)',
+                        borderWidth: 1,
+                      },
+                    ]}
+                  >
+                    <View style={styles.doshaHeader}>
+                      <View style={styles.doshaTitleLeft}>
+                        <Ionicons
+                          name={y.present ? 'sparkles' : 'ellipse-outline'}
+                          size={15}
+                          color={y.present ? (ink.isLight ? '#047857' : COLORS.success) : ink.muted}
+                        />
+                        <Text style={[styles.doshaName, { color: ink.primary }]}>{y.name}</Text>
+                        <TierBadge tier="plus" unlocked={isPremium} isLight={ink.isLight} />
+                      </View>
+                      <View
+                        style={[
+                          styles.statusPill,
+                          y.present
+                            ? styles.statusClear
+                            : { backgroundColor: ink.subtleBg },
+                        ]}
+                      >
+                        <Text
+                          style={[
+                            styles.statusText,
+                            { color: y.present ? (ink.isLight ? '#047857' : COLORS.success) : ink.muted },
+                          ]}
+                        >
+                          {y.present ? yogaLabels.active : yogaLabels.notActive}
+                        </Text>
+                      </View>
+                    </View>
+                    <Text style={[styles.doshaSummary, { color: ink.secondary }]}>
+                      {withInlineEmojis(y.summary, 3)}
+                    </Text>
+                  </View>
+                ))}
+              </View>
+            </SmoothCollapsible>
+          ) : null}
+
+          {insights.yogas.length > 2 ? (
+            <CosmicPressable
               accessibilityRole="button"
               accessibilityState={{ expanded: showAllYogas }}
               accessibilityLabel={
@@ -870,14 +1777,14 @@ export function VedicKundliCard({
               <Text style={[styles.moreToggleText, { color: ink.isLight ? '#047857' : COLORS.success }]}>
                 {showAllYogas
                   ? 'Show less'
-                  : `More (${hiddenYogaCount} more · See all ${insights.yogas.length})`}
+                  : `More (${Math.max(0, insights.yogas.length - 2)} more · See all ${insights.yogas.length})`}
               </Text>
-              <Ionicons
-                name={showAllYogas ? 'chevron-up' : 'chevron-down'}
-                size={15}
+              <RotatingChevron
+                expanded={showAllYogas}
                 color={ink.isLight ? '#047857' : COLORS.success}
+                size={15}
               />
-            </Pressable>
+            </CosmicPressable>
           ) : null}
 
           {!isPremium && insights.totalYogaCount > insights.yogas.length ? (
@@ -917,18 +1824,22 @@ export function VedicKundliCard({
         ]}
       >
         <Text style={[styles.sectionTitle, { color: ink.primary }]}>{t.chart.lifeAreasTitle}</Text>
-        {insights.love ? <InsightBlock planet="venus" title={t.chart.loveConnections} text={insights.love} /> : null}
-        {insights.career ? <InsightBlock planet="mercury" title={t.chart.careerFocus} text={insights.career} /> : null}
+        {insights.love ? (
+          <InsightBlock planet="venus" title={t.chart.loveConnections} text={insights.love} tier="free" />
+        ) : null}
+        {insights.career ? (
+          <InsightBlock planet="mercury" title={t.chart.careerFocus} text={insights.career} tier="free" />
+        ) : null}
         {isPremium ? (
           <>
             {insights.health ? (
-              <InsightBlock planet="mars" title={t.chart.healthBattery} text={insights.health} />
+              <InsightBlock planet="mars" title={t.chart.healthBattery} text={insights.health} tier="plus" />
             ) : null}
             {insights.wealth ? (
-              <InsightBlock planet="jupiter" title={t.chart.wealthOpps} text={insights.wealth} />
+              <InsightBlock planet="jupiter" title={t.chart.wealthOpps} text={insights.wealth} tier="plus" />
             ) : null}
             {insights.obstacles ? (
-              <InsightBlock planet="saturn" title={t.chart.obstaclesTwists} text={insights.obstacles} />
+              <InsightBlock planet="saturn" title={t.chart.obstaclesTwists} text={insights.obstacles} tier="plus" />
             ) : null}
           </>
         ) : (
@@ -952,6 +1863,323 @@ export function VedicKundliCard({
           </>
         )}
       </View>
+
+      <Modal
+        visible={modalMounted && selectedInterpretation !== null}
+        transparent
+        animationType="none"
+        onRequestClose={closeHouseModal}
+      >
+        <Animated.View
+          style={[styles.houseModalBackdrop, { opacity: backdropOpacity }]}
+        >
+          <Pressable
+            style={StyleSheet.absoluteFill}
+            accessibilityRole="button"
+            accessibilityLabel="Close house interpretation modal"
+            onPress={closeHouseModal}
+          />
+          {selectedInterpretation ? (
+            <Animated.View
+              style={[
+                styles.houseModalCard,
+                {
+                  backgroundColor: ink.isLight ? '#FFFDF9' : '#131735',
+                  borderColor: theme.accentBorder,
+                  opacity: cardProgress,
+                  transform: [
+                    { translateX: cardOriginX },
+                    { translateY: cardOriginY },
+                    { scale: cardScale },
+                  ],
+                },
+              ]}
+            >
+              <View style={styles.houseModalHeader}>
+                <MiniHouseBlockPreview
+                  system={system}
+                  houseNumber={selectedInterpretation.houseNumber}
+                  accentColor={theme.accent}
+                  isLight={ink.isLight}
+                />
+                <View style={{ flex: 1, gap: 2 }}>
+                  <View style={styles.houseBadgeRow}>
+                    <Text
+                      style={[
+                        styles.houseNumBadge,
+                        { color: theme.accent, backgroundColor: theme.accentSoft },
+                      ]}
+                    >
+                      {`H${selectedInterpretation.houseNumber}`}
+                    </Text>
+                    <TierBadge
+                      tier={
+                        FREE_CHART_HOUSES.has(selectedInterpretation.houseNumber)
+                          ? 'free'
+                          : 'plus'
+                      }
+                      unlocked={isPremium}
+                      isLight={ink.isLight}
+                    />
+                    <Text style={[styles.houseSignTag, { color: ink.secondary }]}>
+                      {system === 'vedic'
+                        ? `${selectedInterpretation.chartId} · ${selectedInterpretation.houseSanskrit}`
+                        : 'Western Natal'}
+                    </Text>
+                  </View>
+                  <Text style={[styles.houseModalTitle, { color: ink.primary }]}>
+                    {`${selectedInterpretation.houseTitle} · ${selectedInterpretation.sign}`}
+                  </Text>
+                </View>
+                <Pressable
+                  accessibilityRole="button"
+                  accessibilityLabel="Close house meaning"
+                  hitSlop={10}
+                  style={[styles.houseCloseBtn, { backgroundColor: ink.surfaceAlt }]}
+                  onPress={closeHouseModal}
+                >
+                  <Ionicons name="close" size={18} color={ink.primary} />
+                </Pressable>
+              </View>
+
+              <ScrollView
+                style={styles.houseModalScroll}
+                contentContainerStyle={styles.houseModalScrollContent}
+                showsVerticalScrollIndicator={false}
+              >
+                <Animated.View
+                  style={{
+                    gap: 12,
+                    opacity: contentOpacity,
+                    transform: [
+                      { translateX: contentShiftX },
+                      { translateY: contentShiftY },
+                    ],
+                  }}
+                >
+                <View
+                  style={[
+                    styles.houseMetaStrip,
+                    { backgroundColor: ink.surfaceAlt },
+                  ]}
+                >
+                  <Text style={[styles.houseMetaStripText, { color: ink.secondary }]}>
+                    {`${selectedInterpretation.signRuler}-ruled · ${selectedInterpretation.signElement} · ${selectedInterpretation.signModality}`}
+                  </Text>
+                </View>
+
+                <Text style={[styles.houseModalSummary, { color: ink.primary }]}>
+                  {selectedInterpretation.houseSummary}
+                </Text>
+                <Text style={[styles.houseLensText, { color: ink.muted }]}>
+                  {selectedInterpretation.chartLensNote}
+                </Text>
+
+                {isSelectedHouseLocked ? (
+                  <View
+                    style={[
+                      styles.lockedHouseBox,
+                      {
+                        backgroundColor: theme.accentSoft,
+                        borderColor: theme.accentBorder,
+                      },
+                    ]}
+                  >
+                    <View style={styles.lockedHouseTop}>
+                      <Ionicons name="lock-closed" size={18} color={theme.accent} />
+                      <Text style={[styles.lockedHouseTitle, { color: ink.primary }]}>
+                        {`Unlock House ${selectedInterpretation.houseNumber} with Cosmic Plus`}
+                      </Text>
+                    </View>
+                    <Text style={[styles.lockedHouseBody, { color: ink.secondary }]}>
+                      {selectedInterpretation.planets.length > 0
+                        ? `Contains ${selectedInterpretation.planets
+                            .map((p) => (p.retrograde ? `${p.name} (R)` : p.name))
+                            .join(', ')}. Upgrade to read full planet-in-house meanings, dignities, and conjunction yogas across all 12 houses.`
+                        : `Ruled by ${selectedInterpretation.signRuler}. Upgrade to unlock all 12 interactive houses across D1–D12 & Western charts.`}
+                    </Text>
+                    <Text style={[styles.lockedHouseHint, { color: ink.muted }]}>
+                      Free plan includes H1 (Self), H7 (Love & Marriage), and H10 (Career).
+                    </Text>
+                    {onUnlockPress ? (
+                      <CosmicPressable
+                        accessibilityRole="button"
+                        accessibilityLabel="Unlock all 12 interactive chart houses with Cosmic Plus"
+                        activeScale={0.96}
+                        style={[styles.inlineUnlockBtn, { backgroundColor: theme.accent }]}
+                        onPress={() => {
+                          closeHouseModal();
+                          setTimeout(() => onUnlockPress(), 220);
+                        }}
+                      >
+                        <Ionicons name="sparkles-outline" size={15} color={ink.btnInk} />
+                        <Text style={[styles.inlineUnlockText, { color: ink.btnInk }]}>
+                          Unlock All 12 Houses with Plus
+                        </Text>
+                      </CosmicPressable>
+                    ) : null}
+                  </View>
+                ) : (
+                  <>
+                    {selectedInterpretation.conjunctions.length > 0 ? (
+                      <View style={styles.houseSectionBlock}>
+                        <Text style={[styles.houseSectionLabel, { color: theme.accent }]}>
+                          ✨ Planetary Conjunction
+                        </Text>
+                        {selectedInterpretation.conjunctions.map((conj) => (
+                          <View
+                            key={conj.codes.join('+')}
+                            style={[
+                              styles.conjunctionBox,
+                              {
+                                backgroundColor: theme.accentSoft,
+                                borderLeftColor: theme.accent,
+                              },
+                            ]}
+                          >
+                            <Text style={[styles.conjunctionTitle, { color: ink.primary }]}>
+                              {conj.title}
+                            </Text>
+                            <Text style={[styles.conjunctionText, { color: ink.secondary }]}>
+                              {conj.meaning}
+                            </Text>
+                          </View>
+                        ))}
+                      </View>
+                    ) : null}
+
+                    {selectedInterpretation.planets.length > 0 ? (
+                      <View style={styles.houseSectionBlock}>
+                        <Text style={[styles.houseSectionLabel, { color: theme.accent }]}>
+                          {`Planets in House ${selectedInterpretation.houseNumber}`}
+                        </Text>
+                        {selectedInterpretation.planets.map((planet) => {
+                          const dignityColor =
+                            planet.dignity === 'Exalted'
+                              ? '#10B981'
+                              : planet.dignity === 'Own Sign'
+                                ? theme.accent
+                                : planet.dignity === 'Debilitated'
+                                  ? '#F59E0B'
+                                  : null;
+                          return (
+                            <View
+                              key={planet.rawCode}
+                              style={[
+                                styles.planetDetailCard,
+                                { backgroundColor: ink.surfaceAlt },
+                              ]}
+                            >
+                              <View style={styles.planetDetailHeader}>
+                                <Svg width={18} height={18} viewBox="-9 -9 18 18">
+                                  <GrahaGlyph
+                                    rawCode={planet.rawCode}
+                                    x={0}
+                                    y={0}
+                                    isLight={ink.isLight}
+                                  />
+                                </Svg>
+                                <Text style={[styles.planetDetailName, { color: ink.primary }]}>
+                                  {system === 'vedic'
+                                    ? `${planet.name} (${planet.sanskrit})`
+                                    : planet.name}
+                                </Text>
+                                {planet.retrograde ? (
+                                  <Text
+                                    style={[
+                                      styles.dignityPill,
+                                      {
+                                        color: ink.isLight ? '#BE123C' : '#FDA4AF',
+                                        backgroundColor: ink.isLight
+                                          ? 'rgba(244, 63, 94, 0.12)'
+                                          : 'rgba(244, 63, 94, 0.18)',
+                                      },
+                                    ]}
+                                  >
+                                    Retrograde
+                                  </Text>
+                                ) : null}
+                                {planet.dignity && dignityColor ? (
+                                  <Text
+                                    style={[
+                                      styles.dignityPill,
+                                      {
+                                        color: dignityColor,
+                                        backgroundColor: `${dignityColor}22`,
+                                      },
+                                    ]}
+                                  >
+                                    {planet.dignity}
+                                  </Text>
+                                ) : null}
+                              </View>
+                              <Text style={[styles.planetDetailBody, { color: ink.primary }]}>
+                                {planet.inHouseMeaning}
+                              </Text>
+                              <Text style={[styles.planetDetailSub, { color: ink.secondary }]}>
+                                {planet.inSignMeaning}
+                              </Text>
+                            </View>
+                          );
+                        })}
+                      </View>
+                    ) : null}
+
+                    {selectedInterpretation.emptyNote ? (
+                      <View style={[styles.planetDetailCard, { backgroundColor: ink.surfaceAlt }]}>
+                        <Text style={[styles.planetDetailBody, { color: ink.secondary }]}>
+                          {selectedInterpretation.emptyNote}
+                        </Text>
+                      </View>
+                    ) : null}
+                  </>
+                )}
+
+                <Text style={[styles.houseAttributionNote, { color: ink.muted }]}>
+                  {selectedInterpretation.attributionNote}
+                </Text>
+                </Animated.View>
+              </ScrollView>
+
+              <View style={styles.houseNavRow}>
+                <CosmicPressable
+                  accessibilityRole="button"
+                  accessibilityLabel="View previous house"
+                  activeScale={0.93}
+                  style={[styles.houseNavBtn, { backgroundColor: ink.surfaceAlt }]}
+                  onPress={() => stepHouse(-1)}
+                >
+                  <Ionicons name="chevron-back" size={16} color={theme.accent} />
+                  <Text style={[styles.houseNavBtnText, { color: ink.primary }]}>
+                    {(() => {
+                      const prevH =
+                        ((selectedInterpretation.houseNumber - 2 + 12) % 12) + 1;
+                      if (FREE_CHART_HOUSES.has(prevH)) return `H${prevH}`;
+                      return isPremium ? `H${prevH} ✦` : `H${prevH} 🔒`;
+                    })()}
+                  </Text>
+                </CosmicPressable>
+                <CosmicPressable
+                  accessibilityRole="button"
+                  accessibilityLabel="View next house"
+                  activeScale={0.93}
+                  style={[styles.houseNavBtn, { backgroundColor: ink.surfaceAlt }]}
+                  onPress={() => stepHouse(1)}
+                >
+                  <Text style={[styles.houseNavBtnText, { color: ink.primary }]}>
+                    {(() => {
+                      const nextH = (selectedInterpretation.houseNumber % 12) + 1;
+                      if (FREE_CHART_HOUSES.has(nextH)) return `H${nextH}`;
+                      return isPremium ? `H${nextH} ✦` : `H${nextH} 🔒`;
+                    })()}
+                  </Text>
+                  <Ionicons name="chevron-forward" size={16} color={theme.accent} />
+                </CosmicPressable>
+              </View>
+            </Animated.View>
+          ) : null}
+        </Animated.View>
+      </Modal>
     </View>
   );
 }
@@ -960,36 +2188,52 @@ function InsightBlock({
   planet,
   title,
   text,
+  tier,
 }: {
   planet: PlanetIconId;
   title: string;
   text: string;
+  tier?: 'free' | 'plus';
 }) {
   const { theme } = useCosmicTheme();
   const ink = getThemeInk(theme);
   const [expanded, setExpanded] = useState(false);
   const [overflows, setOverflows] = useState(text.trim().length > 72);
+  const isPlus = tier === 'plus';
 
   return (
-    <View style={[styles.insightBlock, { backgroundColor: ink.surfaceAlt, borderColor: ink.border }]}>
-      <View style={styles.insightHeader}>
-        <PlanetIcon planet={planet} size={18} />
-        <Text style={[styles.insightTitle, { color: ink.primary }]}>{title}</Text>
+    <View
+      style={[
+        styles.insightBlock,
+        {
+          backgroundColor: ink.surfaceAlt,
+          borderColor: isPlus
+            ? ink.isLight
+              ? 'rgba(217, 119, 6, 0.34)'
+              : 'rgba(251, 191, 36, 0.32)'
+            : ink.border,
+          borderWidth: isPlus ? 1 : 0,
+        },
+      ]}
+    >
+      <View style={[styles.insightHeader, { justifyContent: 'space-between' }]}>
+        <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6, flexShrink: 1 }}>
+          <PlanetIcon planet={planet} size={18} />
+          <Text style={[styles.insightTitle, { color: ink.primary }]}>{title}</Text>
+        </View>
+        {tier ? <TierBadge tier={tier} unlocked isLight={ink.isLight} /> : null}
       </View>
-      <Text
-        numberOfLines={expanded ? undefined : 2}
-        ellipsizeMode="tail"
-        onTextLayout={(e) => {
-          if (!expanded && e.nativeEvent.lines.length > 2 && !overflows) {
-            setOverflows(true);
-          }
-        }}
-        style={[styles.insightText, { color: ink.secondary }]}
+      <SmoothExpandableText
+        expanded={expanded}
+        collapsedHeight={42}
+        onOverflowChange={setOverflows}
       >
-        {text}
-      </Text>
+        <Text style={[styles.insightText, { color: ink.secondary }]}>
+          {withInlineEmojis(text, 10)}
+        </Text>
+      </SmoothExpandableText>
       {overflows ? (
-        <Pressable
+        <CosmicPressable
           accessibilityRole="button"
           accessibilityState={{ expanded }}
           accessibilityLabel={expanded ? `Show less ${title}` : `See more ${title}`}
@@ -1003,12 +2247,8 @@ function InsightBlock({
           <Text style={{ fontSize: 12.5, fontWeight: '700', color: theme.accent }}>
             {expanded ? 'Show less' : 'See more'}
           </Text>
-          <Ionicons
-            name={expanded ? 'chevron-up' : 'chevron-down'}
-            size={13}
-            color={theme.accent}
-          />
-        </Pressable>
+          <RotatingChevron expanded={expanded} color={theme.accent} size={13} />
+        </CosmicPressable>
       ) : null}
     </View>
   );
@@ -1299,6 +2539,257 @@ const styles = StyleSheet.create({
   },
   moreToggleText: {
     fontSize: 12.5,
+    fontWeight: '700',
+  },
+  tierLegendRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    flexWrap: 'wrap',
+    gap: 8,
+    marginTop: -2,
+  },
+  tierBadge: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    paddingHorizontal: 7,
+    paddingVertical: 2.5,
+    borderRadius: 999,
+    borderWidth: 1,
+    gap: 0,
+  },
+  tierBadgeCompact: {
+    width: 20,
+    height: 20,
+    paddingHorizontal: 0,
+    paddingVertical: 0,
+    justifyContent: 'center',
+  },
+  tierDot: {
+    width: 5,
+    height: 5,
+    borderRadius: 2.5,
+  },
+  tierBadgeText: {
+    fontSize: 9.5,
+    fontWeight: '800',
+    letterSpacing: 0.4,
+  },
+  tapHintRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: 5,
+    marginTop: -2,
+  },
+  chartStage: {
+    alignItems: 'center',
+    justifyContent: 'center',
+    position: 'relative',
+  },
+  houseRipple: {
+    position: 'absolute',
+    width: 48,
+    height: 48,
+    borderRadius: 24,
+    borderWidth: 2,
+  },
+  tapHintText: {
+    fontSize: 11.5,
+    fontWeight: '500',
+    textAlign: 'center',
+  },
+  houseModalBackdrop: {
+    flex: 1,
+    backgroundColor: 'rgba(8, 10, 26, 0.62)',
+    justifyContent: 'center',
+    alignItems: 'center',
+    padding: 18,
+  },
+  houseModalCard: {
+    width: '100%',
+    maxWidth: 440,
+    maxHeight: '84%',
+    borderRadius: 22,
+    borderWidth: 1,
+    padding: 18,
+    gap: 12,
+  },
+  houseModalHeader: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    gap: 10,
+  },
+  miniChartBox: {
+    width: 64,
+    height: 64,
+    borderRadius: 14,
+    borderWidth: 1,
+    alignItems: 'center',
+    justifyContent: 'center',
+    flexShrink: 0,
+  },
+  houseBadgeRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 8,
+  },
+  houseNumBadge: {
+    fontSize: 12,
+    fontWeight: '800',
+    paddingHorizontal: 8,
+    paddingVertical: 2,
+    borderRadius: 999,
+    overflow: 'hidden',
+  },
+  houseSignTag: {
+    fontSize: 12,
+    fontWeight: '600',
+  },
+  houseModalTitle: {
+    fontSize: 18,
+    fontWeight: '800',
+    lineHeight: 23,
+  },
+  houseCloseBtn: {
+    width: 34,
+    height: 34,
+    borderRadius: 17,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  houseModalScroll: {
+    flexGrow: 0,
+  },
+  houseModalScrollContent: {
+    gap: 12,
+    paddingBottom: 6,
+  },
+  houseMetaStrip: {
+    borderRadius: 10,
+    paddingHorizontal: 10,
+    paddingVertical: 6,
+    alignSelf: 'flex-start',
+  },
+  houseMetaStripText: {
+    fontSize: 12,
+    fontWeight: '600',
+  },
+  houseModalSummary: {
+    fontSize: 14,
+    lineHeight: 20.5,
+  },
+  houseLensText: {
+    fontSize: 12,
+    lineHeight: 17,
+    fontStyle: 'italic',
+    marginTop: -6,
+  },
+  houseSectionBlock: {
+    gap: 8,
+  },
+  houseSectionLabel: {
+    fontSize: 12,
+    fontWeight: '800',
+    letterSpacing: 0.4,
+    textTransform: 'uppercase',
+  },
+  conjunctionBox: {
+    borderLeftWidth: 3,
+    borderRadius: 12,
+    paddingHorizontal: 12,
+    paddingVertical: 10,
+    gap: 4,
+  },
+  conjunctionTitle: {
+    fontSize: 14,
+    fontWeight: '800',
+  },
+  conjunctionText: {
+    fontSize: 13,
+    lineHeight: 19,
+  },
+  planetDetailCard: {
+    borderRadius: 14,
+    paddingHorizontal: 12,
+    paddingVertical: 11,
+    gap: 5,
+  },
+  planetDetailHeader: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    flexWrap: 'wrap',
+    gap: 7,
+  },
+  planetDetailName: {
+    fontSize: 14.5,
+    fontWeight: '800',
+  },
+  dignityPill: {
+    fontSize: 10.5,
+    fontWeight: '800',
+    paddingHorizontal: 7,
+    paddingVertical: 2,
+    borderRadius: 999,
+    overflow: 'hidden',
+  },
+  planetDetailBody: {
+    fontSize: 13.5,
+    lineHeight: 19.5,
+  },
+  planetDetailSub: {
+    fontSize: 12.5,
+    lineHeight: 18,
+  },
+  houseAttributionNote: {
+    fontSize: 11,
+    lineHeight: 15,
+    textAlign: 'center',
+    marginTop: 4,
+  },
+  lockedHouseBox: {
+    borderRadius: 16,
+    borderWidth: 1,
+    padding: 14,
+    gap: 8,
+  },
+  lockedHouseTop: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 8,
+  },
+  lockedHouseTitle: {
+    flex: 1,
+    fontSize: 15,
+    fontWeight: '800',
+  },
+  lockedHouseBody: {
+    fontSize: 13.5,
+    lineHeight: 19.5,
+  },
+  lockedHouseHint: {
+    fontSize: 11.5,
+    lineHeight: 16,
+    fontStyle: 'italic',
+  },
+  houseNavRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    gap: 10,
+    paddingTop: 2,
+  },
+  houseNavBtn: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 4,
+    paddingHorizontal: 14,
+    paddingVertical: 9,
+    borderRadius: 12,
+  },
+  houseNavBtnText: {
+    fontSize: 13,
     fontWeight: '700',
   },
 });

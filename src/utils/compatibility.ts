@@ -86,16 +86,6 @@ function clampScore(value: number): number {
   return Math.min(100, Math.max(20, Math.round(value)));
 }
 
-function stablePairHash(a: string, b: string): number {
-  const key = a <= b ? `${a}|${b}` : `${b}|${a}`;
-  let h = 2166136261;
-  for (let i = 0; i < key.length; i += 1) {
-    h ^= key.charCodeAt(i);
-    h = Math.imul(h, 16777619);
-  }
-  return Math.abs(h);
-}
-
 function getSignWheelDistance(aId: ZodiacSignId, bId: ZodiacSignId): number {
   const idxA = ORDERED_ZODIAC_SIGNS.findIndex((s) => s.id === aId);
   const idxB = ORDERED_ZODIAC_SIGNS.findIndex((s) => s.id === bId);
@@ -827,7 +817,6 @@ export function getSignCompatibility(
   const a = getZodiacSignById(signAId);
   const b = getZodiacSignById(signBId);
   const wheelDist = getSignWheelDistance(a.id, b.id);
-  const pairTwist = (stablePairHash(a.id, b.id) % 15) - 6;
 
   let base: Omit<CompatibilityResult, 'bondScores'>;
   let kind: 'mirror' | 'same' | 'complementary' | 'modality' | 'contrast' = 'contrast';
@@ -837,7 +826,7 @@ export function getSignCompatibility(
     const flags = buildSignFlags(a, b, kind, language);
     base = {
       ...flags,
-      score: clampScore(72 + pairTwist),
+      score: clampScore(72),
       headline:
         language === 'hi'
           ? `${a.name} × ${b.name}: समान ऊर्जा`
@@ -880,7 +869,7 @@ export function getSignCompatibility(
     const flags = buildSignFlags(a, b, kind, language);
     base = {
       ...flags,
-      score: clampScore(85 + pairTwist),
+      score: clampScore(85),
       headline:
         language === 'hi'
           ? `${a.name} × ${b.name}: स्वाभाविक तालमेल`
@@ -925,7 +914,7 @@ export function getSignCompatibility(
     const aspectBase = wheelDist === 6 ? 58 : 76;
     base = {
       ...flags,
-      score: clampScore(aspectBase + pairTwist),
+      score: clampScore(aspectBase),
       headline:
         language === 'hi'
           ? `${a.name} × ${b.name}: आकर्षक संतुलन`
@@ -968,7 +957,7 @@ export function getSignCompatibility(
     const flags = buildSignFlags(a, b, kind, language);
     base = {
       ...flags,
-      score: clampScore(44 + pairTwist),
+      score: clampScore(44),
       headline:
         language === 'hi'
           ? `${a.name} × ${b.name}: प्रगतिशील चुनौती`
@@ -1013,7 +1002,7 @@ export function getSignCompatibility(
     const aspectBase = wheelDist === 5 ? 29 : 36;
     base = {
       ...flags,
-      score: clampScore(aspectBase + pairTwist),
+      score: clampScore(aspectBase),
       headline:
         language === 'hi'
           ? `${a.name} × ${b.name}: जिज्ञासा और विविधता`
@@ -1132,7 +1121,6 @@ export function getMulankCompatibility(
 
   const relAB = getMulankRelation(mA, mB);
   const relBA = getMulankRelation(mB, mA);
-  const mulankTwist = (stablePairHash(`m${mA}`, `m${mB}`) % 11) - 5;
 
   let score = 58;
   let headline =
@@ -1363,7 +1351,7 @@ export function getMulankCompatibility(
                 : 'One-sided friction can surface if unspoken expectations build up.';
   }
 
-  score = clampScore(score + mulankTwist);
+  score = clampScore(score);
 
   if (genderA && genderB) {
     const aLabel = `${labelPrefix} ${mA} (${GENDER_LABELS[genderA]})`;

@@ -10,7 +10,13 @@ import {
 } from '../utils/personalizeReading';
 import { ConstellationLoader } from './ConstellationLoader';
 import { LiquidGlassSurface } from './LiquidGlassSurface';
-import { BreathingSkeleton } from './MotionPrimitives';
+import {
+  BreathingSkeleton,
+  CosmicFadeView,
+  CosmicPressable,
+  RotatingChevron,
+  SmoothExpandableText,
+} from './MotionPrimitives';
 import { getCosmicLoadingPun } from '../utils/loadingPuns';
 import { COLORS, getThemeInk } from '../theme/colors';
 import { FONTS } from '../theme/fonts';
@@ -18,11 +24,13 @@ import { useCosmicTheme } from '../theme/ThemeContext';
 import { formatHumanPeriodLabel } from '../utils/date';
 import { animateLayoutTransition } from '../utils/motion';
 import {
+  classifyReadingBullet,
   getDailyLuckyInfo,
   getReadingMoodBadge,
   getSentenceMoodStyle,
   parseDailyPoints,
   splitReadingIntoBullets,
+  withInlineEmojis,
 } from '../utils/readingFormat';
 
 interface HoroscopeCardProps {
@@ -170,7 +178,7 @@ export function HoroscopeCard({
       ? reading.dateLabel || displayDate
       : `${reading.period}:${reading.dateLabel || displayDate}`;
   const luckyInfo = getDailyLuckyInfo(
-    signName || reading.sign || 'aries',
+    reading.sign || signName || 'aries',
     luckySeedDate
   );
   const moodBadge = getReadingMoodBadge(
@@ -191,7 +199,7 @@ export function HoroscopeCard({
           ellipsizeMode="tail"
           style={[styles.readingText, { color: ink.primary }]}
         >
-          {fallbackText}
+          {withInlineEmojis(fallbackText)}
         </Text>
       );
     }
@@ -203,11 +211,12 @@ export function HoroscopeCard({
       >
         {sentences.map((line, idx) => {
           const moodStyle = getSentenceMoodStyle(line, ink.isLight);
+          const decorated = withInlineEmojis(line, 3);
           const suffix = idx < sentences.length - 1 ? ' ' : '';
           if (moodStyle.mood === 'neutral') {
             return (
               <React.Fragment key={idx}>
-                {line}
+                {decorated}
                 {suffix}
               </React.Fragment>
             );
@@ -220,7 +229,7 @@ export function HoroscopeCard({
                   backgroundColor: moodStyle.bg,
                 }}
               >
-                {line}
+                {decorated}
               </Text>
               {suffix}
             </React.Fragment>
@@ -280,13 +289,11 @@ export function HoroscopeCard({
             const canExpandVibe = displayVibeCheck.trim().length > 72;
             return (
               <View style={styles.expandableBlock}>
-                {renderMoodParagraph(
-                  vibeSentences,
-                  displayVibeCheck,
-                  vibeExpanded || !canExpandVibe ? undefined : 2
-                )}
+                <SmoothExpandableText expanded={vibeExpanded || !canExpandVibe} collapsedHeight={46}>
+                  {renderMoodParagraph(vibeSentences, displayVibeCheck)}
+                </SmoothExpandableText>
                 {canExpandVibe ? (
-                  <Pressable
+                  <CosmicPressable
                     accessibilityRole="button"
                     accessibilityState={{ expanded: vibeExpanded }}
                     accessibilityLabel={vibeExpanded ? 'Show less Vibe Check' : 'See more Vibe Check'}
@@ -300,12 +307,8 @@ export function HoroscopeCard({
                     <Text style={[styles.seeMoreText, { color: theme.accent }]}>
                       {vibeExpanded ? 'Show less' : 'See more'}
                     </Text>
-                    <Ionicons
-                      name={vibeExpanded ? 'chevron-up' : 'chevron-down'}
-                      size={13}
-                      color={theme.accent}
-                    />
-                  </Pressable>
+                    <RotatingChevron expanded={vibeExpanded} color={theme.accent} size={13} />
+                  </CosmicPressable>
                 ) : null}
               </View>
             );
@@ -335,12 +338,15 @@ export function HoroscopeCard({
           {aiInsight.nextMove ? (
             <View style={[styles.moveBox, { borderTopColor: ink.border }]}>
               <Text style={[styles.moveLabel, { color: theme.accent }]}>{t.card.nextMove}</Text>
-              <Text style={[styles.moveText, { color: ink.primary }]}>{aiInsight.nextMove}</Text>
+              <Text style={[styles.moveText, { color: ink.primary }]}>
+                {withInlineEmojis(aiInsight.nextMove, 3)}
+              </Text>
             </View>
           ) : null}
         </View>
       ) : (
-        <View style={styles.aiSection}>
+        <CosmicFadeView triggerKey={`${reading.period}:${reading.dateLabel ?? ''}`} distance={8} duration={300}>
+          <View style={styles.aiSection}>
           {reading.period === 'daily' && dailyPoints.length >= 2 ? (
             <View style={styles.dailyPointsList}>
               {dailyPoints.map((pt) => (
@@ -360,8 +366,8 @@ export function HoroscopeCard({
                       {pt.label}
                     </Text>
                   </View>
-                  <Text style={[styles.dailyPointText, { color: ink.primary }]}>
-                    {pt.text}
+                  <Text style={[styles.dailyPointText, { color: pt.color }]}>
+                    {withInlineEmojis(pt.text, 3)}
                   </Text>
                 </View>
               ))}
@@ -372,19 +378,14 @@ export function HoroscopeCard({
                 {(readingSentences.length > 0 ? readingSentences : [mainReadingBody]).map(
                   (line, idx) => {
                     const moodStyle = getSentenceMoodStyle(line, ink.isLight);
+                    const bulletMeta = classifyReadingBullet(line, idx);
+                    const decorated = withInlineEmojis(line, 3);
                     return (
                       <View key={idx} style={styles.plainBulletRow}>
-                        <Text
-                          style={[
-                            styles.plainBulletDot,
-                            { color: moodStyle.color ?? theme.accent },
-                          ]}
-                        >
-                          •
-                        </Text>
+                        <Text style={styles.bulletEmoji}>{bulletMeta.emoji}</Text>
                         <Text style={[styles.plainBulletText, { color: ink.primary }]}>
                           {moodStyle.mood === 'neutral' ? (
-                            line
+                            decorated
                           ) : (
                             <Text
                               style={{
@@ -392,7 +393,7 @@ export function HoroscopeCard({
                                 backgroundColor: moodStyle.bg,
                               }}
                             >
-                              {line}
+                              {decorated}
                             </Text>
                           )}
                         </Text>
@@ -404,7 +405,9 @@ export function HoroscopeCard({
               {cautionCallout ? (
                 <View style={[styles.cautionBox, { backgroundColor: ink.cautionBg }]}>
                   <Text style={styles.bulletEmoji}>⚠️</Text>
-                  <Text style={[styles.cautionText, { color: ink.cautionInk }]}>{cautionCallout}</Text>
+                  <Text style={[styles.cautionText, { color: ink.cautionInk }]}>
+                    {withInlineEmojis(cautionCallout, 2)}
+                  </Text>
                 </View>
               ) : null}
             </>
@@ -415,37 +418,53 @@ export function HoroscopeCard({
               <SkeletonBar widthPct="70%" color={ink.surfaceAlt} />
             </View>
           ) : null}
-        </View>
+          </View>
+        </CosmicFadeView>
       )}
 
       {luckyInfo ? (
-        <View style={styles.luckyGrid}>
-          <View style={[styles.luckyTile, { backgroundColor: ink.surfaceAlt, borderColor: ink.border }]}>
-            <Text style={[styles.luckyTileLabel, { color: ink.muted }]}>Lucky Color</Text>
-            <View style={styles.luckyChip}>
-              <View
-                style={[
-                  styles.luckySwatch,
-                  { backgroundColor: luckyInfo.colorSwatch, borderColor: ink.border },
-                ]}
-              />
-              <Text style={[styles.luckyTileValue, { color: ink.primary }]}>
-                {luckyInfo.colorName}
+        <View style={styles.luckySection}>
+          <View style={styles.luckyGrid}>
+            <View style={[styles.luckyTile, { backgroundColor: ink.surfaceAlt, borderColor: ink.border }]}>
+              <Text style={[styles.luckyTileLabel, { color: ink.muted }]}>Lucky Color</Text>
+              <View style={styles.luckyChip}>
+                <View
+                  style={[
+                    styles.luckySwatch,
+                    { backgroundColor: luckyInfo.colorSwatch, borderColor: ink.border },
+                  ]}
+                />
+                <Text
+                  numberOfLines={1}
+                  adjustsFontSizeToFit
+                  minimumFontScale={0.82}
+                  style={[styles.luckyTileValue, { color: ink.primary }]}
+                >
+                  {luckyInfo.colorName}
+                </Text>
+              </View>
+            </View>
+            <View style={[styles.luckyTile, { backgroundColor: ink.surfaceAlt, borderColor: ink.border }]}>
+              <Text style={[styles.luckyTileLabel, { color: ink.muted }]}>Lucky Number</Text>
+              <Text style={[styles.luckyTileValue, { color: theme.accent }]}>
+                {luckyInfo.number}
+              </Text>
+            </View>
+            <View style={[styles.luckyTile, { backgroundColor: ink.surfaceAlt, borderColor: ink.border }]}>
+              <Text style={[styles.luckyTileLabel, { color: ink.muted }]}>{luckyInfo.dayLabel}</Text>
+              <Text
+                numberOfLines={1}
+                adjustsFontSizeToFit
+                minimumFontScale={0.82}
+                style={[styles.luckyTileValue, { color: ink.primary }]}
+              >
+                {luckyInfo.contextValue}
               </Text>
             </View>
           </View>
-          <View style={[styles.luckyTile, { backgroundColor: ink.surfaceAlt, borderColor: ink.border }]}>
-            <Text style={[styles.luckyTileLabel, { color: ink.muted }]}>Lucky Number</Text>
-            <Text style={[styles.luckyTileValue, { color: theme.accent }]}>
-              {luckyInfo.number}
-            </Text>
-          </View>
-          <View style={[styles.luckyTile, { backgroundColor: ink.surfaceAlt, borderColor: ink.border }]}>
-            <Text style={[styles.luckyTileLabel, { color: ink.muted }]}>Best Time</Text>
-            <Text style={[styles.luckyTileValue, { color: ink.primary }]}>
-              {luckyInfo.bestTime}
-            </Text>
-          </View>
+          <Text style={[styles.luckySourceNote, { color: ink.muted }]}>
+            {luckyInfo.sourceNote}
+          </Text>
         </View>
       ) : null}
       </LiquidGlassSurface>
@@ -473,20 +492,17 @@ function AreaRow({
         <Ionicons name={icon} size={15} color={theme.accent} />
         <Text style={[styles.areaTitle, { color: ink.primary }]}>{title}</Text>
       </View>
-      <Text
-        numberOfLines={expanded ? undefined : 2}
-        ellipsizeMode="tail"
-        onTextLayout={(e) => {
-          if (!expanded && e.nativeEvent.lines.length > 2 && !overflows) {
-            setOverflows(true);
-          }
-        }}
-        style={[styles.areaText, { color: ink.secondary }]}
+      <SmoothExpandableText
+        expanded={expanded}
+        collapsedHeight={42}
+        onOverflowChange={setOverflows}
       >
-        {text}
-      </Text>
+        <Text style={[styles.areaText, { color: ink.secondary }]}>
+          {withInlineEmojis(text, 5)}
+        </Text>
+      </SmoothExpandableText>
       {overflows ? (
-        <Pressable
+        <CosmicPressable
           accessibilityRole="button"
           accessibilityState={{ expanded }}
           accessibilityLabel={expanded ? `Show less ${title}` : `See more ${title}`}
@@ -500,12 +516,8 @@ function AreaRow({
           <Text style={[styles.seeMoreText, { color: theme.accent }]}>
             {expanded ? 'Show less' : 'See more'}
           </Text>
-          <Ionicons
-            name={expanded ? 'chevron-up' : 'chevron-down'}
-            size={13}
-            color={theme.accent}
-          />
-        </Pressable>
+          <RotatingChevron expanded={expanded} color={theme.accent} size={13} />
+        </CosmicPressable>
       ) : null}
     </View>
   );
@@ -676,10 +688,20 @@ const styles = StyleSheet.create({
     fontSize: 15,
     lineHeight: 23,
   },
+  luckySection: {
+    gap: 6,
+    marginTop: 4,
+  },
   luckyGrid: {
     flexDirection: 'row',
     gap: 8,
-    marginTop: 4,
+  },
+  luckySourceNote: {
+    fontFamily: FONTS.body,
+    fontSize: 10.5,
+    lineHeight: 14,
+    textAlign: 'center',
+    opacity: 0.85,
   },
   luckyTile: {
     flex: 1,

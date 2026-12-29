@@ -12,7 +12,7 @@ import { CompatibilityMemeCard } from '../components/CompatibilityMemeCard';
 import { CosmicTokenIcon } from '../components/CosmicIcons';
 import { DobField } from '../components/DobField';
 import { InfoTooltipButton } from '../components/InfoTooltipButton';
-import { CosmicFadeView } from '../components/MotionPrimitives';
+import { CosmicFadeView, CosmicPressable } from '../components/MotionPrimitives';
 import {
   ShareCompatibilityData,
   ShareCompatibilityModal,
@@ -126,8 +126,6 @@ export function ExploreScreen({
       ? `kundli:${dobA}|${dobB}`
       : `mulank:${mulankAInfo.number}|${mulankBInfo.number}`;
   const isCurrentPairUnlocked = isPremium || unlockedPairs.includes(currentPairKey);
-  const activeSelectionKey = `${currentPairKey}:${relType}:${relStatus}:${genderA}:${genderB}`;
-  const showMatchResult = isCurrentPairUnlocked && revealedKey === activeSelectionKey;
   const relStrings = getRelationshipStrings(language);
   const baseActiveScore =
     compatMode === 'kundli' && kundliMatch ? kundliMatch.percentage : compatibility.score;
@@ -143,6 +141,8 @@ export function ExploreScreen({
       : compatMode === 'mulank'
       ? 'dating'
       : relStatus;
+  const activeSelectionKey = `${currentPairKey}:${effectiveRelType}:${effectiveRelStatus}:${genderA}:${genderB}`;
+  const showMatchResult = isCurrentPairUnlocked && revealedKey === activeSelectionKey;
   const activeScore =
     compatMode === 'kundli'
       ? baseActiveScore
@@ -712,7 +712,7 @@ export function ExploreScreen({
 
           {showMatchResult ? (
             <>
-              <CosmicFadeView triggerKey={`${revealedKey ?? ''}:${relType}:${relStatus}`}>
+              <CosmicFadeView triggerKey={`${revealedKey ?? ''}:${effectiveRelType}:${effectiveRelStatus}`}>
                 <View
                   style={[
                     styles.contextVerdictBox,
@@ -727,7 +727,11 @@ export function ExploreScreen({
                       {activeTier.label}
                     </Text>
                     <Text style={styles.contextBadge}>
-                      {`${relStrings.types[relType]} · ${relStrings.statusLabels[relStatus]}`}
+                      {compatMode === 'zodiac'
+                        ? `${relStrings.types[effectiveRelType]} · ${relStrings.statusLabels[effectiveRelStatus]}`
+                        : compatMode === 'mulank'
+                          ? `${system === 'western' ? 'Birth No.' : 'Mulank'} Match`
+                          : '36-Guna Ashtakoota'}
                     </Text>
                   </View>
                   <Text style={styles.contextTierDesc}>{activeTier.description}</Text>
@@ -1040,7 +1044,7 @@ export function ExploreScreen({
               </Pressable>
 
               <CompatibilityMemeCard
-                category={relType}
+                category={effectiveRelType}
                 pairKey={currentPairKey}
               />
             </>
@@ -1099,13 +1103,14 @@ export function ExploreScreen({
                     ? 'ઉપર કોઈપણ બે રાશિ પસંદ કરી 5 Cosmic Tokens થી 24 કલાક માટે મિલન ખોલો (Plus માં અમર્યાદિત).'
                     : 'Pick any two signs above, then unlock their match for 24 hours using 5 Cosmic Tokens (unlimited with Plus).'}
               </Text>
-              <Pressable
+              <CosmicPressable
                 accessibilityRole="button"
                 accessibilityLabel={
                   isCurrentPairUnlocked
                     ? 'Find compatibility match'
                     : 'Check compatibility match for 5 tokens'
                 }
+                activeScale={0.96}
                 style={[styles.checkMatchBtn, { backgroundColor: theme.accent }]}
                 disabled={checkingMatch}
                 onPress={async () => {
@@ -1147,21 +1152,30 @@ export function ExploreScreen({
                     ? '...'
                     : isCurrentPairUnlocked
                       ? language === 'en'
-                        ? `Find ${relStrings.types[relType].toLowerCase()} compatibility`
+                        ? compatMode === 'zodiac'
+                          ? `Find ${relStrings.types[effectiveRelType].toLowerCase()} compatibility`
+                          : compatMode === 'mulank'
+                            ? `Find ${system === 'western' ? 'birth number' : 'Mulank'} compatibility`
+                            : 'Find Kundli compatibility'
                         : t.explore.checkMatch
                       : tokensBalance >= 5
                         ? `${
                             language === 'en'
-                              ? `See ${relStrings.types[relType].toLowerCase()} match`
+                              ? compatMode === 'zodiac'
+                                ? `See ${relStrings.types[effectiveRelType].toLowerCase()} match`
+                                : compatMode === 'mulank'
+                                  ? `See ${system === 'western' ? 'birth number' : 'Mulank'} match`
+                                  : 'See Kundli match'
                               : t.explore.checkMatch
-                          } · 5/${tokensBalance} tokens`
+                          } · 5/${tokensBalance}`
                         : `${t.chart.needTokensPrefix} (${tokensBalance})`}
                 </Text>
-              </Pressable>
+              </CosmicPressable>
               {!isCurrentPairUnlocked ? (
-                <Pressable
+                <CosmicPressable
                   accessibilityRole="button"
                   accessibilityLabel="Unlock unlimited compatibility with Plus"
+                  activeScale={0.96}
                   style={[
                     styles.plusMatchBtn,
                     { backgroundColor: theme.accentSoft, borderColor: theme.accentBorder },
@@ -1181,7 +1195,7 @@ export function ExploreScreen({
                       ? 'Plus સાથે અમર્યાદિત અનલોક કરો'
                       : 'Unlock Unlimited with Plus'}
                   </Text>
-                </Pressable>
+                </CosmicPressable>
               ) : null}
             </View>
           )}

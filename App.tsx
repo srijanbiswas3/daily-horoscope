@@ -36,7 +36,7 @@ import { AppTourOverlay, TOUR_TABS } from './src/components/AppTourOverlay';
 import { BrandLogo } from './src/components/BrandLogo';
 import { ConstellationLoader } from './src/components/ConstellationLoader';
 import { LiquidGlassSurface } from './src/components/LiquidGlassSurface';
-import { PeacefulTabPane } from './src/components/MotionPrimitives';
+import { CosmicPressable, PeacefulTabPane } from './src/components/MotionPrimitives';
 import { CosmicBackdrop } from './src/components/CosmicBackdrop';
 import { PaywallModal } from './src/components/PaywallModal';
 import { syncNativeWidgetFromStorage } from './src/services/widgetService';
@@ -80,7 +80,7 @@ import { ThemeProvider, useCosmicTheme } from './src/theme/ThemeContext';
 
 type TabKey = 'today' | 'ask' | 'vedic' | 'explore' | 'profile';
 
-const TAB_ORDER: readonly TabKey[] = ['today', 'ask', 'vedic', 'explore', 'profile'];
+const TAB_ORDER: readonly TabKey[] = ['today', 'ask', 'vedic', 'explore'];
 
 export default function App() {
   const [profile, setProfile] = useState<UserProfile | null>(null);
@@ -107,6 +107,7 @@ export default function App() {
   const [activeTab, setActiveTab] = useState<TabKey>('today');
   const [tabDirection, setTabDirection] = useState<-1 | 0 | 1>(0);
   const activeTabRef = useRef<TabKey>('today');
+  const lastMainTabRef = useRef<TabKey>('today');
   const dragX = useRef(new Animated.Value(0)).current;
   const [dailyReadingText, setDailyReadingText] = useState<string>('');
   const [statsRefreshNonce, setStatsRefreshNonce] = useState<number>(0);
@@ -137,9 +138,17 @@ export default function App() {
   }, []);
 
   const handleSelectTab = useCallback((tab: TabKey) => {
-    const prevIdx = TAB_ORDER.indexOf(activeTabRef.current);
+    const prevTab = activeTabRef.current;
+    if (tab !== 'profile') {
+      lastMainTabRef.current = tab;
+    }
+    const prevIdx = TAB_ORDER.indexOf(prevTab);
     const nextIdx = TAB_ORDER.indexOf(tab);
-    if (nextIdx !== prevIdx) {
+    if (tab === 'profile' && prevTab !== 'profile') {
+      setTabDirection(1);
+    } else if (prevTab === 'profile' && tab !== 'profile') {
+      setTabDirection(-1);
+    } else if (nextIdx !== prevIdx) {
       setTabDirection(nextIdx > prevIdx ? 1 : -1);
     }
     activeTabRef.current = tab;
@@ -160,7 +169,7 @@ export default function App() {
   const swipePanResponder = useRef(
     PanResponder.create({
       onMoveShouldSetPanResponder: (_evt, g) => {
-        if (swipeBlockedRef.current) return false;
+        if (swipeBlockedRef.current || activeTabRef.current === 'profile') return false;
         const winWidth = Dimensions.get('window').width;
         if (g.x0 < EDGE_GUARD_PX || g.x0 > winWidth - EDGE_GUARD_PX) {
           return false;
@@ -170,6 +179,7 @@ export default function App() {
       onPanResponderTerminationRequest: () => true,
       onPanResponderMove: (_evt, g) => {
         const idx = TAB_ORDER.indexOf(activeTabRef.current);
+        if (idx < 0) return;
         const atEdge =
           (idx === 0 && g.dx > 0) || (idx === TAB_ORDER.length - 1 && g.dx < 0);
         const factor = atEdge ? 0.14 : 0.3;
@@ -178,6 +188,7 @@ export default function App() {
       },
       onPanResponderRelease: (_evt, g) => {
         const idx = TAB_ORDER.indexOf(activeTabRef.current);
+        if (idx < 0) return;
         if ((g.dx < -55 || g.vx < -0.45) && idx < TAB_ORDER.length - 1) {
           dragX.setValue(0);
           handleSelectTabRef.current(TAB_ORDER[idx + 1]);
@@ -494,6 +505,22 @@ export default function App() {
               </View>
             ) : (
               <View style={styles.appShell}>
+                <TopChromeBar
+                  isProfileOpen={activeTab === 'profile'}
+                  profileInitial={
+                    profile?.name?.trim()?.[0]?.toUpperCase() ||
+                    userEmail?.trim()?.[0]?.toUpperCase() ||
+                    null
+                  }
+                  isPremium={isPremium}
+                  onBack={() => handleSelectTab(lastMainTabRef.current)}
+                  onToggleProfile={() =>
+                    handleSelectTab(
+                      activeTab === 'profile' ? lastMainTabRef.current : 'profile'
+                    )
+                  }
+                />
+
                 <Animated.View
                   style={[styles.screenArea, { transform: [{ translateX: dragX }] }]}
                   {...swipePanResponder.panHandlers}
@@ -599,7 +626,7 @@ export default function App() {
                 </Animated.View>
 
                 <ThemedTabBar
-                  activeIndex={Math.max(0, TAB_ORDER.indexOf(activeTab))}
+                  activeIndex={TAB_ORDER.indexOf(activeTab)}
                   tabCount={TAB_ORDER.length}
                 >
                   <TabButton
@@ -633,14 +660,6 @@ export default function App() {
                     activeIcon="heart"
                     active={activeTab === 'explore'}
                     onPress={() => handleSelectTab('explore')}
-                  />
-                  <TabButton
-                    tabKey="you"
-                    label="Profile"
-                    icon="person-outline"
-                    activeIcon="person"
-                    active={activeTab === 'profile'}
-                    onPress={() => handleSelectTab('profile')}
                   />
                 </ThemedTabBar>
 
@@ -758,6 +777,90 @@ function ThemedSplashPun({ text }: { text: string }) {
   return <Text style={[styles.splashPunText, { color: ink.secondary }]}>{text}</Text>;
 }
 
+function TopChromeBar({
+  isProfileOpen,
+  profileInitial,
+  isPremium,
+  onBack,
+  onToggleProfile,
+}: {
+  isProfileOpen: boolean;
+  profileInitial: string | null;
+  isPremium: boolean;
+  onBack: () => void;
+  onToggleProfile: () => void;
+}) {
+  const { theme } = useCosmicTheme();
+  const ink = getThemeInk(theme);
+
+  return (
+    <View style={styles.topChromeBar}>
+      {isProfileOpen ? (
+        <CosmicPressable
+          accessibilityRole="button"
+          accessibilityLabel="Back to previous tab"
+          hitSlop={8}
+          activeScale={0.93}
+          style={[
+            styles.topBackBtn,
+            { backgroundColor: ink.surfaceAlt },
+          ]}
+          onPress={onBack}
+        >
+          <Ionicons name="chevron-back" size={16} color={theme.accent} />
+          <Text style={[styles.topBackText, { color: ink.primary }]}>Back</Text>
+        </CosmicPressable>
+      ) : (
+        <View style={styles.topBrandRow}>
+          <BrandLogo size={22} />
+          <Text style={[styles.topBrandText, { color: ink.primary }]}>AstroDrop</Text>
+        </View>
+      )}
+
+      <CosmicPressable
+        accessibilityRole="button"
+        accessibilityLabel={isProfileOpen ? 'Close profile' : 'Open profile and settings'}
+        accessibilityState={{ selected: isProfileOpen }}
+        hitSlop={8}
+        activeScale={0.9}
+        style={[
+          styles.topProfileBtn,
+          {
+            backgroundColor: isProfileOpen ? theme.accent : ink.surfaceAlt,
+            borderColor: isProfileOpen ? theme.accent : theme.accentBorder,
+          },
+        ]}
+        onPress={onToggleProfile}
+      >
+        {profileInitial ? (
+          <Text
+            style={[
+              styles.topProfileInitial,
+              { color: isProfileOpen ? ink.btnInk : ink.primary },
+            ]}
+          >
+            {profileInitial}
+          </Text>
+        ) : (
+          <Ionicons
+            name={isProfileOpen ? 'person' : 'person-outline'}
+            size={17}
+            color={isProfileOpen ? ink.btnInk : ink.primary}
+          />
+        )}
+        {isPremium && !isProfileOpen ? (
+          <View
+            style={[
+              styles.topPremiumDot,
+              { backgroundColor: theme.accent, borderColor: ink.isLight ? '#FFFFFF' : theme.bg },
+            ]}
+          />
+        ) : null}
+      </CosmicPressable>
+    </View>
+  );
+}
+
 function ThemedTabBar({
   activeIndex,
   tabCount,
@@ -770,10 +873,12 @@ function ThemedTabBar({
   const { theme } = useCosmicTheme();
   const ink = getThemeInk(theme);
   const [barWidth, setBarWidth] = useState(0);
-  const slideAnim = useRef(new Animated.Value(activeIndex)).current;
+  const clampedIndex = activeIndex >= 0 ? activeIndex : 0;
+  const slideAnim = useRef(new Animated.Value(clampedIndex)).current;
   const mountedRef = useRef(false);
 
   useEffect(() => {
+    if (activeIndex < 0) return;
     if (!mountedRef.current) {
       mountedRef.current = true;
       slideAnim.setValue(activeIndex);
@@ -865,7 +970,7 @@ function ThemedTabBar({
         accessibilityRole="tablist"
       >
         <View onLayout={handleLayout} style={styles.tabBarInner}>
-          {segWidth > 0 ? (
+          {segWidth > 0 && activeIndex >= 0 ? (
             <Animated.View
               pointerEvents="none"
               style={[
@@ -1000,6 +1105,60 @@ const styles = StyleSheet.create({
   appShell: {
     flex: 1,
     overflow: 'hidden',
+  },
+  topChromeBar: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    paddingHorizontal: 18,
+    paddingTop: 8,
+    paddingBottom: 2,
+    minHeight: 46,
+    zIndex: 10,
+  },
+  topBrandRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 8,
+  },
+  topBrandText: {
+    fontSize: 15,
+    fontWeight: '800',
+    letterSpacing: -0.2,
+  },
+  topBackBtn: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 3,
+    paddingHorizontal: 12,
+    paddingVertical: 7,
+    borderRadius: 999,
+  },
+  topBackText: {
+    fontSize: 13,
+    fontWeight: '700',
+  },
+  topProfileBtn: {
+    width: 36,
+    height: 36,
+    borderRadius: 18,
+    borderWidth: 1,
+    alignItems: 'center',
+    justifyContent: 'center',
+    position: 'relative',
+  },
+  topProfileInitial: {
+    fontSize: 14.5,
+    fontWeight: '800',
+  },
+  topPremiumDot: {
+    position: 'absolute',
+    top: -1,
+    right: -1,
+    width: 10,
+    height: 10,
+    borderRadius: 5,
+    borderWidth: 1.5,
   },
   screenArea: {
     flex: 1,
