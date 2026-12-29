@@ -803,14 +803,14 @@ const styles = StyleSheet.create({
   greenTitle: {
     fontSize: 10.5,
     fontWeight: '800',
-    color: '#34D399',
+    color: '#065F46',
     textTransform: 'uppercase',
     letterSpacing: 0.7,
   },
   redTitle: {
     fontSize: 10.5,
     fontWeight: '800',
-    color: '#F87171',
+    color: '#991B1B',
     textTransform: 'uppercase',
     letterSpacing: 0.7,
   },

@@ -25,6 +25,7 @@ import {
 } from '../services/subscriptionService';
 import { useAstrologySystem } from '../context/AstrologyContext';
 import { useLanguage } from '../context/LanguageContext';
+import { TourTarget } from '../context/TourContext';
 import { COLORS, CosmicTheme, getGlassCardStyle, getThemeInk } from '../theme/colors';
 import { FONTS } from '../theme/fonts';
 import { useCosmicTheme } from '../theme/ThemeContext';
@@ -189,7 +190,16 @@ export function ExploreScreen({
     activeScore,
     currentPairKey,
     effectiveRelType,
-    language
+    language,
+    compatMode === 'kundli' && kundliMatch
+      ? { mode: 'kundli', kootas: kundliMatch.kootas }
+      : compatMode === 'mulank'
+      ? {
+          mode: 'mulank',
+          mulankA: mulankAInfo.number,
+          mulankB: mulankBInfo.number,
+        }
+      : { mode: 'zodiac', signA, signB }
   );
 
   useEffect(() => {
@@ -220,6 +230,7 @@ export function ExploreScreen({
           </Text>
         </View>
 
+        <TourTarget id="compatibility">
         <View style={styles.compatCard}>
           <View style={styles.compatHeader}>
             <View style={styles.compatTitleRow}>
@@ -261,7 +272,7 @@ export function ExploreScreen({
               >
                 <CosmicTokenIcon size={12} color={theme.accent} />
                 <Text style={[styles.compatScoreText, { color: theme.accent }]}>
-                  5 tokens
+                  5
                 </Text>
               </View>
             )}
@@ -745,9 +756,9 @@ export function ExploreScreen({
                   {fourDimensions.map((dim) => {
                     const barColor =
                       dim.score >= 78
-                        ? '#34D399'
+                        ? ink.positiveInk
                         : dim.score <= 52
-                        ? '#F87171'
+                        ? ink.dangerInk
                         : theme.accent;
                     return (
                       <View key={dim.key} style={styles.dimRow}>
@@ -768,6 +779,9 @@ export function ExploreScreen({
                             ]}
                           />
                         </View>
+                        {dim.basis ? (
+                          <Text style={styles.dimBasis}>{dim.basis}</Text>
+                        ) : null}
                       </View>
                     );
                   })}
@@ -785,7 +799,7 @@ export function ExploreScreen({
                   {kundliMatch.kootas.map((k) => {
                     const pct = k.max > 0 ? Math.round((k.score / k.max) * 100) : 0;
                     const toneColor =
-                      pct >= 70 ? '#34D399' : pct <= 25 ? '#F87171' : theme.accent;
+                      pct >= 70 ? ink.positiveInk : pct <= 25 ? ink.dangerInk : theme.accent;
                     return (
                       <View key={k.key} style={styles.kootaRow}>
                         <View style={styles.kootaRowTop}>
@@ -813,7 +827,7 @@ export function ExploreScreen({
                 {kundliMatch.doshas.length > 0 ? (
                   <View style={styles.redFlagBox}>
                     <View style={styles.flagHeader}>
-                      <Ionicons name="information-circle" size={14} color="#F87171" />
+                      <Ionicons name="information-circle" size={14} color={ink.dangerInk} />
                       <Text style={styles.redFlagTitle}>Koota Notes</Text>
                     </View>
                     {kundliMatch.doshas.map((d) => (
@@ -906,7 +920,7 @@ export function ExploreScreen({
               <View style={styles.flagsGrid}>
                 <View style={styles.greenFlagBox}>
                   <View style={styles.flagHeader}>
-                    <Ionicons name="checkmark-circle" size={14} color="#34D399" />
+                    <Ionicons name="checkmark-circle" size={14} color={ink.positiveInk} />
                     <Text style={styles.greenFlagTitle}>
                       {language === 'hi'
                         ? 'ग्रीन फ्लैग'
@@ -930,7 +944,7 @@ export function ExploreScreen({
 
                 <View style={styles.redFlagBox}>
                   <View style={styles.flagHeader}>
-                    <Ionicons name="warning" size={14} color="#F87171" />
+                    <Ionicons name="warning" size={14} color={ink.dangerInk} />
                     <Text style={styles.redFlagTitle}>
                       {language === 'hi'
                         ? 'रेड फ्लैग'
@@ -1200,6 +1214,7 @@ export function ExploreScreen({
             </View>
           )}
         </View>
+        </TourTarget>
       </ScrollView>
 
       <ShareCompatibilityModal
@@ -1695,6 +1710,11 @@ function makeStyles(theme: CosmicTheme, ink: ReturnType<typeof getThemeInk>) {
   dimRow: {
     gap: 4,
   },
+  dimBasis: {
+    fontSize: 10.5,
+    color: ink.muted,
+    lineHeight: 14,
+  },
   dimRowTop: {
     flexDirection: 'row',
     alignItems: 'center',
@@ -1776,14 +1796,14 @@ function makeStyles(theme: CosmicTheme, ink: ReturnType<typeof getThemeInk>) {
   greenFlagTitle: {
     fontSize: 12,
     fontWeight: '700',
-    color: ink.isLight ? '#047857' : '#34D399',
+    color: ink.positiveInk,
     textTransform: 'uppercase',
     letterSpacing: 0.5,
   },
   redFlagTitle: {
     fontSize: 12,
     fontWeight: '700',
-    color: ink.isLight ? '#B91C1C' : '#F87171',
+    color: ink.dangerInk,
     textTransform: 'uppercase',
     letterSpacing: 0.5,
   },

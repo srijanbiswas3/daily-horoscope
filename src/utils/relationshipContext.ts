@@ -1,4 +1,11 @@
 import type { AppLanguage } from '../context/LanguageContext';
+import type { KootaItem } from './kundliMatch';
+import { getZodiacSignById, type ZodiacSignId } from './zodiac';
+
+export type DimensionPairMeta =
+  | { mode: 'zodiac'; signA: ZodiacSignId; signB: ZodiacSignId }
+  | { mode: 'mulank'; mulankA: number; mulankB: number }
+  | { mode: 'kundli'; kootas: readonly KootaItem[] };
 
 export type RelationshipType = 'love' | 'marriage' | 'work' | 'friendship' | 'family';
 export type LoveStatus = 'dating' | 'crush' | 'complicated' | 'ex';
@@ -19,6 +26,7 @@ export interface DimensionScore {
   label: string;
   planetHint: string;
   score: number;
+  basis?: string;
 }
 
 export interface ScoreTier {
@@ -438,17 +446,113 @@ const I18N: Record<AppLanguage, ContextStrings> = {
   },
 };
 
+const MAX_REALISTIC_DIM = 94;
+const MIN_REALISTIC_DIM = 20;
+
 function clampDim(n: number): number {
-  return Math.min(100, Math.max(20, Math.round(n)));
+  return Math.min(MAX_REALISTIC_DIM, Math.max(MIN_REALISTIC_DIM, Math.round(n)));
 }
 
-function deterministicHash(input: string): number {
-  let h = 2166136261;
-  for (let i = 0; i < input.length; i += 1) {
-    h ^= input.charCodeAt(i);
-    h = Math.imul(h, 16777619);
-  }
-  return Math.abs(h);
+// Exact classical Brihat Parashara Hora Shastra (Ch. 3, vv. 55-57) Naisargika Maitri
+// (natural planetary friendship) table: +1 = Friend (Mitra), 0 = Neutral (Sama), -1 = Enemy (Shatru),
+// +2 = Own Planet (same ruler). Standard Jyotish node correspondences: Rahu ≈ Saturn, Ketu ≈ Mars.
+type CorePlanet = 'sun' | 'moon' | 'mars' | 'mercury' | 'jupiter' | 'venus' | 'saturn';
+type PlanetKey = CorePlanet | 'rahu' | 'ketu';
+
+const BPHS_PLANET_NAME: Record<PlanetKey, string> = {
+  sun: 'Sun',
+  moon: 'Moon',
+  mars: 'Mars',
+  mercury: 'Mercury',
+  jupiter: 'Jupiter',
+  venus: 'Venus',
+  saturn: 'Saturn',
+  rahu: 'Rahu',
+  ketu: 'Ketu',
+};
+
+const BPHS_MAITRI: Record<CorePlanet, Record<CorePlanet, number>> = {
+  sun:     { sun: 2, moon: 1, mars: 1, mercury: 0, jupiter: 1, venus: -1, saturn: -1 },
+  moon:    { sun: 1, moon: 2, mars: 0, mercury: 1, jupiter: 0, venus: 0,  saturn: 0  },
+  mars:    { sun: 1, moon: 1, mars: 2, mercury: -1, jupiter: 1, venus: 0, saturn: 0  },
+  mercury: { sun: 1, moon: -1, mars: 0, mercury: 2, jupiter: 0, venus: 1, saturn: 0  },
+  jupiter: { sun: 1, moon: 1, mars: 1, mercury: -1, jupiter: 2, venus: -1, saturn: 0 },
+  venus:   { sun: -1, moon: -1, mars: 0, mercury: 1, jupiter: 0, venus: 2, saturn: 1 },
+  saturn:  { sun: -1, moon: -1, mars: -1, mercury: 1, jupiter: 0, venus: 1, saturn: 2 },
+};
+
+function toCorePlanet(p: PlanetKey): CorePlanet {
+  if (p === 'rahu') return 'saturn';
+  if (p === 'ketu') return 'mars';
+  return p;
+}
+
+function getBphsRelation(from: PlanetKey, target: CorePlanet): number {
+  return BPHS_MAITRI[toCorePlanet(from)][target];
+}
+
+function getBphsLabel(score: number): string {
+  if (score >= 2) return 'Own';
+  if (score >= 1) return 'Friend';
+  if (score <= -1) return 'Enemy';
+  return 'Neutral';
+}
+
+const MULANK_TO_PLANET: Record<number, PlanetKey> = {
+  1: 'sun',
+  2: 'moon',
+  3: 'jupiter',
+  4: 'rahu',
+  5: 'mercury',
+  6: 'venus',
+  7: 'ketu',
+  8: 'saturn',
+  9: 'mars',
+};
+
+function signRulerToPlanet(rulingPlanet: string): PlanetKey {
+  const lower = rulingPlanet.toLowerCase();
+  if (lower.includes('sun')) return 'sun';
+  if (lower.includes('moon')) return 'moon';
+  if (lower.includes('mars') || lower.includes('pluto')) return 'mars';
+  if (lower.includes('mercury')) return 'mercury';
+  if (lower.includes('jupiter') || lower.includes('neptune')) return 'jupiter';
+  if (lower.includes('venus')) return 'venus';
+  if (lower.includes('uranus')) return 'rahu';
+  return 'saturn';
+}
+
+// Classical Western/Vedic element resonance per life domain:
+// Water → Emotional, Fire → Chemistry, Air → Communication, Earth → Shared Values.
+function elementDomainScore(elA: string, elB: string, domainEl: string): number {
+  const matchA = elA === domainEl ? 1 : 0;
+  const matchB = elB === domainEl ? 1 : 0;
+  return matchA + matchB; // 0, 1, or 2
+}
+
+// Modality harmony bonus per domain:
+// Fixed anchors values/loyalty, Cardinal drives chemistry/initiative, Mutable aids communication.
+function modalityDomainScore(qA: string, qB: string, favored: string): number {
+  const matchA = qA === favored ? 0.5 : 0;
+  const matchB = qB === favored ? 0.5 : 0;
+  return matchA + matchB; // 0, 0.5, or 1
+}
+
+function pairMaitriSum(pA: PlanetKey, pB: PlanetKey, target: CorePlanet): number {
+  return getBphsRelation(pA, target) + getBphsRelation(pB, target);
+}
+
+function scoreFromAnalysis(
+  baseScore: number,
+  rawMaitri: number, // typical range [-2..+4]
+  maxMaitri: number,
+  relBias: number
+): number {
+  // Blend the pair's overall compatibility (60%) with the classical planetary analysis for THIS
+  // dimension (40%). Pure deterministic math — zero random jitter, zero artificial nudging.
+  const normalized = Math.max(0, Math.min(1, (rawMaitri + 2) / (maxMaitri + 2)));
+  const analysisScore = 24 + normalized * 70; // maps [-2..max] -> [24..94]
+  return clampDim(baseScore * 0.56 + analysisScore * 0.44 + relBias);
 }
 
 export function getRelationshipStrings(language: AppLanguage): ContextStrings {
@@ -464,46 +568,131 @@ export function getScoreTier(score: number, language: AppLanguage): ScoreTier {
 
 export function getFourDimensions(
   baseScore: number,
-  pairSeed: string,
+  _pairSeed: string,
   relType: RelationshipType,
-  language: AppLanguage
+  language: AppLanguage,
+  pairMeta?: DimensionPairMeta
 ): DimensionScore[] {
   const s = I18N[language] ?? I18N.en;
-  const dimOffset = (dimKey: DimensionScore['key']) =>
-    (deterministicHash(`${pairSeed}:${relType}:${dimKey}`) % 31) - 16;
 
-  const typeBias: Record<RelationshipType, [number, number, number, number]> = {
-    love: [2, 5, -2, -3],
-    marriage: [2, -2, 0, 5],
-    work: [-4, -5, 5, 4],
-    friendship: [1, -4, 5, 1],
-    family: [4, -6, 0, 4],
+  const typeBias: Record<RelationshipType, readonly [number, number, number, number]> = {
+    love: [1, 3, -1, -2],
+    marriage: [2, -2, 0, 3],
+    work: [-4, -5, 4, 3],
+    friendship: [1, -3, 4, 1],
+    family: [4, -5, 0, 3],
   };
   const [bE, bA, bC, bV] = typeBias[relType];
 
-  const rawScores = [
-    clampDim(baseScore + dimOffset('emotional') + bE),
-    clampDim(baseScore + dimOffset('attraction') + bA),
-    clampDim(baseScore + dimOffset('communication') + bC),
-    clampDim(baseScore + dimOffset('values') + bV),
-  ];
+  let scores: [number, number, number, number];
+  let basisList: [string, string, string, string];
 
-  // Nudge accidental mid-range collisions so the 4 bars stay meaningfully distinct.
-  const used = new Set<number>();
-  const scores = rawScores.map((val, idx) => {
-    let adjusted = val;
-    if (used.has(adjusted) && adjusted > 20 && adjusted < 100) {
-      const step = idx % 2 === 0 ? 3 : -3;
-      const candidate = clampDim(adjusted + step);
-      if (!used.has(candidate)) {
-        adjusted = candidate;
-      } else {
-        adjusted = clampDim(adjusted - step);
+  if (pairMeta?.mode === 'kundli' && pairMeta.kootas.length > 0) {
+    // Directly from classical Ashtakoota 36-Guna Kootas, capped realistically inside 20-94%.
+    const groupInfo = (keys: readonly string[]) => {
+      let got = 0;
+      let max = 0;
+      const parts: string[] = [];
+      for (const k of pairMeta.kootas) {
+        if (keys.includes(k.key)) {
+          got += k.score;
+          max += k.max;
+          parts.push(`${k.name} ${k.score}/${k.max}`);
+        }
       }
-    }
-    used.add(adjusted);
-    return adjusted;
-  });
+      return { ratio: max > 0 ? got / max : 0.5, basis: parts.join(' + ') };
+    };
+    const em = groupInfo(['bhakoot', 'nadi']);
+    const ch = groupInfo(['yoni', 'maitri']);
+    const co = groupInfo(['vashya', 'tara']);
+    const va = groupInfo(['varna', 'gana']);
+    const toPct = (ratio: number) => clampDim(ratio * 94);
+    scores = [toPct(em.ratio), toPct(ch.ratio), toPct(co.ratio), toPct(va.ratio)];
+    basisList = [em.basis, ch.basis, co.basis, va.basis];
+  } else if (pairMeta?.mode === 'mulank') {
+    const pA = MULANK_TO_PLANET[pairMeta.mulankA] ?? 'sun';
+    const pB = MULANK_TO_PLANET[pairMeta.mulankB] ?? 'moon';
+    const nameA = BPHS_PLANET_NAME[pA];
+    const nameB = BPHS_PLANET_NAME[pB];
+
+    const emRaw = pairMaitriSum(pA, pB, 'moon');
+    const chRaw =
+      (pairMaitriSum(pA, pB, 'venus') + pairMaitriSum(pA, pB, 'mars')) / 2;
+    const coRaw = pairMaitriSum(pA, pB, 'mercury');
+    const vaRaw = pairMaitriSum(pA, pB, 'jupiter');
+
+    scores = [
+      scoreFromAnalysis(baseScore, emRaw, 4, bE),
+      scoreFromAnalysis(baseScore, chRaw, 3, bA),
+      scoreFromAnalysis(baseScore, coRaw, 4, bC),
+      scoreFromAnalysis(baseScore, vaRaw, 4, bV),
+    ];
+
+    const fmtPair = (target: CorePlanet) =>
+      `${nameA} (${getBphsLabel(getBphsRelation(pA, target))}) · ${nameB} (${getBphsLabel(getBphsRelation(pB, target))})`;
+    const chRelA = Math.round((getBphsRelation(pA, 'venus') + getBphsRelation(pA, 'mars')) / 2);
+    const chRelB = Math.round((getBphsRelation(pB, 'venus') + getBphsRelation(pB, 'mars')) / 2);
+    basisList = [
+      `BPHS → Moon: ${fmtPair('moon')}`,
+      `BPHS → Venus/Mars: ${nameA} (${getBphsLabel(chRelA)}) · ${nameB} (${getBphsLabel(chRelB)})`,
+      `BPHS → Mercury: ${fmtPair('mercury')}`,
+      `BPHS → Jupiter: ${fmtPair('jupiter')}`,
+    ];
+  } else if (pairMeta?.mode === 'zodiac') {
+    const sA = getZodiacSignById(pairMeta.signA);
+    const sB = getZodiacSignById(pairMeta.signB);
+    const pA = signRulerToPlanet(sA.rulingPlanet);
+    const pB = signRulerToPlanet(sB.rulingPlanet);
+    const nameA = BPHS_PLANET_NAME[pA];
+    const nameB = BPHS_PLANET_NAME[pB];
+
+    const emRaw =
+      pairMaitriSum(pA, pB, 'moon') +
+      elementDomainScore(sA.element, sB.element, 'Water') * 0.6 +
+      modalityDomainScore(sA.quality, sB.quality, 'Fixed') * 0.3;
+    const chRaw =
+      (pairMaitriSum(pA, pB, 'venus') + pairMaitriSum(pA, pB, 'mars')) / 2 +
+      elementDomainScore(sA.element, sB.element, 'Fire') * 0.6 +
+      modalityDomainScore(sA.quality, sB.quality, 'Cardinal') * 0.3;
+    const coRaw =
+      pairMaitriSum(pA, pB, 'mercury') +
+      elementDomainScore(sA.element, sB.element, 'Air') * 0.6 +
+      modalityDomainScore(sA.quality, sB.quality, 'Mutable') * 0.3;
+    const vaRaw =
+      pairMaitriSum(pA, pB, 'jupiter') +
+      elementDomainScore(sA.element, sB.element, 'Earth') * 0.6 +
+      modalityDomainScore(sA.quality, sB.quality, 'Fixed') * 0.3;
+
+    scores = [
+      scoreFromAnalysis(baseScore, emRaw, 5, bE),
+      scoreFromAnalysis(baseScore, chRaw, 4.5, bA),
+      scoreFromAnalysis(baseScore, coRaw, 5, bC),
+      scoreFromAnalysis(baseScore, vaRaw, 5, bV),
+    ];
+
+    const fmtPair = (target: CorePlanet) =>
+      `${nameA} (${getBphsLabel(getBphsRelation(pA, target))}) · ${nameB} (${getBphsLabel(getBphsRelation(pB, target))})`;
+    basisList = [
+      `${sA.element}/${sB.element} · Moon: ${fmtPair('moon')}`,
+      `${sA.element}/${sB.element} · Venus/Mars: ${nameA} & ${nameB}`,
+      `${sA.element}/${sB.element} · Mercury: ${fmtPair('mercury')}`,
+      `${sA.element}/${sB.element} · Jupiter: ${fmtPair('jupiter')}`,
+    ];
+  } else {
+    // Purely relationship-context baseline when no pair metadata is supplied.
+    scores = [
+      clampDim(baseScore + bE),
+      clampDim(baseScore + bA),
+      clampDim(baseScore + bC),
+      clampDim(baseScore + bV),
+    ];
+    basisList = [
+      `${s.types[relType]} weighting`,
+      `${s.types[relType]} weighting`,
+      `${s.types[relType]} weighting`,
+      `${s.types[relType]} weighting`,
+    ];
+  }
 
   return [
     {
@@ -511,24 +700,28 @@ export function getFourDimensions(
       label: s.dims.emotional.label,
       planetHint: s.dims.emotional.hint,
       score: scores[0],
+      basis: basisList[0],
     },
     {
       key: 'attraction',
       label: s.dims.attraction.label,
       planetHint: s.dims.attraction.hint,
       score: scores[1],
+      basis: basisList[1],
     },
     {
       key: 'communication',
       label: s.dims.communication.label,
       planetHint: s.dims.communication.hint,
       score: scores[2],
+      basis: basisList[2],
     },
     {
       key: 'values',
       label: s.dims.values.label,
       planetHint: s.dims.values.hint,
       score: scores[3],
+      basis: basisList[3],
     },
   ];
 }

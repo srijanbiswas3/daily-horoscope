@@ -28,6 +28,20 @@ test('getFourDimensions returns 4 clamped dimensions deterministically', () => {
   assert.ok(uniqueScores.size >= 3, 'Dimensions should show meaningful variation');
 });
 
+test('getFourDimensions never returns all 100% and computes planetary values for Mulank 7 x 6', () => {
+  const dims = getFourDimensions(94, 'mulank:7|6', 'love', 'en', {
+    mode: 'mulank',
+    mulankA: 7,
+    mulankB: 6,
+  });
+  assert.equal(dims.length, 4);
+  for (const d of dims) {
+    assert.ok(d.score <= 94, `expected realistic cap <= 94, got ${d.score}`);
+    assert.ok(d.score >= 20, `expected floor >= 20, got ${d.score}`);
+  }
+  assert.equal(new Set(dims.map((d) => d.score)).size, 4, 'all 4 dimensions should be distinct');
+});
+
 test('every relationship type has distinct non-generic sub-options and verdicts', () => {
   assert.deepEqual(RELATIONSHIP_SUBOPTIONS.love, ['dating', 'crush', 'complicated', 'ex']);
   assert.deepEqual(RELATIONSHIP_SUBOPTIONS.marriage, ['planning', 'married']);

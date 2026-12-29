@@ -28,7 +28,7 @@ test('calculateKundliMatch returns valid score and percentage for distinct birth
   const diff = calculateKundliMatch({ dobA: '1996-02-14', dobB: '1999-08-24' });
   assert.ok(diff);
   assert.ok(diff.totalScore >= 0 && diff.totalScore <= 36);
-  assert.ok(diff.percentage >= 0 && diff.percentage <= 100);
+  assert.ok(diff.percentage >= 20 && diff.percentage <= 94);
   assert.ok(diff.verdict.length > 0);
 });
 

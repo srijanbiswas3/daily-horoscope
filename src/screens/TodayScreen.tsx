@@ -33,6 +33,7 @@ import { FONTS } from '../theme/fonts';
 import { useCosmicTheme } from '../theme/ThemeContext';
 import { useAstrologySystem } from '../context/AstrologyContext';
 import { useLanguage } from '../context/LanguageContext';
+import { TourTarget } from '../context/TourContext';
 import { getAstrologyLabels } from '../utils/astrologyI18n';
 import {
   calculateMoonSign,
@@ -547,11 +548,13 @@ export function TodayScreen({
         }
       />
 
-      <AstrologyMemeCard
-        signId={sign.id}
-        signName={sign.name}
-        rulingPlanet={sign.rulingPlanet}
-      />
+      <TourTarget id="daily_meme">
+        <AstrologyMemeCard
+          signId={sign.id}
+          signName={sign.name}
+          rulingPlanet={sign.rulingPlanet}
+        />
+      </TourTarget>
 
       <View style={styles.timeframeRow}>
         <SlidingSegmentedToggle
@@ -585,16 +588,18 @@ export function TodayScreen({
         ) : null}
       </View>
 
-      <HoroscopeCard
-        reading={reading}
-        aiInsight={aiInsight}
-        aiLoading={aiLoading}
-        loading={loading}
-        error={error}
-        onRetry={() => loadReading(true)}
-        userName={profile.name}
-        signName={sign.name}
-      />
+      <TourTarget id="daily_horoscope">
+        <HoroscopeCard
+          reading={reading}
+          aiInsight={aiInsight}
+          aiLoading={aiLoading}
+          loading={loading}
+          error={error}
+          onRetry={() => loadReading(true)}
+          userName={profile.name}
+          signName={sign.name}
+        />
+      </TourTarget>
 
       {rewardBanner ? (
         <View style={[styles.rewardBanner, { backgroundColor: theme.accentSoft, borderColor: theme.accentBorder }]}>

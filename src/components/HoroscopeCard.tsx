@@ -425,7 +425,7 @@ export function HoroscopeCard({
       {luckyInfo ? (
         <View style={styles.luckySection}>
           <View style={styles.luckyGrid}>
-            <View style={[styles.luckyTile, { backgroundColor: ink.surfaceAlt, borderColor: ink.border }]}>
+            <View style={[styles.luckyTile, { flex: 1, backgroundColor: ink.surfaceAlt, borderColor: ink.border }]}>
               <Text style={[styles.luckyTileLabel, { color: ink.muted }]}>Lucky Color</Text>
               <View style={styles.luckyChip}>
                 <View
@@ -434,30 +434,20 @@ export function HoroscopeCard({
                     { backgroundColor: luckyInfo.colorSwatch, borderColor: ink.border },
                   ]}
                 />
-                <Text
-                  numberOfLines={1}
-                  adjustsFontSizeToFit
-                  minimumFontScale={0.82}
-                  style={[styles.luckyTileValue, { color: ink.primary }]}
-                >
+                <Text style={[styles.luckyTileValue, { color: ink.primary }]}>
                   {luckyInfo.colorName}
                 </Text>
               </View>
             </View>
-            <View style={[styles.luckyTile, { backgroundColor: ink.surfaceAlt, borderColor: ink.border }]}>
-              <Text style={[styles.luckyTileLabel, { color: ink.muted }]}>Lucky Number</Text>
+            <View style={[styles.luckyTile, { flex: 0.78, backgroundColor: ink.surfaceAlt, borderColor: ink.border }]}>
+              <Text style={[styles.luckyTileLabel, { color: ink.muted }]}>Lucky No.</Text>
               <Text style={[styles.luckyTileValue, { color: theme.accent }]}>
                 {luckyInfo.number}
               </Text>
             </View>
-            <View style={[styles.luckyTile, { backgroundColor: ink.surfaceAlt, borderColor: ink.border }]}>
+            <View style={[styles.luckyTile, { flex: 1.32, backgroundColor: ink.surfaceAlt, borderColor: ink.border }]}>
               <Text style={[styles.luckyTileLabel, { color: ink.muted }]}>{luckyInfo.dayLabel}</Text>
-              <Text
-                numberOfLines={1}
-                adjustsFontSizeToFit
-                minimumFontScale={0.82}
-                style={[styles.luckyTileValue, { color: ink.primary }]}
-              >
+              <Text style={[styles.luckyTileValue, { color: ink.primary }]}>
                 {luckyInfo.contextValue}
               </Text>
             </View>
@@ -706,7 +696,7 @@ const styles = StyleSheet.create({
   luckyTile: {
     flex: 1,
     borderRadius: 12,
-    paddingHorizontal: 10,
+    paddingHorizontal: 7,
     paddingVertical: 10,
     gap: 4,
     alignItems: 'center',
@@ -714,12 +704,12 @@ const styles = StyleSheet.create({
   },
   luckyTileLabel: {
     fontFamily: FONTS.bodySemiBold,
-    fontSize: 11,
+    fontSize: 10.5,
     textAlign: 'center',
   },
   luckyTileValue: {
     fontFamily: FONTS.bodyBold,
-    fontSize: 13.5,
+    fontSize: 12.5,
     textAlign: 'center',
   },
   luckyChip: {

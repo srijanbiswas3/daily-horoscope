@@ -12,6 +12,7 @@ import { AskStarsCard } from '../components/AskStarsCard';
 import { SignBadge } from '../components/SignBadge';
 import { useAstrologySystem } from '../context/AstrologyContext';
 import { useLanguage } from '../context/LanguageContext';
+import { TourTarget } from '../context/TourContext';
 import { trackEvent } from '../services/analyticsService';
 import {
   incrementAiQuestionCount,
@@ -166,6 +167,7 @@ export function AskScreen({
         </View>
       ) : (
         <>
+        <TourTarget id="ask_stars">
           <AskStarsCard
             name={profile.name}
             dob={profile.dob}
@@ -182,6 +184,7 @@ export function AskScreen({
             onRequestAuth={onRequestAuth}
             onQuestionAsked={handleQuestionAsked}
           />
+        </TourTarget>
         </>
       )}
 

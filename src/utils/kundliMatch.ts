@@ -234,7 +234,9 @@ export function calculateKundliMatch(params: {
   const totalScore = Number(
     kootas.reduce((sum, item) => sum + item.score, 0).toFixed(1)
   );
-  const percentage = Math.round((totalScore / 36) * 100);
+  // Keep raw totalScore / 36 strictly Ashtakoota-accurate, while clamping displayed %
+  // away from unrealistic 0% or 100% extremes.
+  const percentage = Math.min(94, Math.max(20, Math.round((totalScore / 36) * 100)));
 
   const doshas: string[] = [];
   if (nadi === 0) {

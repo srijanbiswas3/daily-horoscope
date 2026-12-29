@@ -24,6 +24,7 @@ import Svg, {
 import { VedicHouse, VedicInsights } from '../api/vedicChartService';
 import { useAstrologySystem } from '../context/AstrologyContext';
 import { useLanguage } from '../context/LanguageContext';
+import { TourTarget } from '../context/TourContext';
 import { COLORS, getGlassCardStyle, getThemeInk } from '../theme/colors';
 import { useCosmicTheme } from '../theme/ThemeContext';
 import { getAstrologyLabels } from '../utils/astrologyI18n';
@@ -403,6 +404,7 @@ function NorthIndianKundliSvg({
   selectedHouse: number | null;
   onSelectHouse: (houseNumber: number) => void;
 }) {
+  const [hoveredHouse, setHoveredHouse] = useState<number | null>(null);
   const chartBg = isLight ? '#FFFDF9' : '#101633';
   const diamondFill = isLight ? 'rgba(180, 83, 9, 0.04)' : 'rgba(245, 196, 81, 0.04)';
   const gridStroke = isLight ? 'rgba(67, 56, 96, 0.28)' : 'rgba(160, 169, 209, 0.35)';
@@ -450,6 +452,18 @@ function NorthIndianKundliSvg({
             />
           );
         })}
+
+        {/* Hover highlight (web mouse/trackpad) so every block feels alive & clickable */}
+        {hoveredHouse && hoveredHouse !== selectedHouse && HOUSE_POLYGONS[hoveredHouse] ? (
+          <Polygon
+            points={HOUSE_POLYGONS[hoveredHouse]}
+            fill={accentColor}
+            fillOpacity={isLight ? 0.14 : 0.17}
+            stroke={accentColor}
+            strokeOpacity={0.75}
+            strokeWidth={1.8}
+          />
+        ) : null}
 
         {/* Selected house visual highlight under grid lines & glyphs */}
         {selectedHouse && HOUSE_POLYGONS[selectedHouse] ? (
@@ -537,14 +551,26 @@ function NorthIndianKundliSvg({
         })}
 
         {/* Transparent hit polygons layered on top so tapping anywhere inside a house works */}
-        {houses.map((house) => (
-          <Polygon
-            key={`hit-${house.houseNumber}`}
-            points={HOUSE_POLYGONS[house.houseNumber]}
-            fill="transparent"
-            onPress={() => onSelectHouse(house.houseNumber)}
-          />
-        ))}
+        {houses.map((house) => {
+          const webHoverProps =
+            Platform.OS === 'web'
+              ? ({
+                  onMouseEnter: () => setHoveredHouse(house.houseNumber),
+                  onMouseLeave: () =>
+                    setHoveredHouse((prev) => (prev === house.houseNumber ? null : prev)),
+                  style: { cursor: 'pointer' },
+                } as object)
+              : {};
+          return (
+            <Polygon
+              key={`hit-${house.houseNumber}`}
+              points={HOUSE_POLYGONS[house.houseNumber]}
+              fill="transparent"
+              onPress={() => onSelectHouse(house.houseNumber)}
+              {...webHoverProps}
+            />
+          );
+        })}
       </Svg>
     </View>
   );
@@ -575,6 +601,7 @@ function WesternNatalWheelSvg({
   selectedHouse: number | null;
   onSelectHouse: (houseNumber: number) => void;
 }) {
+  const [hoveredHouse, setHoveredHouse] = useState<number | null>(null);
   const cx = 150;
   const cy = 150;
   const outerR = 142;
@@ -632,6 +659,21 @@ function WesternNatalWheelSvg({
             />
           );
         })}
+
+        {/* Hover highlight wedge (web mouse/trackpad) */}
+        {houses.map((house, idx) =>
+          hoveredHouse === house.houseNumber && selectedHouse !== house.houseNumber ? (
+            <Path
+              key={`hov-w-${house.houseNumber}`}
+              d={makeWedgePath(idx)}
+              fill={accentColor}
+              fillOpacity={isLight ? 0.14 : 0.17}
+              stroke={accentColor}
+              strokeOpacity={0.75}
+              strokeWidth={1.6}
+            />
+          ) : null
+        )}
 
         {/* Selected house wedge highlight */}
         {houses.map((house, idx) =>
@@ -760,14 +802,26 @@ function WesternNatalWheelSvg({
         </SvgText>
 
         {/* Transparent clickable wedges layered above labels/glyphs */}
-        {houses.map((house, idx) => (
-          <Path
-            key={`hit-w-${house.houseNumber}`}
-            d={makeWedgePath(idx)}
-            fill="transparent"
-            onPress={() => onSelectHouse(house.houseNumber)}
-          />
-        ))}
+        {houses.map((house, idx) => {
+          const webHoverProps =
+            Platform.OS === 'web'
+              ? ({
+                  onMouseEnter: () => setHoveredHouse(house.houseNumber),
+                  onMouseLeave: () =>
+                    setHoveredHouse((prev) => (prev === house.houseNumber ? null : prev)),
+                  style: { cursor: 'pointer' },
+                } as object)
+              : {};
+          return (
+            <Path
+              key={`hit-w-${house.houseNumber}`}
+              d={makeWedgePath(idx)}
+              fill="transparent"
+              onPress={() => onSelectHouse(house.houseNumber)}
+              {...webHoverProps}
+            />
+          );
+        })}
       </Svg>
     </View>
   );
@@ -789,7 +843,8 @@ function MiniHouseBlockPreview({
   const outerStroke = isLight ? 'rgba(67, 56, 96, 0.42)' : 'rgba(160, 169, 209, 0.5)';
 
   if (system === 'western') {
-    const cx = 150;
+    const [hoveredHouse, setHoveredHouse] = useState<number | null>(null);
+  const cx = 150;
     const cy = 150;
     const outerR = 138;
     const hubR = 46;
@@ -920,10 +975,34 @@ export function VedicKundliCard({
   const [showSymbols, setShowSymbols] = useState(true);
   const [selectedVarga, setSelectedVarga] = useState<VargaChartId>('D1');
   const [selectedHouseNumber, setSelectedHouseNumber] = useState<number | null>(null);
+  const [hasTappedHouse, setHasTappedHouse] = useState(false);
   const [modalMounted, setModalMounted] = useState(false);
   const [rippleHouse, setRippleHouse] = useState<{ x: number; y: number; key: number } | null>(null);
   const [showAllDoshas, setShowAllDoshas] = useState(false);
   const [showAllYogas, setShowAllYogas] = useState(false);
+  const cuePulse = useRef(new Animated.Value(0)).current;
+
+  useEffect(() => {
+    if (hasTappedHouse) return;
+    const loop = Animated.loop(
+      Animated.sequence([
+        Animated.timing(cuePulse, {
+          toValue: 1,
+          duration: 1400,
+          easing: Easing.inOut(Easing.sin),
+          useNativeDriver: true,
+        }),
+        Animated.timing(cuePulse, {
+          toValue: 0,
+          duration: 1400,
+          easing: Easing.inOut(Easing.sin),
+          useNativeDriver: true,
+        }),
+      ])
+    );
+    loop.start();
+    return () => loop.stop();
+  }, [hasTappedHouse, cuePulse]);
 
   // Choreography refs for house-to-popup morph, ripple burst & house-to-house slide
   const backdropOpacity = useRef(new Animated.Value(0)).current;
@@ -941,6 +1020,7 @@ export function VedicKundliCard({
 
   const openHouseModal = (houseNumber: number) => {
     isClosingRef.current = false;
+    setHasTappedHouse(true);
     const origin = getHouseOriginOffset(houseNumber, system);
     setSelectedHouseNumber(houseNumber);
     setRippleHouse({ x: origin.x, y: origin.y, key: Date.now() });
@@ -1159,6 +1239,7 @@ export function VedicKundliCard({
 
   return (
     <View style={styles.container}>
+      <TourTarget id="birth_chart">
       <View
         style={[
           styles.card,
@@ -1316,6 +1397,31 @@ export function VedicKundliCard({
                   selectedHouse={selectedHouseNumber}
                   onSelectHouse={openHouseModal}
                 />
+                {!hasTappedHouse && !rippleHouse ? (
+                  <Animated.View
+                    pointerEvents="none"
+                    style={[
+                      styles.houseCueRing,
+                      {
+                        borderColor: theme.accent,
+                        transform: [
+                          { translateX: getHouseOriginOffset(1, 'vedic').x },
+                          { translateY: getHouseOriginOffset(1, 'vedic').y },
+                          {
+                            scale: cuePulse.interpolate({
+                              inputRange: [0, 1],
+                              outputRange: [0.75, 1.35],
+                            }),
+                          },
+                        ],
+                        opacity: cuePulse.interpolate({
+                          inputRange: [0, 0.5, 1],
+                          outputRange: [0.75, 0.35, 0],
+                        }),
+                      },
+                    ]}
+                  />
+                ) : null}
                 {rippleHouse ? (
                   <Animated.View
                     key={rippleHouse.key}
@@ -1401,6 +1507,15 @@ export function VedicKundliCard({
           </CosmicFadeView>
         )}
 
+        <View style={[styles.tapCuePill, { backgroundColor: theme.accentSoft, borderColor: theme.accentBorder }]}>
+          <Ionicons name="hand-left-outline" size={13} color={theme.accent} />
+          <Text style={[styles.tapCueText, { color: theme.accent }]}>
+            {hasTappedHouse
+              ? 'Tap any house to switch reading'
+              : 'Tap any house block to see its meaning'}
+          </Text>
+        </View>
+
         <View style={styles.tierLegendRow}>
           <TierBadge tier="free" isLight={ink.isLight} labelOverride="Free · H1, H7, H10" alwaysExpanded />
           <TierBadge
@@ -1429,7 +1544,9 @@ export function VedicKundliCard({
           </Text>
         )}
       </View>
+      </TourTarget>
 
+      <TourTarget id="doshas_yogas">
       <View
         style={[
           styles.card,
@@ -1438,12 +1555,17 @@ export function VedicKundliCard({
         ]}
       >
         <View style={styles.headerRow}>
-          <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8, flexShrink: 1 }}>
-            <Text style={[styles.sectionTitle, { color: ink.primary }]}>{t.chart.doshaTitle}</Text>
+          <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6, flex: 1, minWidth: 0 }}>
+            <Text style={[styles.sectionTitle, { color: ink.primary, flexShrink: 1 }]}>
+              {t.chart.doshaTitle}
+            </Text>
             <TierBadge tier="plus" unlocked={isPremium} isLight={ink.isLight} />
           </View>
-          <Text style={[styles.badge, { color: theme.accent, backgroundColor: theme.accentSoft }]}>
-            {`${insights.activeDoshaCount} / ${insights.totalDoshaCount} active`}
+          <Text
+            numberOfLines={1}
+            style={[styles.badge, { color: theme.accent, backgroundColor: theme.accentSoft }]}
+          >
+            {`${insights.activeDoshaCount}/${insights.totalDoshaCount} active`}
           </Text>
         </View>
         <View style={styles.doshaList}>
@@ -1480,13 +1602,13 @@ export function VedicKundliCard({
                       styles.statusPill,
                       d.present
                         ? { backgroundColor: theme.accentSoft }
-                        : styles.statusClear,
+                        : { backgroundColor: ink.positiveBg },
                     ]}
                   >
                     <Text
                       style={[
                         styles.statusText,
-                        { color: d.present ? theme.accent : ink.isLight ? '#047857' : COLORS.success },
+                        { color: d.present ? theme.accent : ink.positiveInk },
                       ]}
                     >
                       {d.present ? t.chart.present : t.chart.clear}
@@ -1528,13 +1650,13 @@ export function VedicKundliCard({
                           styles.statusPill,
                           d.present
                             ? { backgroundColor: theme.accentSoft }
-                            : styles.statusClear,
+                            : { backgroundColor: ink.positiveBg },
                         ]}
                       >
                         <Text
                           style={[
                             styles.statusText,
-                            { color: d.present ? theme.accent : ink.isLight ? '#047857' : COLORS.success },
+                            { color: d.present ? theme.accent : ink.positiveInk },
                           ]}
                         >
                           {d.present ? t.chart.present : t.chart.clear}
@@ -1645,6 +1767,7 @@ export function VedicKundliCard({
           ) : null}
         </View>
       </View>
+      </TourTarget>
 
       <View
         style={[
@@ -1654,12 +1777,23 @@ export function VedicKundliCard({
         ]}
       >
         <View style={styles.headerRow}>
-          <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8, flexShrink: 1 }}>
-            <Text style={[styles.sectionTitle, { color: ink.primary }]}>{yogaLabels.title}</Text>
+          <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6, flex: 1, minWidth: 0 }}>
+            <Text style={[styles.sectionTitle, { color: ink.primary, flexShrink: 1 }]}>
+              {yogaLabels.title}
+            </Text>
             <TierBadge tier="plus" unlocked={isPremium} isLight={ink.isLight} />
           </View>
-          <Text style={[styles.badge, { color: ink.isLight ? '#047857' : COLORS.success, backgroundColor: 'rgba(16, 185, 129, 0.14)' }]}>
-            {`${insights.activeYogaCount} / ${insights.totalYogaCount} ${yogaLabels.active.toLowerCase()}`}
+          <Text
+            numberOfLines={1}
+            style={[
+              styles.badge,
+              {
+                color: ink.positiveInk,
+                backgroundColor: ink.positiveBg,
+              },
+            ]}
+          >
+            {`${insights.activeYogaCount}/${insights.totalYogaCount} ${yogaLabels.active.toLowerCase()}`}
           </Text>
         </View>
         <View style={styles.doshaList}>
@@ -1670,7 +1804,7 @@ export function VedicKundliCard({
                   <Ionicons
                     name={y.present ? 'sparkles' : 'ellipse-outline'}
                     size={15}
-                    color={y.present ? (ink.isLight ? '#047857' : COLORS.success) : ink.muted}
+                    color={y.present ? ink.positiveInk : ink.muted}
                   />
                   <Text style={[styles.doshaName, { color: ink.primary }]}>{y.name}</Text>
                   <TierBadge tier="free" unlocked isLight={ink.isLight} />
@@ -1679,14 +1813,14 @@ export function VedicKundliCard({
                   style={[
                     styles.statusPill,
                     y.present
-                      ? styles.statusClear
+                      ? { backgroundColor: ink.positiveBg }
                       : { backgroundColor: ink.subtleBg },
                   ]}
                 >
                   <Text
                     style={[
                       styles.statusText,
-                      { color: y.present ? (ink.isLight ? '#047857' : COLORS.success) : ink.muted },
+                      { color: y.present ? ink.positiveInk : ink.muted },
                     ]}
                   >
                     {y.present ? yogaLabels.active : yogaLabels.notActive}
@@ -1721,7 +1855,7 @@ export function VedicKundliCard({
                         <Ionicons
                           name={y.present ? 'sparkles' : 'ellipse-outline'}
                           size={15}
-                          color={y.present ? (ink.isLight ? '#047857' : COLORS.success) : ink.muted}
+                          color={y.present ? ink.positiveInk : ink.muted}
                         />
                         <Text style={[styles.doshaName, { color: ink.primary }]}>{y.name}</Text>
                         <TierBadge tier="plus" unlocked={isPremium} isLight={ink.isLight} />
@@ -1730,14 +1864,14 @@ export function VedicKundliCard({
                         style={[
                           styles.statusPill,
                           y.present
-                            ? styles.statusClear
+                            ? { backgroundColor: ink.positiveBg }
                             : { backgroundColor: ink.subtleBg },
                         ]}
                       >
                         <Text
                           style={[
                             styles.statusText,
-                            { color: y.present ? (ink.isLight ? '#047857' : COLORS.success) : ink.muted },
+                            { color: y.present ? ink.positiveInk : ink.muted },
                           ]}
                         >
                           {y.present ? yogaLabels.active : yogaLabels.notActive}
@@ -1774,14 +1908,14 @@ export function VedicKundliCard({
                 setShowAllYogas((prev) => !prev);
               }}
             >
-              <Text style={[styles.moreToggleText, { color: ink.isLight ? '#047857' : COLORS.success }]}>
+              <Text style={[styles.moreToggleText, { color: ink.positiveInk }]}>
                 {showAllYogas
                   ? 'Show less'
                   : `More (${Math.max(0, insights.yogas.length - 2)} more · See all ${insights.yogas.length})`}
               </Text>
               <RotatingChevron
                 expanded={showAllYogas}
-                color={ink.isLight ? '#047857' : COLORS.success}
+                color={ink.positiveInk}
                 size={15}
               />
             </CosmicPressable>
@@ -2056,12 +2190,20 @@ export function VedicKundliCard({
                         {selectedInterpretation.planets.map((planet) => {
                           const dignityColor =
                             planet.dignity === 'Exalted'
-                              ? '#10B981'
+                              ? ink.positiveInk
                               : planet.dignity === 'Own Sign'
                                 ? theme.accent
                                 : planet.dignity === 'Debilitated'
-                                  ? '#F59E0B'
+                                  ? ink.warningInk
                                   : null;
+                          const dignityBg =
+                            planet.dignity === 'Exalted'
+                              ? ink.positiveBg
+                              : planet.dignity === 'Own Sign'
+                                ? theme.accentSoft
+                                : planet.dignity === 'Debilitated'
+                                  ? ink.warningBg
+                                  : 'transparent';
                           return (
                             <View
                               key={planet.rawCode}
@@ -2105,7 +2247,7 @@ export function VedicKundliCard({
                                       styles.dignityPill,
                                       {
                                         color: dignityColor,
-                                        backgroundColor: `${dignityColor}22`,
+                                        backgroundColor: dignityBg,
                                       },
                                     ]}
                                   >
@@ -2309,12 +2451,14 @@ const styles = StyleSheet.create({
   },
   badge: {
     fontSize: 11,
-    fontWeight: '600',
+    fontWeight: '700',
     color: COLORS.accent,
     backgroundColor: COLORS.accentSoft,
-    paddingHorizontal: 8,
+    paddingHorizontal: 9,
     paddingVertical: 4,
     borderRadius: 999,
+    flexShrink: 0,
+    ...(Platform.OS === 'web' ? ({ whiteSpace: 'nowrap' } as object) : {}),
   },
   headerTextWrap: {
     flex: 1,
@@ -2593,6 +2737,28 @@ const styles = StyleSheet.create({
     height: 48,
     borderRadius: 24,
     borderWidth: 2,
+  },
+  houseCueRing: {
+    position: 'absolute',
+    width: 44,
+    height: 44,
+    borderRadius: 22,
+    borderWidth: 2,
+  },
+  tapCuePill: {
+    alignSelf: 'center',
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 6,
+    paddingHorizontal: 12,
+    paddingVertical: 5,
+    borderRadius: 999,
+    borderWidth: 1,
+    marginTop: 2,
+  },
+  tapCueText: {
+    fontSize: 11.5,
+    fontWeight: '700',
   },
   tapHintText: {
     fontSize: 11.5,

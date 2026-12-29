@@ -43,6 +43,7 @@ import { syncNativeWidgetFromStorage } from './src/services/widgetService';
 import { ensureDefaultDailyReminder } from './src/services/notificationService';
 import { AstrologyProvider } from './src/context/AstrologyContext';
 import { LanguageProvider, useLanguage } from './src/context/LanguageContext';
+import { TourProvider, TourTarget } from './src/context/TourContext';
 import { getSupabaseClient, isSupabaseConfigured } from './src/lib/supabase';
 import { AskScreen } from './src/screens/AskScreen';
 import { AuthScreen } from './src/screens/AuthScreen';
@@ -103,6 +104,7 @@ export default function App() {
   const [showAppTour, setShowAppTour] = useState(false);
   const [tourStep, setTourStep] = useState(0);
   const autoTourCheckedRef = useRef(false);
+  const pendingTourAfterProfileRef = useRef(false);
   const [initializing, setInitializing] = useState(true);
   const [activeTab, setActiveTab] = useState<TabKey>('today');
   const [tabDirection, setTabDirection] = useState<-1 | 0 | 1>(0);
@@ -164,7 +166,83 @@ export default function App() {
     showPaywallModal || showOnboardingModal || showAuthModal || showAppTour;
 
   // Reserve outer left/right edges so Android gesture back & iOS edge-swipe never conflict.
-  const EDGE_GUARD_PX = 38;
+  const EDGE_GUARD_PX = Platform.OS === 'web' ? 10 : 38;
+
+  // Web: support horizontal trackpad/wheel swipes and Left/Right arrow keys between the 4 main tabs.
+  useEffect(() => {
+    if (Platform.OS !== 'web' || typeof window === 'undefined') return;
+    let accumX = 0;
+    let lastSwitchAt = 0;
+    let resetTimer: ReturnType<typeof setTimeout> | null = null;
+
+    const resetDrag = () => {
+      accumX = 0;
+      Animated.spring(dragX, {
+        toValue: 0,
+        damping: 22,
+        stiffness: 260,
+        useNativeDriver: true,
+      }).start();
+    };
+
+    const onWheel = (e: WheelEvent) => {
+      if (swipeBlockedRef.current || activeTabRef.current === 'profile') return;
+      if (Math.abs(e.deltaX) <= Math.abs(e.deltaY) * 1.35 || Math.abs(e.deltaX) < 12) {
+        return;
+      }
+      const now = Date.now();
+      if (now - lastSwitchAt < 420) return;
+
+      const idx = TAB_ORDER.indexOf(activeTabRef.current);
+      if (idx < 0) return;
+
+      accumX += e.deltaX;
+      const preview = Math.max(-44, Math.min(44, -accumX * 0.4));
+      dragX.setValue(preview);
+
+      if (resetTimer) clearTimeout(resetTimer);
+      resetTimer = setTimeout(resetDrag, 160);
+
+      if (accumX > 65 && idx < TAB_ORDER.length - 1) {
+        lastSwitchAt = now;
+        accumX = 0;
+        if (resetTimer) clearTimeout(resetTimer);
+        dragX.setValue(0);
+        handleSelectTabRef.current(TAB_ORDER[idx + 1]);
+      } else if (accumX < -65 && idx > 0) {
+        lastSwitchAt = now;
+        accumX = 0;
+        if (resetTimer) clearTimeout(resetTimer);
+        dragX.setValue(0);
+        handleSelectTabRef.current(TAB_ORDER[idx - 1]);
+      }
+    };
+
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (swipeBlockedRef.current || activeTabRef.current === 'profile') return;
+      if (e.altKey || e.ctrlKey || e.metaKey || e.shiftKey) return;
+      const target = e.target as HTMLElement | null;
+      const tag = target?.tagName?.toUpperCase();
+      if (tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT' || target?.isContentEditable) {
+        return;
+      }
+      const idx = TAB_ORDER.indexOf(activeTabRef.current);
+      if (idx < 0) return;
+      if (e.key === 'ArrowRight' && idx < TAB_ORDER.length - 1) {
+        handleSelectTabRef.current(TAB_ORDER[idx + 1]);
+      } else if (e.key === 'ArrowLeft' && idx > 0) {
+        handleSelectTabRef.current(TAB_ORDER[idx - 1]);
+      }
+    };
+
+    window.addEventListener('wheel', onWheel, { passive: true });
+    window.addEventListener('keydown', onKeyDown);
+    return () => {
+      window.removeEventListener('wheel', onWheel);
+      window.removeEventListener('keydown', onKeyDown);
+      if (resetTimer) clearTimeout(resetTimer);
+    };
+  }, [dragX]);
 
   const swipePanResponder = useRef(
     PanResponder.create({
@@ -229,12 +307,42 @@ export default function App() {
     handleSelectTab('today');
   }, [handleSelectTab]);
 
-  const maybeStartFirstEntryTour = useCallback(async () => {
-    const seen = await hasSeenAppTour();
-    if (!seen) {
+  const flushPendingTour = useCallback(() => {
+    if (!pendingTourAfterProfileRef.current) return;
+    pendingTourAfterProfileRef.current = false;
+    setTimeout(() => {
       startAppTour();
-    }
+    }, 240);
   }, [startAppTour]);
+
+  const closeOnboardingModal = useCallback(() => {
+    setShowOnboardingModal(false);
+    flushPendingTour();
+  }, [flushPendingTour]);
+
+  const promptProfileThenTour = useCallback(
+    (hasDob: boolean) => {
+      if (!hasDob) {
+        pendingTourAfterProfileRef.current = true;
+        setShowOnboardingModal(true);
+      } else {
+        startAppTour();
+      }
+    },
+    [startAppTour]
+  );
+
+  const maybeStartFirstEntryTour = useCallback(
+    async (hasDobOverride?: boolean) => {
+      const seen = await hasSeenAppTour();
+      if (!seen) {
+        const hasDob =
+          typeof hasDobOverride === 'boolean' ? hasDobOverride : Boolean(profile?.dob);
+        promptProfileThenTour(hasDob);
+      }
+    },
+    [profile?.dob, promptProfileThenTour]
+  );
 
   const [fontsLoaded] = useFonts({
     PlayfairDisplay_600SemiBold,
@@ -291,12 +399,18 @@ export default function App() {
     if (!autoTourCheckedRef.current) {
       autoTourCheckedRef.current = true;
       if (!shouldShowWelcome && !tourSeen) {
-        setTourStep(0);
-        setActiveTab(TOUR_TABS[0]);
-        setVisitedTabs((prev) => (prev.today ? prev : { ...prev, today: true }));
-        setShowAppTour(true);
+        if (!loaded?.dob) {
+          pendingTourAfterProfileRef.current = true;
+          setShowOnboardingModal(true);
+        } else {
+          setTourStep(0);
+          setActiveTab(TOUR_TABS[0]);
+          setVisitedTabs((prev) => (prev.today ? prev : { ...prev, today: true }));
+          setShowAppTour(true);
+        }
       }
     }
+    return loaded;
   }, []);
 
   useEffect(() => {
@@ -390,7 +504,7 @@ export default function App() {
         return true;
       }
       if (showOnboardingModal) {
-        setShowOnboardingModal(false);
+        closeOnboardingModal();
         return true;
       }
       if (showAuthModal) {
@@ -409,7 +523,7 @@ export default function App() {
       return false;
     });
     return () => sub.remove();
-  }, [activeTab, showAppTour, closeAppTour, showPaywallModal, showOnboardingModal, showAuthModal]);
+  }, [activeTab, showAppTour, closeAppTour, closeOnboardingModal, showPaywallModal, showOnboardingModal, showAuthModal]);
 
   const handleSaveProfile = async (
     name: string,
@@ -429,6 +543,7 @@ export default function App() {
     setProfile(saved);
     setShowOnboardingModal(false);
     syncNativeWidgetFromStorage().catch(() => {});
+    flushPendingTour();
   };
 
   const handleSpendToken = async (
@@ -468,6 +583,7 @@ export default function App() {
     <LanguageProvider>
     <AstrologyProvider>
     <ThemeProvider isPremium={isPremium}>
+    <TourProvider>
       <SafeAreaProvider>
       <ThemedStatusBar />
       <CosmicBackdrop>
@@ -499,7 +615,7 @@ export default function App() {
                   onStartTour={() => {
                     markWelcomeSeen();
                     setShowWelcome(false);
-                    startAppTour();
+                    promptProfileThenTour(Boolean(profile?.dob));
                   }}
                 />
               </View>
@@ -700,14 +816,14 @@ export default function App() {
           <Modal
             visible={showOnboardingModal}
             animationType="slide"
-            onRequestClose={() => setShowOnboardingModal(false)}
+            onRequestClose={closeOnboardingModal}
           >
             <CosmicBackdrop>
               <SafeAreaView style={styles.modalRoot} edges={['top', 'bottom']}>
                 <View style={styles.modalShell}>
                   <ThemedModalClose
                     label="Close birth details form"
-                    onPress={() => setShowOnboardingModal(false)}
+                    onPress={closeOnboardingModal}
                   />
                   <OnboardingScreen
                     initialProfile={profile}
@@ -739,13 +855,14 @@ export default function App() {
                   <AuthScreen
                     onAuthenticated={() => {
                       setShowAuthModal(false);
-                      syncSessionAndProfile();
-                      if (pendingPaywallAfterAuth) {
-                        setPendingPaywallAfterAuth(false);
-                        setShowPaywallModal(true);
-                      } else {
-                        void maybeStartFirstEntryTour();
-                      }
+                      void syncSessionAndProfile().then((loadedProfile) => {
+                        if (pendingPaywallAfterAuth) {
+                          setPendingPaywallAfterAuth(false);
+                          setShowPaywallModal(true);
+                        } else {
+                          void maybeStartFirstEntryTour(Boolean(loadedProfile?.dob));
+                        }
+                      });
                     }}
                     onContinueLocal={() => {
                       setShowAuthModal(false);
@@ -760,6 +877,7 @@ export default function App() {
         </SafeAreaView>
       </CosmicBackdrop>
     </SafeAreaProvider>
+    </TourProvider>
     </ThemeProvider>
     </AstrologyProvider>
     </LanguageProvider>
@@ -817,6 +935,7 @@ function TopChromeBar({
         </View>
       )}
 
+      <TourTarget id="profile_btn" style={{ alignSelf: 'center' }}>
       <CosmicPressable
         accessibilityRole="button"
         accessibilityLabel={isProfileOpen ? 'Close profile' : 'Open profile and settings'}
@@ -857,6 +976,7 @@ function TopChromeBar({
           />
         ) : null}
       </CosmicPressable>
+      </TourTarget>
     </View>
   );
 }
@@ -1163,6 +1283,7 @@ const styles = StyleSheet.create({
   screenArea: {
     flex: 1,
     overflow: 'hidden',
+    ...(Platform.OS === 'web' ? ({ touchAction: 'pan-y' } as object) : {}),
   },
   tabPane: {
     flex: 1,

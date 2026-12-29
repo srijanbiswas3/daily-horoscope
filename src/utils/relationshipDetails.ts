@@ -37,21 +37,14 @@ const STATUS_SCORE_SHIFT: Record<string, number> = {
 };
 
 function clampScore(n: number): number {
-  return Math.min(100, Math.max(20, Math.round(n)));
-}
-
-function stableHash(seed: string): number {
-  let h = 2166136261;
-  for (let i = 0; i < seed.length; i += 1) {
-    h ^= seed.charCodeAt(i);
-    h = Math.imul(h, 16777619);
-  }
-  return Math.abs(h);
+  return Math.min(94, Math.max(20, Math.round(n)));
 }
 
 /**
  * Computes a distinct, deterministic compatibility score for each relationship type
  * and sub-status so Love, Marriage, Work, Friendship, and Family never show the same %.
+ * Uses classical bond anchors and relationship-context shifts without fake random jitter
+ * or unrealistic 100% ceilings.
  */
 export function getContextScore(params: {
   baseScore: number;
@@ -60,7 +53,7 @@ export function getContextScore(params: {
   status: AnyRelationshipStatus;
   pairSeed: string;
 }): number {
-  const { baseScore, bondScores, relType, status, pairSeed } = params;
+  const { baseScore, bondScores, relType, status } = params;
   const bondByKey = (key: BondScore['key']) =>
     bondScores?.find((b) => b.key === key)?.score;
 
@@ -86,8 +79,7 @@ export function getContextScore(params: {
   }
 
   const statusShift = STATUS_SCORE_SHIFT[status] ?? 0;
-  const pairTwist = (stableHash(`${pairSeed}:${relType}:${status}`) % 7) - 3;
-  return clampScore(anchor + statusShift + pairTwist);
+  return clampScore(anchor + statusShift);
 }
 
 const DETAILS_BY_LANG: Record<

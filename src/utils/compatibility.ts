@@ -83,7 +83,7 @@ const BOND_LABELS: Record<CompatLang, Record<BondScore['key'], string>> = {
 };
 
 function clampScore(value: number): number {
-  return Math.min(100, Math.max(20, Math.round(value)));
+  return Math.min(94, Math.max(20, Math.round(value)));
 }
 
 function getSignWheelDistance(aId: ZodiacSignId, bId: ZodiacSignId): number {

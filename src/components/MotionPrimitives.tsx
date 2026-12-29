@@ -43,20 +43,21 @@ export function PeacefulTabPane({
       return;
     }
     hasMountedRef.current = true;
-    const startX = direction === 0 ? 0 : direction * 34;
-    opacity.setValue(0.12);
+    // Stronger horizontal travel so the slide feels unmistakable on both phone & desktop web.
+    const startX = direction === 0 ? 0 : direction * (Platform.OS === 'web' ? 110 : 68);
+    opacity.setValue(0.08);
     translateX.setValue(startX);
     Animated.parallel([
       Animated.timing(opacity, {
         toValue: 1,
-        duration: 240,
+        duration: 300,
         easing: Easing.out(Easing.cubic),
         useNativeDriver: true,
       }),
       Animated.timing(translateX, {
         toValue: 0,
-        duration: 280,
-        easing: Easing.out(Easing.cubic),
+        duration: 360,
+        easing: Easing.bezier(0.22, 1, 0.36, 1),
         useNativeDriver: true,
       }),
     ]).start();
