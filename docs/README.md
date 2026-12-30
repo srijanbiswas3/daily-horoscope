@@ -9,6 +9,8 @@ All project documentation lives here (`AGENTS.md` stays at the repository root).
 - [horoscope-app-product-review-and-roadmap.md](horoscope-app-product-review-and-roadmap.md) — Product review & roadmap
 
 ## Local / Private Docs (`docs/local/`, git-ignored)
+- `daily_memes_gallery.html` — Interactive offline browser for all **4,945** AstroDrop comics (`4,745` 2027 daily + `200` compatibility)
+- `planet_characters_review.md` & `planet_characters_sheet.png` — Visual review sheet for the AstroDrop character cast
 - `Verdict.docx` — Dec 29, 2026 review & applied fixes log (copy of `Downloads\Verdict.docx`)
 - `ASTRODROP_REVIEW_STATUS.local.md` — Markdown fix & status tracker matching `Verdict.docx`
 - `astrodrop.docx` — Earlier Dec 23 review doc

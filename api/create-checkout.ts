@@ -39,9 +39,10 @@ const PRODUCT_CATALOG: Record<
   combo_annual: { title: 'Cosmic Annual Bundle (Plus + 50 Tokens)', inrPaise: 119900, usdCents: 5999, mode: 'subscription', interval: 'year' },
   combo_starter: { title: 'Starter Launch Pack (1 Mo Plus + 40 Tokens)', inrPaise: 29900, usdCents: 1499, mode: 'payment' },
   combo_monthly: { title: 'Plus Monthly Pass (Plus + 15 Tokens)', inrPaise: 19900, usdCents: 999, mode: 'subscription', interval: 'month' },
-  pack_10: { title: '10 Cosmic Tokens', inrPaise: 4900, usdCents: 199, mode: 'payment' },
-  pack_30: { title: '30 Cosmic Tokens', inrPaise: 9900, usdCents: 499, mode: 'payment' },
-  pack_100: { title: '100 Cosmic Tokens', inrPaise: 24900, usdCents: 1299, mode: 'payment' },
+  pack_5: { title: '5 Cosmic Tokens (Launch Offer)', inrPaise: 1000, usdCents: 50, mode: 'payment' },
+  pack_10: { title: '10 Cosmic Tokens (Launch Offer)', inrPaise: 2900, usdCents: 149, mode: 'payment' },
+  pack_30: { title: '30 Cosmic Tokens (Launch Offer)', inrPaise: 7900, usdCents: 399, mode: 'payment' },
+  pack_100: { title: '100 Cosmic Tokens (Launch Offer)', inrPaise: 19900, usdCents: 999, mode: 'payment' },
 };
 
 async function fetchVerifiedStreakDays(userId: string): Promise<number> {

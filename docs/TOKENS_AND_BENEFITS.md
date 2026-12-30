@@ -7,7 +7,7 @@ This guide explains how to earn and spend **Cosmic Tokens**, what stays **free f
 ## 1. Free Forever (No Account Required for Basics)
 
 - **Daily, weekly & monthly horoscopes** (Vedic & Western, 6 languages: English, Hindi, Bengali, Marathi, Tamil, Gujarati)
-- **Daily astrology meme** (personalized by zodiac sign or universal, shareable PNG card)
+- **Daily AstroDrop Originals meme** (custom planetary, `ME`, and Saint Astrologer SVG comics — 365 unique daily comics per sign + 365 universal astrology comics, shareable PNG with AstroDrop link; plus 200 local score-reactive compatibility comics)
 - **Birth chart basics**: North-Indian `D1 Rashi` + divisional charts (`D4`, `D7`, `D9`, `D10`, `D12`) and Western Tropical Natal Wheel
 - **1st Vedic Dosha check** (out of 10 classical Doshas)
 - **Top 2 Vedic Yogas** (out of 10 classical Yogas)
@@ -57,9 +57,10 @@ This guide explains how to earn and spend **Cosmic Tokens**, what stays **free f
 | **Cosmic Annual Bundle** *(Best Value)* | All Plus features + **50 Tokens** + 3-day free trial | ₹1,199 / yr | \$59.99 / yr |
 | **Starter Launch Pack** *(1-time combo)* | 1 Month Plus + **40 Tokens** | ₹299 | \$14.99 |
 | **Plus Monthly Pass** | All Plus features + **15 Tokens / mo** | ₹199 / mo | \$9.99 / mo |
-| **Pocket Pack** | **10 Tokens** (no subscription) | ₹49 | \$1.99 |
-| **Popular Pack** | **30 Tokens** (no subscription) | ₹99 | \$4.99 |
-| **Mega Vault** | **100 Tokens** (no subscription) | ₹249 | \$12.99 |
+| **Launch Trial Pack** *(50% OFF)* | **5 Tokens** (no subscription · reg. ₹20 / \$1.00) | ₹10 | \$0.50 |
+| **Pocket Pack** *(Launch)* | **10 Tokens** (no subscription · reg. ₹49 / \$1.99) | ₹29 | \$1.49 |
+| **Popular Pack** *(Launch)* | **30 Tokens** (no subscription · reg. ₹99 / \$4.99) | ₹79 | \$3.99 |
+| **Mega Vault** *(Launch)* | **100 Tokens** (no subscription · reg. ₹249 / \$12.99) | ₹199 | \$9.99 |
 
 ---
 

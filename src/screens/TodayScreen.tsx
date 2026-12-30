@@ -553,6 +553,7 @@ export function TodayScreen({
           signId={sign.id}
           signName={sign.name}
           rulingPlanet={sign.rulingPlanet}
+          userId={userId}
         />
       </TourTarget>
 

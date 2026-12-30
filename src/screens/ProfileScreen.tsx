@@ -792,163 +792,265 @@ export function ProfileScreen({
         </Pressable>
       </View>
 
-      <View style={styles.card}>
-        <View style={styles.headingWithInfo}>
-          <Text style={styles.sectionHeading}>{t.profile.themeTitle}</Text>
-          <InfoTooltipButton
-            title="Cosmic Nebula Themes"
-            message="1 Dark (Cosmic Nebula) & 1 Light (Ivory Dawn) are free. Toggle Glass Skin (free) to turn any theme into frosted glass with drifting orbs."
-          />
-        </View>
-        <View style={[styles.planRow, styles.systemThemeRow, { backgroundColor: ink.surfaceAlt }]}>
-          <View style={styles.notifTextBlock}>
-            <Text style={styles.themeName}>Adapt to System</Text>
-            <Text style={styles.themeTagline}>
-              Auto-switch between Cosmic Nebula (dark) & Ivory Dawn (light)
-            </Text>
-          </View>
-          <Switch
-            accessibilityLabel="Adapt theme to system dark or light mode"
-            value={followSystemTheme}
-            onValueChange={(val) => {
-              setPendingThemeId(null);
-              setFollowSystemTheme(val);
-            }}
-            trackColor={{ false: ink.border, true: theme.accentSoft }}
-            thumbColor={followSystemTheme ? theme.accent : ink.muted}
-          />
-        </View>
-        <View style={[styles.planRow, styles.systemThemeRow, { backgroundColor: ink.surfaceAlt }]}>
-          <View style={styles.notifTextBlock}>
-            <Text style={styles.themeName}>Glass Skin</Text>
-            <Text style={styles.themeTagline}>
-              Apply frosted blur, soft orbs & floating pill tab bar to any theme
-            </Text>
-          </View>
-          <Switch
-            accessibilityLabel="Toggle Glass Skin effect on current theme"
-            value={glassMode}
-            onValueChange={(val) => setGlassMode(val)}
-            trackColor={{ false: ink.border, true: theme.accentSoft }}
-            thumbColor={glassMode ? theme.accent : ink.muted}
-          />
-        </View>
-        <View style={styles.themeGrid}>
-          {themes.map((item) => {
-            const active = item.id === themeId;
-            const locked =
-              !item.isFree &&
-              planTier !== 'premium' &&
-              !unlockedThemes.includes(item.id);
-            return (
-              <Pressable
-                key={item.id}
-                accessibilityRole="button"
-                accessibilityLabel={
-                  locked
-                    ? `Unlock ${item.name} theme`
-                    : `Select ${item.name} theme`
-                }
-                accessibilityState={{ selected: active }}
-                style={[
-                  styles.themeOption,
-                  active && {
-                    borderColor: item.accent,
-                    backgroundColor: item.accentSoft,
-                  },
-                  pendingThemeId === item.id && {
-                    borderColor: item.accent,
-                  },
-                ]}
-                onPress={() => {
-                  if (locked) {
-                    setPendingThemeId((prev) => (prev === item.id ? null : item.id));
-                    return;
-                  }
-                  setPendingThemeId(null);
-                  setThemeId(item.id);
-                }}
-              >
-                <View style={styles.themeSwatchRow}>
-                  {item.nebulaGlows.map((glow, idx) => (
-                    <View
-                      key={`${item.id}-${idx}`}
-                      style={[styles.themeDot, { backgroundColor: glow }]}
-                    />
-                  ))}
-                  {locked ? (
-                    <View style={[styles.themeLockPill, { backgroundColor: theme.accentSoft, borderColor: theme.accentBorder }]}>
-                      <Ionicons name="lock-closed" size={10} color={theme.accent} />
-                      <CosmicTokenIcon size={10} color={theme.accent} />
-                      <Text style={[styles.themeLockText, { color: theme.accent }]}>25</Text>
-                    </View>
-                  ) : active ? (
-                    <Ionicons
-                      name="checkmark-circle"
-                      size={16}
-                      color={item.accent}
-                      style={styles.themeCheck}
-                    />
-                  ) : null}
-                </View>
-                <Text style={styles.themeName}>{item.name}</Text>
-                <Text style={styles.themeTagline}>{item.tagline}</Text>
-              </Pressable>
-            );
-          })}
-        </View>
+      {(() => {
+        const previewTheme = pendingThemeId
+          ? themes.find((item) => item.id === pendingThemeId) ?? null
+          : null;
+        const cardTheme = previewTheme ?? theme;
+        const cardInk = previewTheme ? getThemeInk(previewTheme) : ink;
+        const pendingIndex = previewTheme
+          ? themes.findIndex((item) => item.id === previewTheme.id)
+          : -1;
+        // Insert the inline demo + buy bar directly beneath the row of the tapped locked theme (2-col grid).
+        const insertBarAfterIndex =
+          pendingIndex >= 0
+            ? Math.min(themes.length - 1, Math.floor(pendingIndex / 2) * 2 + 1)
+            : -1;
 
-        {pendingThemeId ? (() => {
-          const targetTheme = themes.find((t) => t.id === pendingThemeId);
-          if (!targetTheme) return null;
-          return (
-            <View style={[styles.themeUnlockBar, { borderColor: theme.accentBorder, backgroundColor: theme.accentSoft }]}>
-              <Text style={styles.infoText}>
-                Unlock <Text style={{ color: theme.accent, fontWeight: '700' }}>{targetTheme.name}</Text> forever for 25 Cosmic Tokens, or get all themes with Plus.
+        return (
+          <View
+            style={[
+              styles.card,
+              previewTheme && {
+                backgroundColor: cardTheme.bg,
+                borderColor: cardTheme.accentBorder,
+                borderWidth: 1.5,
+              },
+            ]}
+          >
+            <View style={styles.headingWithInfo}>
+              <Text style={[styles.sectionHeading, previewTheme && { color: cardInk.primary }]}>
+                {t.profile.themeTitle}
               </Text>
-              <View style={styles.themeUnlockActions}>
+              <InfoTooltipButton
+                title="Cosmic Nebula Themes"
+                message="1 Dark (Cosmic Nebula) & 1 Light (Ivory Dawn) are free. Toggle Glass Skin (free) to turn any theme into frosted glass with drifting orbs."
+              />
+              {previewTheme ? (
                 <Pressable
                   accessibilityRole="button"
-                  accessibilityLabel={`Unlock ${targetTheme.name} for 25 tokens`}
-                  style={[styles.themeUnlockTokenBtn, { backgroundColor: theme.accent }]}
-                  onPress={async () => {
-                    if (!onSpendToken || tokensBalance < 25) {
-                      (onOpenBuyTokens ?? onOpenStore)();
-                      return;
-                    }
-                    const ok = await onSpendToken(25, 'theme', targetTheme.id);
-                    if (ok) {
-                      unlockTheme(targetTheme.id);
-                      setThemeId(targetTheme.id);
-                      setPendingThemeId(null);
-                      setStatusMessage(`${targetTheme.name} theme unlocked!`);
-                    } else {
-                      (onOpenBuyTokens ?? onOpenStore)();
-                    }
+                  accessibilityLabel="Exit theme preview"
+                  hitSlop={6}
+                  style={{
+                    marginLeft: 'auto',
+                    flexDirection: 'row',
+                    alignItems: 'center',
+                    gap: 4,
+                    paddingHorizontal: 9,
+                    paddingVertical: 3,
+                    borderRadius: 999,
+                    backgroundColor: cardTheme.accentSoft,
+                    borderWidth: 1,
+                    borderColor: cardTheme.accentBorder,
                   }}
+                  onPress={() => setPendingThemeId(null)}
                 >
-                  <View style={{ flexDirection: 'row', alignItems: 'center', gap: 5 }}>
-                    <Text style={[styles.themeUnlockTokenText, { color: ink.btnInk }]}>
-                      {tokensBalance >= 25
-                        ? `Unlock · 25/${tokensBalance}`
-                        : `Need 25 (${tokensBalance} left)`}
-                    </Text>
-                    <CosmicTokenIcon size={13} color={ink.btnInk} />
-                  </View>
+                  <Ionicons name="eye-outline" size={12} color={cardTheme.accent} />
+                  <Text style={{ fontSize: 10.5, fontWeight: '800', color: cardTheme.accent }}>
+                    {`Preview: ${previewTheme.name} ✕`}
+                  </Text>
                 </Pressable>
-                <Pressable
-                  accessibilityRole="button"
-                  accessibilityLabel="Get Plus for all themes"
-                  style={styles.themeUnlockPlusBtn}
-                  onPress={onOpenStore}
-                >
-                  <Text style={styles.secondaryBtnText}>Get Plus</Text>
-                </Pressable>
-              </View>
+              ) : null}
             </View>
-          );
-        })() : null}
-      </View>
+            <View style={[styles.planRow, styles.systemThemeRow, { backgroundColor: cardInk.surfaceAlt }]}>
+              <View style={styles.notifTextBlock}>
+                <Text style={[styles.themeName, previewTheme && { color: cardInk.primary }]}>
+                  Adapt to System
+                </Text>
+                <Text style={[styles.themeTagline, previewTheme && { color: cardInk.secondary }]}>
+                  Auto-switch between Cosmic Nebula (dark) & Ivory Dawn (light)
+                </Text>
+              </View>
+              <Switch
+                accessibilityLabel="Adapt theme to system dark or light mode"
+                value={followSystemTheme}
+                onValueChange={(val) => {
+                  setPendingThemeId(null);
+                  setFollowSystemTheme(val);
+                }}
+                trackColor={{ false: cardInk.border, true: cardTheme.accentSoft }}
+                thumbColor={followSystemTheme ? cardTheme.accent : cardInk.muted}
+              />
+            </View>
+            <View style={[styles.planRow, styles.systemThemeRow, { backgroundColor: cardInk.surfaceAlt }]}>
+              <View style={styles.notifTextBlock}>
+                <Text style={[styles.themeName, previewTheme && { color: cardInk.primary }]}>
+                  Glass Skin
+                </Text>
+                <Text style={[styles.themeTagline, previewTheme && { color: cardInk.secondary }]}>
+                  Apply frosted blur, soft orbs & floating pill tab bar to any theme
+                </Text>
+              </View>
+              <Switch
+                accessibilityLabel="Toggle Glass Skin effect on current theme"
+                value={glassMode}
+                onValueChange={(val) => setGlassMode(val)}
+                trackColor={{ false: cardInk.border, true: cardTheme.accentSoft }}
+                thumbColor={glassMode ? cardTheme.accent : cardInk.muted}
+              />
+            </View>
+            <View style={styles.themeGrid}>
+              {themes.map((item, idx) => {
+                const active = item.id === themeId;
+                const isPreviewing = previewTheme?.id === item.id;
+                const locked =
+                  !item.isFree &&
+                  planTier !== 'premium' &&
+                  !unlockedThemes.includes(item.id);
+                return (
+                  <React.Fragment key={item.id}>
+                    <Pressable
+                      accessibilityRole="button"
+                      accessibilityLabel={
+                        locked
+                          ? `Preview and unlock ${item.name} theme`
+                          : `Select ${item.name} theme`
+                      }
+                      accessibilityState={{ selected: active || isPreviewing }}
+                      style={[
+                        styles.themeOption,
+                        previewTheme && {
+                          backgroundColor: cardInk.surface,
+                          borderColor: cardInk.border,
+                        },
+                        active && {
+                          borderColor: item.accent,
+                          backgroundColor: item.accentSoft,
+                        },
+                        isPreviewing && {
+                          borderColor: item.accent,
+                          borderWidth: 2,
+                          backgroundColor: item.accentSoft,
+                        },
+                      ]}
+                      onPress={() => {
+                        if (locked) {
+                          setPendingThemeId((prev) => (prev === item.id ? null : item.id));
+                          return;
+                        }
+                        setPendingThemeId(null);
+                        setThemeId(item.id);
+                      }}
+                    >
+                      <View style={styles.themeSwatchRow}>
+                        {item.nebulaGlows.map((glow, gIdx) => (
+                          <View
+                            key={`${item.id}-${gIdx}`}
+                            style={[styles.themeDot, { backgroundColor: glow }]}
+                          />
+                        ))}
+                        {locked ? (
+                          <View
+                            style={[
+                              styles.themeLockPill,
+                              {
+                                backgroundColor: cardTheme.accentSoft,
+                                borderColor: cardTheme.accentBorder,
+                              },
+                            ]}
+                          >
+                            <Ionicons name="lock-closed" size={10} color={cardTheme.accent} />
+                            <CosmicTokenIcon size={10} color={cardTheme.accent} />
+                            <Text style={[styles.themeLockText, { color: cardTheme.accent }]}>
+                              25
+                            </Text>
+                          </View>
+                        ) : active ? (
+                          <Ionicons
+                            name="checkmark-circle"
+                            size={16}
+                            color={item.accent}
+                            style={styles.themeCheck}
+                          />
+                        ) : null}
+                      </View>
+                      <Text style={[styles.themeName, previewTheme && { color: cardInk.primary }]}>
+                        {item.name}
+                      </Text>
+                      <Text style={[styles.themeTagline, previewTheme && { color: cardInk.secondary }]}>
+                        {item.tagline}
+                      </Text>
+                    </Pressable>
+
+                    {previewTheme && idx === insertBarAfterIndex ? (
+                      <View
+                        style={[
+                          styles.themeUnlockBar,
+                          {
+                            width: '100%',
+                            marginTop: 2,
+                            marginBottom: 4,
+                            borderColor: previewTheme.accentBorder,
+                            backgroundColor: previewTheme.accentSoft,
+                          },
+                        ]}
+                      >
+                        <Text style={[styles.infoText, { color: cardInk.primary }]}>
+                          Previewing{' '}
+                          <Text style={{ color: previewTheme.accent, fontWeight: '800' }}>
+                            {previewTheme.name}
+                          </Text>{' '}
+                          inside this card. Unlock forever for 25 Cosmic Tokens, or get all themes with Plus.
+                        </Text>
+                        <View style={styles.themeUnlockActions}>
+                          <Pressable
+                            accessibilityRole="button"
+                            accessibilityLabel={`Unlock ${previewTheme.name} for 25 tokens`}
+                            style={[
+                              styles.themeUnlockTokenBtn,
+                              { backgroundColor: previewTheme.accent },
+                            ]}
+                            onPress={async () => {
+                              if (!onSpendToken || tokensBalance < 25) {
+                                (onOpenBuyTokens ?? onOpenStore)();
+                                return;
+                              }
+                              const ok = await onSpendToken(25, 'theme', previewTheme.id);
+                              if (ok) {
+                                unlockTheme(previewTheme.id);
+                                setThemeId(previewTheme.id);
+                                setPendingThemeId(null);
+                                setStatusMessage(`${previewTheme.name} theme unlocked!`);
+                              } else {
+                                (onOpenBuyTokens ?? onOpenStore)();
+                              }
+                            }}
+                          >
+                            <View style={{ flexDirection: 'row', alignItems: 'center', gap: 5 }}>
+                              <Text style={[styles.themeUnlockTokenText, { color: cardInk.btnInk }]}>
+                                {tokensBalance >= 25
+                                  ? `Unlock · 25/${tokensBalance}`
+                                  : `Buy Tokens (25 needed)`}
+                              </Text>
+                              <CosmicTokenIcon size={13} color={cardInk.btnInk} />
+                            </View>
+                          </Pressable>
+                          <Pressable
+                            accessibilityRole="button"
+                            accessibilityLabel="Get Plus for all themes"
+                            style={[
+                              styles.themeUnlockPlusBtn,
+                              {
+                                backgroundColor: cardInk.surfaceAlt,
+                                borderColor: previewTheme.accentBorder,
+                              },
+                            ]}
+                            onPress={onOpenStore}
+                          >
+                            <Text style={[styles.secondaryBtnText, { color: cardInk.primary }]}>
+                              Get Plus
+                            </Text>
+                          </Pressable>
+                        </View>
+                      </View>
+                    ) : null}
+                  </React.Fragment>
+                );
+              })}
+            </View>
+          </View>
+        );
+      })()}
 
       {supabaseEnabled && userEmail ? (
         <View style={styles.card}>

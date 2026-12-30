@@ -13,6 +13,7 @@ import { HoroscopePeriod } from '../api/types';
 import { useLanguage } from '../context/LanguageContext';
 import { getSupabaseClient } from '../lib/supabase';
 import { TOKEN_COST_PER_QUESTION } from '../services/subscriptionService';
+import { checkAskStarsQuestion } from '../utils/astrologyScope';
 import { getCosmicLoadingPun } from '../utils/loadingPuns';
 import { animateLayoutTransition } from '../utils/motion';
 import { COLORS, getThemeInk } from '../theme/colors';
@@ -339,6 +340,12 @@ export function AskStarsCard({
   const submitQuestion = async (promptText: string, asNewTopic = false) => {
     const trimmed = promptText.trim();
     if (!trimmed || loading) return;
+
+    const scopeCheck = checkAskStarsQuestion(trimmed);
+    if (!scopeCheck.allowed) {
+      setError(scopeCheck.reason || 'Please ask an astrology-related question.');
+      return;
+    }
 
     if (!isLoggedIn && onRequestAuth) {
       setError(null);

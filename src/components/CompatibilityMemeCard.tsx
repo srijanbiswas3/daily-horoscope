@@ -16,27 +16,19 @@ import { animateLayoutTransition } from '../utils/motion';
 import {
   CompatMemeCategory,
   getOriginalCompatMeme,
-  OriginalMemeTemplate,
 } from '../utils/originalMemes';
 import { shareViewAsImage } from '../utils/shareImage';
-import { BrandLogo } from './BrandLogo';
+import { CosmicComicPanel } from './CosmicComicPanel';
 import { SmoothCollapsible } from './MotionPrimitives';
+import { PlanetCharacterId } from './PlanetCharacters';
 
 interface CompatibilityMemeCardProps {
   category: CompatMemeCategory;
   pairKey: string;
+  score: number;
+  planetA: PlanetCharacterId;
+  planetB: PlanetCharacterId;
 }
-
-const POSTER_COLORS: Record<
-  OriginalMemeTemplate['palette'],
-  { bg: string; border: string; accent: string }
-> = {
-  violet: { bg: '#171236', border: 'rgba(167, 139, 250, 0.35)', accent: '#C4B5FD' },
-  gold: { bg: '#1B1528', border: 'rgba(251, 191, 36, 0.38)', accent: '#FDE68A' },
-  teal: { bg: '#0D1E2E', border: 'rgba(94, 234, 212, 0.35)', accent: '#99F6E4' },
-  rose: { bg: '#211126', border: 'rgba(244, 114, 182, 0.35)', accent: '#FBCFE8' },
-  indigo: { bg: '#101633', border: 'rgba(129, 140, 248, 0.35)', accent: '#C7D2FE' },
-};
 
 const LABELS = {
   en: {
@@ -110,6 +102,9 @@ const LABELS = {
 export function CompatibilityMemeCard({
   category,
   pairKey,
+  score,
+  planetA,
+  planetB,
 }: CompatibilityMemeCardProps) {
   const { theme } = useCosmicTheme();
   const ink = getThemeInk(theme);
@@ -118,14 +113,12 @@ export function CompatibilityMemeCard({
 
   const [collapsed, setCollapsed] = useState(false);
   const [sharing, setSharing] = useState(false);
-  const [offset, setOffset] = useState(0);
   const imgWrapRef = useRef<React.ComponentRef<typeof View> | null>(null);
 
   const meme = useMemo(
-    () => getOriginalCompatMeme(category, pairKey, offset),
-    [category, pairKey, offset]
+    () => getOriginalCompatMeme(category, pairKey, score, planetA, planetB),
+    [category, pairKey, score, planetA, planetB]
   );
-  const palette = POSTER_COLORS[meme.palette];
 
   const handleShare = async () => {
     if (sharing) return;
@@ -138,7 +131,7 @@ export function CompatibilityMemeCard({
     } finally {
       setSharing(false);
     }
-    const message = `${meme.emoji} ${t[category]}\n\n${meme.setup}\n${meme.punchline}\n\n— AstroDrop Originals`;
+    const message = `${meme.emoji} ${t[category]}\n\n${meme.setup}\n${meme.punchline}\n\n— AstroDrop Originals\nCheck your match: https://astrodrop-app.vercel.app`;
     if (Platform.OS === 'web' && typeof navigator !== 'undefined' && navigator.clipboard) {
       await navigator.clipboard.writeText(message).catch(() => {});
       return;
@@ -162,19 +155,6 @@ export function CompatibilityMemeCard({
           <Text style={[styles.title, { color: ink.primary }]}>{t[category]}</Text>
         </Pressable>
         <View style={styles.headerActions}>
-          {!collapsed ? (
-            <Pressable
-              accessibilityRole="button"
-              accessibilityLabel={t.newMeme}
-              hitSlop={6}
-              onPress={() => {
-                animateLayoutTransition();
-                setOffset((prev) => prev + 1);
-              }}
-            >
-              <Ionicons name="refresh-outline" size={15} color={theme.accent} />
-            </Pressable>
-          ) : null}
           <Pressable
             accessibilityRole="button"
             accessibilityLabel={collapsed ? t.show : t.hide}
@@ -190,31 +170,10 @@ export function CompatibilityMemeCard({
         </View>
       </View>
 
-      <SmoothCollapsible expanded={!collapsed} estimatedMaxHeight={360}>
+      <SmoothCollapsible expanded={!collapsed} estimatedMaxHeight={440}>
         <View style={styles.body}>
-          <View
-            ref={imgWrapRef}
-            collapsable={false}
-            style={[
-              styles.poster,
-              { backgroundColor: palette.bg, borderColor: palette.border },
-            ]}
-          >
-            <View style={styles.posterTop}>
-              <Text style={[styles.tagText, { color: palette.accent }]}>{meme.tag}</Text>
-              <Text style={styles.emojiHero}>{meme.emoji}</Text>
-            </View>
-            <Text style={styles.setupText}>{meme.setup}</Text>
-            <Text style={[styles.punchlineText, { color: palette.accent }]}>
-              {meme.punchline}
-            </Text>
-            <View style={styles.posterFooter}>
-              <Text style={styles.footerTag}>{meme.footer}</Text>
-              <View style={styles.watermarkRow}>
-                <BrandLogo size={13} />
-                <Text style={styles.watermarkText}>AstroDrop Originals</Text>
-              </View>
-            </View>
+          <View ref={imgWrapRef} collapsable={false}>
+            <CosmicComicPanel meme={meme} compact />
           </View>
 
           <View style={styles.footerRow}>

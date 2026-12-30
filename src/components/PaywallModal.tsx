@@ -22,6 +22,7 @@ import {
   getMinStripeAmount,
   getProductMinorAmount,
   PRODUCT_PRICING,
+  REGULAR_PACK_PRICING,
 } from '../utils/currency';
 import { COLORS, CosmicTheme, getThemeInk } from '../theme/colors';
 import { FONTS } from '../theme/fonts';
@@ -86,6 +87,7 @@ const COMBO_BUNDLES = [
 ] as const;
 
 const TOKEN_PACKS = [
+  { id: 'pack_5', tokens: 5, tag: '50% OFF' },
   { id: 'pack_10', tokens: 10, tag: 'Pocket' },
   { id: 'pack_30', tokens: 30, tag: 'Popular' },
   { id: 'pack_100', tokens: 100, tag: 'Mega Vault' },
@@ -587,7 +589,7 @@ export function PaywallModal({
                 ]}
               >
                 <Text style={[styles.balanceBannerText, { color: theme.accent }]}>
-                  Current balance: {tokensBalance} Cosmic Tokens
+                  🔥 Launch Offer: starts at {formatMinorPrice(getProductMinorAmount('pack_5', currency), currency)} · Balance: {tokensBalance}
                 </Text>
               </View>
 
@@ -598,6 +600,13 @@ export function PaywallModal({
                     getProductMinorAmount(pack.id, currency),
                     currency
                   );
+                  const regEntry = REGULAR_PACK_PRICING[pack.id];
+                  const regPrice = regEntry
+                    ? formatMinorPrice(
+                        currency === 'INR' ? regEntry.inrPaise : regEntry.usdCents,
+                        currency
+                      )
+                    : null;
                   return (
                     <Pressable
                       key={pack.id}
@@ -612,7 +621,12 @@ export function PaywallModal({
                       <Text style={[styles.packTag, { color: theme.accent }]}>{pack.tag}</Text>
                       <Text style={styles.packCount}>{pack.tokens}</Text>
                       <Text style={styles.packLabel}>Tokens</Text>
-                      <Text style={[styles.packPrice, { color: theme.accent }]}>{packPrice}</Text>
+                      <View style={styles.packPriceRow}>
+                        {regPrice ? (
+                          <Text style={[styles.packRegPrice, { color: ink.muted }]}>{regPrice}</Text>
+                        ) : null}
+                        <Text style={[styles.packPrice, { color: theme.accent }]}>{packPrice}</Text>
+                      </View>
                     </Pressable>
                   );
                 })}
@@ -826,16 +840,16 @@ export function PaywallModal({
                     <Text style={styles.plusTitle}>{t.paywall.tokenPacks}</Text>
                     <Text style={styles.currentMeta}>
                       {language === 'hi'
-                        ? 'बिना किसी सब्सक्रिप्शन के कभी भी Cosmic Tokens जोड़ें।'
+                        ? `🔥 लॉन्च ऑफ़र: केवल ${formatMinorPrice(getProductMinorAmount('pack_5', currency), currency)} से शुरू — बिना सब्सक्रिप्शन के कभी भी टोकन लें।`
                         : language === 'bn'
-                        ? 'কোনো সাবস্ক্রিপশন ছাড়াই যেকোনো সময় Cosmic Tokens যোগ করুন।'
+                        ? `🔥 লঞ্চ অফার: মাত্র ${formatMinorPrice(getProductMinorAmount('pack_5', currency), currency)} থেকে শুরু — সাবস্ক্রিপশন ছাড়াই টোকেন যোগ করুন।`
                         : language === 'mr'
-                        ? 'कोणत्याही सबस्क्रिप्शनशिवाय कधीही Cosmic Tokens जोडा.'
+                        ? `🔥 लॉन्च ऑफर: फक्त ${formatMinorPrice(getProductMinorAmount('pack_5', currency), currency)} पासून सुरू — सबस्क्रिप्शनशिवाय कधीही टोकन घ्या.`
                         : language === 'ta'
-                        ? 'சந்தா இல்லாமல் எப்போது வேண்டுமானாலும் Cosmic Tokens சேர்க்கலாம்.'
+                        ? `🔥 அறிமுக சலுகை: வெறும் ${formatMinorPrice(getProductMinorAmount('pack_5', currency), currency)} முதல் — சந்தா இன்றி டோக்கன்களைச் சேர்க்கலாம்.`
                         : language === 'gu'
-                        ? 'કોઈ સબ્સ્ક્રિપ્શન વગર ગમે ત્યારે Cosmic Tokens ઉમેરો.'
-                        : 'Top up tokens anytime without needing a subscription.'}
+                        ? `🔥 લોન્ચ ઓફર: માત્ર ${formatMinorPrice(getProductMinorAmount('pack_5', currency), currency)} થી શરૂ — સબ્સ્ક્રિપ્શન વગર ટોકન લો.`
+                        : `🔥 Launch Offer: token packs start at just ${formatMinorPrice(getProductMinorAmount('pack_5', currency), currency)} (50% OFF) — no subscription needed.`}
                     </Text>
 
                     <View style={styles.packsRow}>
@@ -845,6 +859,13 @@ export function PaywallModal({
                           getProductMinorAmount(pack.id, currency),
                           currency
                         );
+                        const regEntry = REGULAR_PACK_PRICING[pack.id];
+                        const regPrice = regEntry
+                          ? formatMinorPrice(
+                              currency === 'INR' ? regEntry.inrPaise : regEntry.usdCents,
+                              currency
+                            )
+                          : null;
                         return (
                           <Pressable
                             key={pack.id}
@@ -859,7 +880,12 @@ export function PaywallModal({
                             <Text style={[styles.packTag, { color: theme.accent }]}>{pack.tag}</Text>
                             <Text style={styles.packCount}>{pack.tokens}</Text>
                             <Text style={styles.packLabel}>Tokens</Text>
-                            <Text style={[styles.packPrice, { color: theme.accent }]}>{packPrice}</Text>
+                            <View style={styles.packPriceRow}>
+                              {regPrice ? (
+                                <Text style={[styles.packRegPrice, { color: ink.muted }]}>{regPrice}</Text>
+                              ) : null}
+                              <Text style={[styles.packPrice, { color: theme.accent }]}>{packPrice}</Text>
+                            </View>
                           </Pressable>
                         );
                       })}
@@ -1182,10 +1208,13 @@ function makeStyles(theme: CosmicTheme, ink: ReturnType<typeof getThemeInk>) {
   },
   packsRow: {
     flexDirection: 'row',
+    flexWrap: 'wrap',
     gap: 8,
   },
   packTile: {
-    flex: 1,
+    width: '48%',
+    flexGrow: 1,
+    minWidth: 120,
     backgroundColor: ink.surfaceAlt,
     borderWidth: 1,
     borderColor: ink.border,
@@ -1213,11 +1242,20 @@ function makeStyles(theme: CosmicTheme, ink: ReturnType<typeof getThemeInk>) {
     fontSize: 11,
     color: ink.muted,
   },
-  packPrice: {
-    fontSize: 13,
-    fontWeight: '700',
-    color: ink.primary,
+  packPriceRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 5,
     marginTop: 2,
+  },
+  packRegPrice: {
+    fontSize: 11,
+    textDecorationLine: 'line-through',
+  },
+  packPrice: {
+    fontSize: 13.5,
+    fontWeight: '800',
+    color: ink.primary,
   },
   secondaryBtn: {
     minHeight: 46,

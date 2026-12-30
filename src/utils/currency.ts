@@ -12,9 +12,19 @@ export const PRODUCT_PRICING: Record<string, ProductPricing> = {
   combo_annual: { inrPaise: 119900, usdCents: 5999, suffix: ' / yr' },
   combo_starter: { inrPaise: 29900, usdCents: 1499, suffix: '' },
   combo_monthly: { inrPaise: 19900, usdCents: 999, suffix: ' / mo' },
-  pack_10: { inrPaise: 4900, usdCents: 199, suffix: '' },
-  pack_30: { inrPaise: 9900, usdCents: 499, suffix: '' },
-  pack_100: { inrPaise: 24900, usdCents: 1299, suffix: '' },
+  // Launch Offer: 50% OFF entry chai-price pack (₹10, reg. ₹20) so anyone can start cheaply!
+  pack_5: { inrPaise: 1000, usdCents: 50, suffix: '' },
+  pack_10: { inrPaise: 2900, usdCents: 149, suffix: '' },
+  pack_30: { inrPaise: 7900, usdCents: 399, suffix: '' },
+  pack_100: { inrPaise: 19900, usdCents: 999, suffix: '' },
+};
+
+// Regular pre-launch prices shown struck through to highlight the 50% launch offer USP.
+export const REGULAR_PACK_PRICING: Record<string, { inrPaise: number; usdCents: number }> = {
+  pack_5: { inrPaise: 2000, usdCents: 100 },
+  pack_10: { inrPaise: 4900, usdCents: 199 },
+  pack_30: { inrPaise: 9900, usdCents: 499 },
+  pack_100: { inrPaise: 24900, usdCents: 1299 },
 };
 
 /**

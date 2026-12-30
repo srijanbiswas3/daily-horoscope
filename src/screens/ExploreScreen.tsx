@@ -10,6 +10,10 @@ import {
   View,
 } from 'react-native';
 import { CompatibilityMemeCard } from '../components/CompatibilityMemeCard';
+import {
+  mulankToPlanetCharacter,
+  signToPlanetCharacter,
+} from '../components/PlanetCharacters';
 import { CosmicTokenIcon } from '../components/CosmicIcons';
 import { DobField } from '../components/DobField';
 import { InfoTooltipButton } from '../components/InfoTooltipButton';
@@ -437,7 +441,7 @@ export function ExploreScreen({
                               styles.segmentedText,
                               active
                                 ? {
-                                    color: theme.isLight ? '#FFFFFF' : theme.bg,
+                                    color: ink.btnInk,
                                     fontWeight: '800',
                                     fontSize: 12,
                                   }
@@ -616,7 +620,7 @@ export function ExploreScreen({
                 const active = genderA === g;
                 const iconName: keyof typeof Ionicons.glyphMap =
                   g === 'male' ? 'male' : g === 'female' ? 'female' : 'transgender';
-                const fg = active ? (theme.isLight ? '#FFFFFF' : theme.bg) : ink.secondary;
+                const fg = active ? (ink.btnInk) : ink.secondary;
                 return (
                   <Pressable
                     key={`ga-${g}`}
@@ -651,7 +655,7 @@ export function ExploreScreen({
                 const active = genderB === g;
                 const iconName: keyof typeof Ionicons.glyphMap =
                   g === 'male' ? 'male' : g === 'female' ? 'female' : 'transgender';
-                const fg = active ? (theme.isLight ? '#FFFFFF' : theme.bg) : ink.secondary;
+                const fg = active ? (ink.btnInk) : ink.secondary;
                 return (
                   <Pressable
                     key={`gb-${g}`}
@@ -1081,6 +1085,21 @@ export function ExploreScreen({
               <CompatibilityMemeCard
                 category={effectiveRelType}
                 pairKey={currentPairKey}
+                score={activeScore}
+                planetA={
+                  compatMode === 'zodiac'
+                    ? signToPlanetCharacter(signA)
+                    : compatMode === 'kundli' && kundliMatch
+                      ? signToPlanetCharacter(kundliMatch.personA.rashi)
+                      : mulankToPlanetCharacter(mulankAInfo.number)
+                }
+                planetB={
+                  compatMode === 'zodiac'
+                    ? signToPlanetCharacter(signB)
+                    : compatMode === 'kundli' && kundliMatch
+                      ? signToPlanetCharacter(kundliMatch.personB.rashi)
+                      : mulankToPlanetCharacter(mulankBInfo.number)
+                }
               />
             </>
             )}
@@ -1187,12 +1206,12 @@ export function ExploreScreen({
                   <Ionicons
                     name="sparkles"
                     size={15}
-                    color={theme.isLight ? '#FFFFFF' : theme.bg}
+                    color={ink.btnInk}
                   />
                 ) : (
-                  <CosmicTokenIcon size={14} color={theme.isLight ? '#FFFFFF' : theme.bg} />
+                  <CosmicTokenIcon size={14} color={ink.btnInk} />
                 )}
-                <Text style={[styles.checkMatchBtnText, { color: theme.isLight ? '#FFFFFF' : theme.bg }]}>
+                <Text style={[styles.checkMatchBtnText, { color: ink.btnInk }]}>
                   {checkingMatch
                     ? '...'
                     : isCurrentPairUnlocked

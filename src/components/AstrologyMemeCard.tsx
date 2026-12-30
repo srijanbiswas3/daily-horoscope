@@ -9,6 +9,7 @@ import {
   Text,
   View,
 } from 'react-native';
+import { fetchDailyAiComic } from '../api/dailyComicClient';
 import { trackEvent } from '../services/analyticsService';
 import { updateDailyMemeWidget } from '../services/widgetService';
 import { COLORS, getThemeInk } from '../theme/colors';
@@ -16,9 +17,9 @@ import { FONTS } from '../theme/fonts';
 import { useCosmicTheme } from '../theme/ThemeContext';
 import { toLocalIsoDate } from '../utils/date';
 import { animateLayoutTransition } from '../utils/motion';
-import { getOriginalDailyMeme, OriginalMemeTemplate } from '../utils/originalMemes';
+import { getOriginalDailyMeme } from '../utils/originalMemes';
 import { shareViewAsImage } from '../utils/shareImage';
-import { BrandLogo } from './BrandLogo';
+import { CosmicComicPanel } from './CosmicComicPanel';
 import { LiquidGlassSurface } from './LiquidGlassSurface';
 import {
   CosmicPressable,
@@ -28,42 +29,47 @@ import {
 
 const MEME_COLLAPSED_KEY = 'astrodrop_meme_collapsed_v1';
 
-const POSTER_COLORS: Record<
-  OriginalMemeTemplate['palette'],
-  { bg: string; glow: string; border: string; accent: string }
-> = {
-  violet: { bg: '#171236', glow: '#7C3AED', border: 'rgba(167, 139, 250, 0.35)', accent: '#C4B5FD' },
-  gold: { bg: '#1B1528', glow: '#F59E0B', border: 'rgba(251, 191, 36, 0.38)', accent: '#FDE68A' },
-  teal: { bg: '#0D1E2E', glow: '#14B8A6', border: 'rgba(94, 234, 212, 0.35)', accent: '#99F6E4' },
-  rose: { bg: '#211126', glow: '#EC4899', border: 'rgba(244, 114, 182, 0.35)', accent: '#FBCFE8' },
-  indigo: { bg: '#101633', glow: '#6366F1', border: 'rgba(129, 140, 248, 0.35)', accent: '#C7D2FE' },
-};
-
 interface AstrologyMemeCardProps {
   signId: string;
   signName: string;
   rulingPlanet?: string;
+  userId?: string | null;
 }
 
 export function AstrologyMemeCard({
   signId,
   signName,
   rulingPlanet,
+  userId,
 }: AstrologyMemeCardProps) {
   const { theme } = useCosmicTheme();
   const ink = getThemeInk(theme);
   const [collapsed, setCollapsed] = useState(false);
   const [copied, setCopied] = useState(false);
   const [sharing, setSharing] = useState(false);
-  const [offset, setOffset] = useState(0);
+  const [aiMeme, setAiMeme] = useState<ReturnType<typeof getOriginalDailyMeme> | null>(null);
   const memeViewRef = useRef<React.ComponentRef<typeof View> | null>(null);
   const todayIso = toLocalIsoDate(new Date());
-
-  const meme = useMemo(
-    () => getOriginalDailyMeme(signId, todayIso, offset),
-    [signId, todayIso, offset]
+  const fallbackMeme = useMemo(
+    () => getOriginalDailyMeme(signId, todayIso),
+    [signId, todayIso]
   );
-  const palette = POSTER_COLORS[meme.palette];
+  const meme = aiMeme ?? fallbackMeme;
+
+  useEffect(() => {
+    let active = true;
+    setAiMeme(null);
+    fetchDailyAiComic({ signId, dateIso: todayIso, userId })
+      .then((fresh) => {
+        if (active && fresh) {
+          setAiMeme(fresh);
+        }
+      })
+      .catch(() => {});
+    return () => {
+      active = false;
+    };
+  }, [signId, todayIso, userId]);
 
   useEffect(() => {
     AsyncStorage.getItem(MEME_COLLAPSED_KEY)
@@ -105,7 +111,7 @@ export function AstrologyMemeCard({
       setSharing(false);
     }
 
-    const message = `${meme.emoji} ${signName} Energy\n\n${meme.setup}\n${meme.punchline}\n\n— AstroDrop Originals`;
+    const message = `${meme.emoji} ${signName} Energy\n\n${meme.setup}\n${meme.punchline}\n\n— AstroDrop Originals\nGet your daily chart & memes: https://astrodrop-app.vercel.app`;
     if (Platform.OS === 'web' && typeof navigator !== 'undefined' && navigator.clipboard) {
       try {
         await navigator.clipboard.writeText(message);
@@ -174,58 +180,16 @@ export function AstrologyMemeCard({
         </View>
       </CosmicPressable>
 
-      <SmoothCollapsible expanded={!collapsed} estimatedMaxHeight={420}>
-        <View
-          ref={memeViewRef}
-          collapsable={false}
-          style={[
-            styles.poster,
-            { backgroundColor: palette.bg, borderColor: palette.border },
-          ]}
-        >
-          <View style={styles.posterTop}>
-            <View style={[styles.tagPill, { backgroundColor: 'rgba(255,255,255,0.08)' }]}>
-              <Text style={[styles.tagText, { color: palette.accent }]}>
-                {meme.tag}
-              </Text>
-            </View>
-            <Text style={styles.emojiHero}>{meme.emoji}</Text>
-          </View>
-
-          <Text style={styles.setupText}>{meme.setup}</Text>
-          <Text style={[styles.punchlineText, { color: palette.accent }]}>
-            {meme.punchline}
-          </Text>
-
-          <View style={styles.posterFooter}>
-            <Text style={styles.footerTag}>{meme.footer}</Text>
-            <View style={styles.watermarkRow}>
-              <BrandLogo size={14} />
-              <Text style={styles.watermarkText}>AstroDrop Originals</Text>
-            </View>
-          </View>
+      <SmoothCollapsible expanded={!collapsed} estimatedMaxHeight={480}>
+        <View ref={memeViewRef} collapsable={false}>
+          <CosmicComicPanel meme={meme} />
         </View>
 
         <View style={styles.footerRow}>
           <Text style={[styles.creditText, { color: ink.muted }]}>
-            Original · {signName}{rulingPlanet ? ` · ${rulingPlanet}` : ''}
+            Daily 1/1 · {signName}{rulingPlanet ? ` · ${rulingPlanet}` : ''}
           </Text>
           <View style={styles.footerActions}>
-            <Pressable
-              accessibilityRole="button"
-              accessibilityLabel="Show another daily meme"
-              hitSlop={6}
-              style={[
-                styles.iconActionBtn,
-                { borderColor: ink.border, backgroundColor: ink.surfaceAlt },
-              ]}
-              onPress={() => {
-                animateLayoutTransition();
-                setOffset((prev) => prev + 1);
-              }}
-            >
-              <Ionicons name="refresh-outline" size={15} color={ink.secondary} />
-            </Pressable>
             <Pressable
               accessibilityRole="button"
               accessibilityLabel="Share daily meme"

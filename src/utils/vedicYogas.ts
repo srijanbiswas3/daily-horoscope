@@ -55,7 +55,7 @@ const SECTION_LABELS: Record<
     active: 'Active',
     notActive: 'Not active',
     morePrefix: 'more Yogas (Pancha Mahapurusha, Gajakesari, Budhaditya & more)',
-    unlockBtn: 'Unlock all Yogas with Plus',
+    unlockBtn: 'Unlock All 10 Yogas with Cosmic Plus',
   },
   hi: {
     title: 'शुभ योग (Yogas)',

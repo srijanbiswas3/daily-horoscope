@@ -1779,7 +1779,7 @@ export function VedicKundliCard({
                     style={[styles.inlineUnlockBtn, { backgroundColor: theme.accent, marginTop: 0 }]}
                     onPress={onUnlockPress}
                   >
-                    <Ionicons name="lock-open-outline" size={15} color={ink.btnInk} />
+                    <Ionicons name="sparkles-outline" size={15} color={ink.btnInk} />
                     <Text style={[styles.inlineUnlockText, { color: ink.btnInk }]}>
                       {`Unlock All ${insights.totalDoshaCount} with Cosmic Plus`}
                     </Text>
@@ -2011,9 +2011,9 @@ export function VedicKundliCard({
                 style={[styles.inlineUnlockBtn, { backgroundColor: theme.accent }]}
                 onPress={onUnlockPress}
               >
-                <Ionicons name="lock-open-outline" size={15} color={ink.btnInk} />
+                <Ionicons name="sparkles-outline" size={15} color={ink.btnInk} />
                 <Text style={[styles.inlineUnlockText, { color: ink.btnInk }]}>
-                  {t.chart.unlockAll5}
+                  {t.chart.unlockAll5.replace(/^✨\s*/, '')}
                 </Text>
               </Pressable>
             ) : null}

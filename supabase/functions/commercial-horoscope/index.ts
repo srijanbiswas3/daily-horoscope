@@ -133,8 +133,8 @@ async function generateWithAi(params: {
 
   const antiRepeatBlock =
     params.siblingReadings && params.siblingReadings.length > 0
-      ? ` ANTI-REPETITION (CRITICAL): Other tabs already cover the items below—do NOT repeat their main topic, planet, metaphor, advice, or wording: ${params.siblingReadings
-          .map((s) => `[${s.period}]: "${s.text.slice(0, 260)}"`)
+      ? ` ANTI-REPETITION (CRITICAL): Do NOT repeat the topic, planet, or advice from: ${params.siblingReadings
+          .map((s) => `[${s.period}]: "${s.text.slice(0, 140)}"`)
           .join(" | ")}`
       : "";
 
@@ -185,7 +185,7 @@ async function generateWithAi(params: {
           model,
           messages: [{ role: "user", content: prompt }],
           temperature: 0.88,
-          max_tokens: 1200,
+          max_tokens: 700,
           reasoning_effort: "low",
         }),
       });
@@ -222,7 +222,7 @@ async function generateWithAi(params: {
           },
           body: JSON.stringify({
             contents: [{ role: "user", parts: [{ text: prompt }] }],
-            generationConfig: { temperature: 0.88, maxOutputTokens: 1600 },
+            generationConfig: { temperature: 0.88, maxOutputTokens: 800 },
           }),
         }
       );

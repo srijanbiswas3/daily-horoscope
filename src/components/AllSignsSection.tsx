@@ -185,20 +185,6 @@ export function AllSignsSection() {
                 </Text>
               ) : null}
 
-              {selectedSign ? (
-                <View
-                  style={[
-                    styles.generalBadge,
-                    { backgroundColor: theme.accentSoft, borderColor: theme.accentBorder },
-                  ]}
-                >
-                  <Ionicons name="calendar-outline" size={13} color={theme.accent} />
-                  <Text style={[styles.generalBadgeText, { color: theme.accent }]}>
-                    {t.today.monthly}
-                  </Text>
-                </View>
-              ) : null}
-
               <HoroscopeCard
                 reading={reading}
                 loading={loading}
@@ -304,21 +290,5 @@ const styles = StyleSheet.create({
     fontSize: 13,
     color: COLORS.textSecondary,
     textAlign: 'center',
-  },
-  generalBadge: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'center',
-    gap: 6,
-    minHeight: 34,
-    paddingHorizontal: 14,
-    paddingVertical: 6,
-    borderRadius: 999,
-    borderWidth: 1,
-    alignSelf: 'center',
-  },
-  generalBadgeText: {
-    fontFamily: FONTS.bodyBold,
-    fontSize: 12.5,
   },
 });

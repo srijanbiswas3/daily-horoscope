@@ -1,119 +1,161 @@
-// 100% original, owned AstroDrop meme templates — zero third-party Reddit/meme-api dependencies.
-// Rotates deterministically by local date & sign (or category + pair key) so every card is fresh,
-// brand-safe, instant offline, and free of copyright/deleted-author risks.
+// 100% original, owned AstroDrop planetary comics starring our 12 OG mascots.
+// Zero LLM/API token cost — instant offline, vector crisp on Web, Android & iOS.
+import {
+  CharacterLegPose,
+  CharacterMood,
+  CharacterPose,
+  PlanetCharacterId,
+  signToPlanetCharacter,
+} from '../components/PlanetCharacters';
+import { COMPAT_BAND_MEMES_BANK } from './compatMemesBank';
+
+export type ComicMood = CharacterMood;
+export type ComicPose = CharacterPose;
+export type ComicLegPose = CharacterLegPose;
+export type MemeLayout = 'dialogue' | 'pov';
 
 export interface OriginalMemeTemplate {
   id: string;
   tag: string;
   emoji: string;
+  layout: MemeLayout;
   setup: string;
   punchline: string;
   footer: string;
   palette: 'violet' | 'gold' | 'teal' | 'rose' | 'indigo';
+  leftPlanet: PlanetCharacterId;
+  rightPlanet: PlanetCharacterId;
+  leftLabel?: string;
+  rightLabel?: string;
+  setupSpeaker: 'left' | 'right';
+  punchSpeaker: 'left' | 'right';
+  leftMood: ComicMood;
+  leftPose: ComicPose;
+  leftLegs: ComicLegPose;
+  rightMood: ComicMood;
+  rightPose: ComicPose;
+  rightLegs: ComicLegPose;
+}
+
+export function inferLegPose(mood: ComicMood, pose: ComicPose): ComicLegPose {
+  if (mood === 'happy' && pose === 'armsUp') return 'jump';
+  if (mood === 'panic' || (mood === 'angry' && pose === 'armsUp')) return 'run';
+  if (mood === 'angry') return 'kick';
+  if (mood === 'sleepy' || mood === 'tired') return 'sit';
+  if (mood === 'cool' || mood === 'smug' || mood === 'sarcastic') return 'lean';
+  if (pose === 'wave') return 'walk';
+  return 'stand';
 }
 
 export type CompatMemeCategory = 'love' | 'marriage' | 'work' | 'friendship' | 'family';
+export type CompatScoreBand = 'high' | 'good' | 'mixed' | 'low';
 
-const SIGN_MEMES: Record<string, readonly Omit<OriginalMemeTemplate, 'id' | 'palette'>[]> = {
-  aries: [
-    { tag: 'ARIES · MARS', emoji: '🔥', setup: 'Me: "I will wait patiently for their reply."', punchline: 'Also me 4 minutes later: drafting 3 backup plans and a career pivot.', footer: 'Patience level: pending' },
-    { tag: 'ARIES · FIRE', emoji: '⚡', setup: 'Friend: "Don’t overreact, just hear them out."', punchline: 'Me already mentally winning the debate in the shower.', footer: 'Mars ruled behaviour' },
-    { tag: 'ARIES · CARDINAL', emoji: '🏃', setup: 'Alarm rings once at 7:00 AM.', punchline: 'Somehow either conquering the universe by 7:15 or asleep till noon.', footer: 'Zero middle gear' },
-    { tag: 'ARIES · VIBE', emoji: '🎯', setup: 'When someone says "take your time."', punchline: 'Great, I finished it yesterday and now I’m bored.', footer: 'Main-character pace' },
-  ],
-  taurus: [
-    { tag: 'TAURUS · VENUS', emoji: '🛋️', setup: 'Plans cancelled at the last minute.', punchline: 'Me trying not to smile too loudly while putting my pajamas back on.', footer: 'Inner peace restored' },
-    { tag: 'TAURUS · EARTH', emoji: '🍰', setup: 'Friend: "Are you hungry?"', punchline: 'I wasn’t — until you mentioned snacks. Now it’s urgent.', footer: 'Venus priorities' },
-    { tag: 'TAURUS · FIXED', emoji: '🪨', setup: 'Someone trying to rush my decision.', punchline: 'The faster you push, the slower I blink.', footer: 'Unbothered luxury' },
-    { tag: 'TAURUS · MOOD', emoji: '☕', setup: 'Budget spreadsheet says "save money."', punchline: 'Me: "One little treat keeps morale high for the whole team (just me)."', footer: 'Self-care math' },
-  ],
-  gemini: [
-    { tag: 'GEMINI · MERCURY', emoji: '💬', setup: 'Opening a chat to reply "ok."', punchline: '3 voice notes, 2 side quests, and 1 conspiracy theory later…', footer: '42 browser tabs energy' },
-    { tag: 'GEMINI · AIR', emoji: '🎭', setup: 'Monday me: "Let’s commit to one clear hobby."', punchline: 'Thursday me: owns supplies for pottery, chess, and coding.', footer: 'Curiosity wins again' },
-    { tag: 'GEMINI · MUTABLE', emoji: '📱', setup: 'Me pretending to be calm during small talk.', punchline: 'Internally memorizing everyone’s lore for future reference.', footer: 'Mercury clocked it' },
-    { tag: 'GEMINI · VIBE', emoji: '✨', setup: 'Friend: "Pick a vibe for tonight."', punchline: 'Either deep rooftop philosophy or chaotic memes. No in-between.', footer: 'Dual-core brain' },
-  ],
-  cancer: [
-    { tag: 'CANCER · MOON', emoji: '🌙', setup: 'Me: "I’m totally over that text from 2021."', punchline: 'Moon shifts 2 degrees: suddenly writing a mental memoir.', footer: 'Soft shell, sharp memory' },
-    { tag: 'CANCER · WATER', emoji: '🏠', setup: 'Checking if my favorite people ate today.', punchline: 'Also forgetting I haven’t drank water since morning.', footer: 'Caretaker mode' },
-    { tag: 'CANCER · CARDINAL', emoji: '🫧', setup: 'Pretending I didn’t notice the 1% shift in their tone.', punchline: 'Already quietly re-evaluating the entire friendship.', footer: 'Radar: 100% online' },
-    { tag: 'CANCER · MOOD', emoji: '🍵', setup: 'Step 1: Feel everything deeply.', punchline: 'Step 2: Put on a cozy playlist and pretend I’m in a movie.', footer: 'Moon-ruled evening' },
-  ],
-  leo: [
-    { tag: 'LEO · SUN', emoji: '☀️', setup: 'Me: "I don’t even care about compliments."', punchline: 'Also me: replaying one nice sentence someone said 3 months ago.', footer: 'Solar-powered heart' },
-    { tag: 'LEO · FIRE', emoji: '🎬', setup: 'Entering a room just to grab a glass of water.', punchline: 'Brain plays a full movie soundtrack anyway.', footer: 'Lighting matters' },
-    { tag: 'LEO · FIXED', emoji: '👑', setup: 'Being mad at someone for 10 minutes.', punchline: 'Still remembering their favorite snack when I order food.', footer: 'Warmth over pride' },
-    { tag: 'LEO · VIBE', emoji: '✨', setup: 'When the group chat forgets to hype the plan.', punchline: 'Fine, I’ll carry the energy AND the playlist.', footer: 'Sun sign duties' },
-  ],
-  virgo: [
-    { tag: 'VIRGO · MERCURY', emoji: '📝', setup: 'Me: "Let’s keep today chill and unplanned."', punchline: '5 minutes later: color-coding the chill day.', footer: 'Organized calm' },
-    { tag: 'VIRGO · EARTH', emoji: '🔍', setup: 'Friend sends a 4-page draft.', punchline: 'Me: "Looks great!" (has already spotted 17 typos and a font issue).', footer: 'Love language: editing' },
-    { tag: 'VIRGO · MUTABLE', emoji: '🧠', setup: 'Doctor: "Try to relax your mind."', punchline: 'Me: "Cool, I’ll optimize my sleep schedule and make a checklist for relaxing."', footer: 'Precision brain' },
-    { tag: 'VIRGO · MOOD', emoji: '🌿', setup: 'Someone: "It’s fine if it’s messy."', punchline: 'My eye twitching quietly in the corner.', footer: 'Quiet perfectionist' },
-  ],
-  libra: [
-    { tag: 'LIBRA · VENUS', emoji: '⚖️', setup: 'Waiter: "Ready to order?"', punchline: 'Me scanning both sides like it’s a Supreme Court ruling.', footer: 'Aesthetic over speed' },
-    { tag: 'LIBRA · AIR', emoji: '🕊️', setup: 'Trying to stay neutral in group chat drama.', punchline: 'Sending "omg I totally get both sides 😭" to both people.', footer: 'Diplomacy expert' },
-    { tag: 'LIBRA · CARDINAL', emoji: '🪞', setup: 'Texting "no worries at all!"', punchline: 'Actually spent 9 minutes choosing between one exclamation mark or a period.', footer: 'Harmony math' },
-    { tag: 'LIBRA · VIBE', emoji: '🎀', setup: 'Buying a notebook purely because the cover matched my desk.', punchline: 'Too pretty to ever write inside it.', footer: 'Venus approved' },
-  ],
-  scorpio: [
-    { tag: 'SCORPIO · MARS', emoji: '🦂', setup: 'Someone lies about something tiny.', punchline: 'Me smiling politely while mentally opening the archive.', footer: 'Memory: permanent' },
-    { tag: 'SCORPIO · WATER', emoji: '🕵️', setup: 'Friend: "You barely talk in group settings."', punchline: 'True. I’m collecting data for my real friends only.', footer: 'Selective trust' },
-    { tag: 'SCORPIO · FIXED', emoji: '🌑', setup: 'Saying "it’s fine, I’m unbothered."', punchline: 'Actually deep in my quiet transformation arc.', footer: 'All or nothing' },
-    { tag: 'SCORPIO · MOOD', emoji: '🔮', setup: 'When someone asks "How did you know that?"', punchline: 'It’s called vibes and paying attention.', footer: 'No explanations given' },
-  ],
-  sagittarius: [
-    { tag: 'SAGITTARIUS · JUPITER', emoji: '🏹', setup: 'Me: "I need to save money and stay home this month."', punchline: 'Also me 6 hours later: browsing flight deals for a place I can’t pronounce.', footer: 'Freedom first' },
-    { tag: 'SAGITTARIUS · FIRE', emoji: '🎒', setup: 'Friend: "Give me an honest opinion."', punchline: 'Me delivering a TED Talk they weren’t emotionally prepared for.', footer: 'Zero filter, big heart' },
-    { tag: 'SAGITTARIUS · MUTABLE', emoji: '🗺️', setup: 'Saying "let’s keep it casual."', punchline: 'Turning a coffee run into a 3-hour philosophy podcast.', footer: 'Jupiter expansion' },
-    { tag: 'SAGITTARIUS · VIBE', emoji: '😄', setup: 'Stress hits the group chat.', punchline: 'Me dropping one wildly timed joke so nobody panics.', footer: 'Coping via humour' },
-  ],
-  capricorn: [
-    { tag: 'CAPRICORN · SATURN', emoji: '⛰️', setup: 'Me: "I’m taking the weekend off."', punchline: 'Saturday morning: casually fixing my 5-year roadmap.', footer: 'CEO of resting later' },
-    { tag: 'CAPRICORN · EARTH', emoji: '📊', setup: 'Friend: "Just wing it!"', punchline: 'Me laughing politely while checking the contingency spreadsheet.', footer: 'Saturn discipline' },
-    { tag: 'CAPRICORN · CARDINAL', emoji: '🧱', setup: 'Showing affection by solving their logistics.', punchline: '"Text me when you reach home" = pure romance.', footer: 'Dry humour, deep loyalty' },
-    { tag: 'CAPRICORN · MOOD', emoji: '⏳', setup: 'Everyone panicking about a deadline.', punchline: 'Me already done, silently sipping tea.', footer: 'Built for the long game' },
-  ],
-  aquarius: [
-    { tag: 'AQUARIUS · SATURN', emoji: '🛸', setup: 'Me: "I’m super social today."', punchline: 'Disappears for 3 business days to think about space and society.', footer: 'Friendly alien energy' },
-    { tag: 'AQUARIUS · AIR', emoji: '💡', setup: 'Everyone following the obvious trend.', punchline: 'Me instantly losing interest the second it went mainstream.', footer: 'Plot twist thinker' },
-    { tag: 'AQUARIUS · FIXED', emoji: '📡', setup: 'Replying in my head with full passion.', punchline: 'Forgetting to actually hit send until next Tuesday.', footer: 'Wi-Fi heart, airplane mode' },
-    { tag: 'AQUARIUS · VIBE', emoji: '🌌', setup: 'Friend venting about feelings.', punchline: 'Me offering a surprisingly wise blueprint and zero small talk.', footer: 'Cool exterior, real loyalty' },
-  ],
-  pisces: [
-    { tag: 'PISCES · JUPITER', emoji: '🐟', setup: 'Starting a simple 10-minute task.', punchline: 'Accidentally daydreamed an entire trilogy with soundtrack credits.', footer: 'Imagination: unlimited' },
-    { tag: 'PISCES · WATER', emoji: '🎧', setup: 'Me: "I’m going to bed early tonight."', punchline: '2:14 AM: listening to sad rain songs about a scenario that never happened.', footer: 'Main-character nostalgia' },
-    { tag: 'PISCES · MUTABLE', emoji: '🎨', setup: 'Absorbing the whole room’s mood in 0.4 seconds.', punchline: 'Forgetting which emotions were actually mine.', footer: 'Empath tax' },
-    { tag: 'PISCES · MOOD', emoji: '🌊', setup: 'Friend: "Are you listening?"', punchline: 'Yes — to you AND three imaginary futures simultaneously.', footer: 'Intuition online' },
-  ],
+type MemeSeed = {
+  tag: string;
+  emoji: string;
+  layout?: MemeLayout;
+  setup: string;
+  punchline: string;
+  footer: string;
+  leftPlanet?: PlanetCharacterId;
+  coStar?: PlanetCharacterId;
+  leftLabel?: string;
+  rightLabel?: string;
+  setupSpeaker?: 'left' | 'right';
+  punchSpeaker?: 'left' | 'right';
+  leftMood: ComicMood;
+  leftPose: ComicPose;
+  rightMood: ComicMood;
+  rightPose: ComicPose;
 };
 
-const COMPAT_MEMES: Record<CompatMemeCategory, readonly Omit<OriginalMemeTemplate, 'id' | 'palette'>[]> = {
-  love: [
-    { tag: 'LOVE CHECK', emoji: '💘', setup: 'Texting "let’s just act normal tonight."', punchline: 'Both checking read receipts every 12 seconds anyway.', footer: 'Chemistry > chill' },
-    { tag: 'COUPLE VIBE', emoji: '🫶', setup: 'One wants deep talks at 1 AM.', punchline: 'The other fell asleep 30 seconds into the movie intro.', footer: 'Opposites attract' },
-    { tag: 'DATING REALITY', emoji: '📱', setup: '"What do you want to eat?"', punchline: '45 minutes of "anything works" before picking the usual spot.', footer: 'Shared love language' },
+const CO_STAR_FALLBACK: Record<string, PlanetCharacterId> = {
+  aries: 'saturn',
+  taurus: 'mercury',
+  gemini: 'saturn',
+  cancer: 'mars',
+  leo: 'moon',
+  virgo: 'jupiter',
+  libra: 'mars',
+  scorpio: 'mercury',
+  sagittarius: 'saturn',
+  capricorn: 'jupiter',
+  aquarius: 'moon',
+  pisces: 'saturn',
+};
+
+const SIGN_MEMES: Record<string, readonly MemeSeed[]> = {
+  aries: [
+    { tag: 'ARIES · MARS', emoji: '🔥', coStar: 'saturn', setup: 'Wait patiently for their reply.', punchline: 'It’s been 4 minutes. I’m flipping the table.', footer: 'Patience level: extinct', setupSpeaker: 'right', punchSpeaker: 'left', leftMood: 'angry', leftPose: 'armsUp', rightMood: 'sarcastic', rightPose: 'crossed' },
+    { tag: 'ARIES · FIRE', emoji: '⚡', coStar: 'mercury', setup: 'Don’t overreact — hear them out first.', punchline: 'Too late, already won the argument in the shower.', footer: 'Mars ruled behaviour', setupSpeaker: 'right', punchSpeaker: 'left', leftMood: 'smug', leftPose: 'point', rightMood: 'tired', rightPose: 'facepalm' },
+    { tag: 'ARIES · CARDINAL', emoji: '🏃', layout: 'pov', setup: 'POV: Alarm rang once at 7 AM', punchline: 'Conquering Earth by 7:15 or asleep till noon', footer: 'Zero middle gear', leftMood: 'happy', leftPose: 'armsUp', rightMood: 'shocked', rightPose: 'shrug' },
+    { tag: 'ARIES · VIBE', emoji: '😤', coStar: 'venus', setup: 'Relax, we’re just playing casually.', punchline: 'Cool. Keeping score anyway. Don’t blink.', footer: 'Competitive soul', setupSpeaker: 'right', punchSpeaker: 'left', leftMood: 'angry', leftPose: 'crossed', rightMood: 'sarcastic', rightPose: 'sip' },
   ],
-  marriage: [
-    { tag: 'MARRIAGE ARC', emoji: '💍', setup: 'Before marriage: "We’ll talk calmly about everything."', punchline: 'After marriage: silently debating the thermostat settings.', footer: 'Long-term teamwork' },
-    { tag: 'PARTNERSHIP', emoji: '🏡', setup: 'One plans the trip with a 12-tab spreadsheet.', punchline: 'The other just asks "so are we packing snacks?"', footer: 'Balanced chaos' },
-    { tag: 'FOREVER VIBE', emoji: '☕', setup: 'Romance level unlocked:', punchline: 'Making two cups of tea without even asking first.', footer: 'Everyday loyalty' },
+  taurus: [
+    { tag: 'TAURUS · VENUS', emoji: '🛋️', coStar: 'mars', setup: 'Bro, plans got cancelled last minute.', punchline: 'Oh nooo, what a tragedy *puts pajamas back on*.', footer: 'Inner peace restored', setupSpeaker: 'right', punchSpeaker: 'left', leftMood: 'happy', leftPose: 'sip', rightMood: 'sarcastic', rightPose: 'shrug' },
+    { tag: 'TAURUS · EARTH', emoji: '🍰', coStar: 'mercury', setup: 'Wait — were you even hungry?', punchline: 'No, until you said snacks. Now it’s personal.', footer: 'Venus priorities', setupSpeaker: 'right', punchSpeaker: 'left', leftMood: 'angry', leftPose: 'point', rightMood: 'shocked', rightPose: 'wave' },
+    { tag: 'TAURUS · FIXED', emoji: '🪨', coStar: 'uranus', setup: 'Can you hurry up and decide?', punchline: 'The faster you push, the slower I blink.', footer: 'Unbothered luxury', setupSpeaker: 'right', punchSpeaker: 'left', leftMood: 'sarcastic', leftPose: 'crossed', rightMood: 'panic', rightPose: 'armsUp' },
+    { tag: 'TAURUS · MOOD', emoji: '☕', coStar: 'saturn', setup: 'Your budget says save money.', punchline: 'One little treat prevents a whole villain arc.', footer: 'Self-care math', setupSpeaker: 'right', punchSpeaker: 'left', leftMood: 'smug', leftPose: 'sip', rightMood: 'deadpan', rightPose: 'facepalm' },
   ],
-  work: [
-    { tag: 'WORK SYNC', emoji: '💼', setup: '"Let’s hop on a quick 5-minute call."', punchline: 'Somehow turns into a 48-minute strategy summit.', footer: 'Meeting survived' },
-    { tag: 'CO-FOUNDER ENERGY', emoji: '🚀', setup: 'One person: "Big vision, ship it Friday!"', punchline: 'Other person: "Please let me read the terms first."', footer: 'Healthy tension' },
-    { tag: 'TEAM VIBE', emoji: '📊', setup: 'Sending "per my last email" politely.', punchline: 'Translating frustration into calm corporate poetry.', footer: 'Mercury in overtime' },
+  gemini: [
+    { tag: 'GEMINI · MERCURY', emoji: '💬', coStar: 'saturn', setup: 'Just reply "ok" and move on.', punchline: 'Sent 3 voice notes, 2 memes & 1 lore dump.', footer: '42 tabs open', setupSpeaker: 'right', punchSpeaker: 'left', leftMood: 'happy', leftPose: 'typing', rightMood: 'angry', rightPose: 'facepalm' },
+    { tag: 'GEMINI · AIR', emoji: '🎭', coStar: 'jupiter', setup: 'Pick ONE hobby this month.', punchline: 'Bought gear for pottery, chess & coding today.', footer: 'Curiosity wins again', setupSpeaker: 'right', punchSpeaker: 'left', leftMood: 'plotting', leftPose: 'armsUp', rightMood: 'sarcastic', rightPose: 'crossed' },
+    { tag: 'GEMINI · MUTABLE', emoji: '📱', coStar: 'moon', setup: 'Why are you quiet at this party?', punchline: 'Shh. Recording drama for tomorrow’s podcast.', footer: 'Mercury clocked it', setupSpeaker: 'right', punchSpeaker: 'left', leftMood: 'smug', leftPose: 'sip', rightMood: 'shocked', rightPose: 'point' },
+    { tag: 'GEMINI · VIBE', emoji: '✨', coStar: 'neptune', setup: 'What’s the plan tonight?', punchline: 'Deep rooftop philosophy OR pure chaos. Pick.', footer: 'Dual-core brain', setupSpeaker: 'right', punchSpeaker: 'left', leftMood: 'cool', leftPose: 'shrug', rightMood: 'happy', rightPose: 'wave' },
   ],
-  friendship: [
-    { tag: 'BESTIE SYNC', emoji: '🤝', setup: 'Not talking for 3 weeks straight.', punchline: 'Picking up mid-sentence like zero time passed.', footer: 'Low-maintenance gold' },
-    { tag: 'FRIEND GROUP', emoji: '😂', setup: 'One glance across the room.', punchline: 'Both immediately know the exact same joke without speaking.', footer: 'Shared braincell' },
-    { tag: 'WEEKEND PLAN', emoji: '🧋', setup: '"Let’s leave by 6 PM sharp."', punchline: 'Actually ready at 7:40 PM with iced coffee in hand.', footer: 'Worth the wait' },
+  cancer: [
+    { tag: 'CANCER · MOON', emoji: '😭', coStar: 'mars', setup: 'Are you over that text from 2021?', punchline: 'Yeah totally… *still crying in 4K*.', footer: 'Soft shell, permanent memory', setupSpeaker: 'right', punchSpeaker: 'left', leftMood: 'sad', leftPose: 'sip', rightMood: 'sarcastic', rightPose: 'crossed' },
+    { tag: 'CANCER · WATER', emoji: '🏠', coStar: 'mercury', setup: 'Did you drink water today?', punchline: 'No, but I checked if my 4 favorite people ate.', footer: 'Caretaker mode', setupSpeaker: 'right', punchSpeaker: 'left', leftMood: 'love', leftPose: 'wave', rightMood: 'shocked', rightPose: 'facepalm' },
+    { tag: 'CANCER · CARDINAL', emoji: '🫧', coStar: 'sun', setup: 'Did my "k" sound weird?', punchline: 'Yes. Re-evaluating our whole friendship now.', footer: 'Tone radar: 100%', setupSpeaker: 'right', punchSpeaker: 'left', leftMood: 'sad', leftPose: 'crossed', rightMood: 'panic', rightPose: 'shrug' },
+    { tag: 'CANCER · MOOD', emoji: '🍵', coStar: 'venus', setup: 'How’s the mood today?', punchline: 'Step 1: feel everything. Step 2: rain playlist.', footer: 'Moon-ruled evening', setupSpeaker: 'right', punchSpeaker: 'left', leftMood: 'sleepy', leftPose: 'sip', rightMood: 'happy', rightPose: 'chill' },
   ],
-  family: [
-    { tag: 'FAMILY CHAT', emoji: '🏠', setup: 'Saying "I’m heading out now."', punchline: 'Receiving 4 reminders about traffic, jackets, and eating well.', footer: 'Care in disguise' },
-    { tag: 'SIBLING VIBE', emoji: '🙃', setup: 'Arguing over who left the charger in the living room.', punchline: 'Defending each other immediately against anyone else.', footer: 'Ride or die' },
-    { tag: 'HOME ENERGY', emoji: '🍽️', setup: '"I’m not hungry, thanks."', punchline: 'Plate quietly arrives anyway within 90 seconds.', footer: 'Unconditional love' },
+  leo: [
+    { tag: 'LEO · SUN', emoji: '😎', coStar: 'saturn', setup: 'Do you even care about compliments?', punchline: 'Nah. Still replaying one from 3 months ago.', footer: 'Solar-powered ego', setupSpeaker: 'right', punchSpeaker: 'left', leftMood: 'cool', leftPose: 'crossed', rightMood: 'sarcastic', rightPose: 'point' },
+    { tag: 'LEO · FIRE', emoji: '🎬', layout: 'pov', setup: 'POV: Walking to the kitchen for water', punchline: 'Slow-mo movie entrance required', footer: 'Lighting matters', leftMood: 'cool', leftPose: 'wave', rightMood: 'deadpan', rightPose: 'shrug' },
+    { tag: 'LEO · FIXED', emoji: '👑', coStar: 'moon', setup: 'Wait — I thought you were furious?', punchline: 'I AM. Still ordered your favorite snack though.', footer: 'Warmth over pride', setupSpeaker: 'right', punchSpeaker: 'left', leftMood: 'angry', leftPose: 'sip', rightMood: 'love', rightPose: 'armsUp' },
+    { tag: 'LEO · VIBE', emoji: '✨', coStar: 'venus', setup: 'Group chat forgot to hype the plan.', punchline: 'Fine. Carrying the energy AND the playlist.', footer: 'Sun sign duties', setupSpeaker: 'right', punchSpeaker: 'left', leftMood: 'smug', leftPose: 'armsUp', rightMood: 'happy', rightPose: 'wave' },
+  ],
+  virgo: [
+    { tag: 'VIRGO · MERCURY', emoji: '📝', coStar: 'jupiter', setup: 'Let’s keep today totally unplanned.', punchline: 'Give me 5 mins to color-code the chill day.', footer: 'Organized panic', setupSpeaker: 'right', punchSpeaker: 'left', leftMood: 'plotting', leftPose: 'typing', rightMood: 'tired', rightPose: 'facepalm' },
+    { tag: 'VIRGO · EARTH', emoji: '🔍', coStar: 'mars', setup: 'Just skim my 4-page draft.', punchline: 'Done. Fixed 17 typos and a font crime.', footer: 'Love language: editing', setupSpeaker: 'right', punchSpeaker: 'left', leftMood: 'sarcastic', leftPose: 'point', rightMood: 'shocked', rightPose: 'shrug' },
+    { tag: 'VIRGO · MUTABLE', emoji: '🧠', coStar: 'moon', setup: 'Try turning your brain off tonight.', punchline: 'Making a 6-step checklist for relaxing.', footer: 'Precision brain', setupSpeaker: 'right', punchSpeaker: 'left', leftMood: 'happy', leftPose: 'typing', rightMood: 'sad', rightPose: 'facepalm' },
+    { tag: 'VIRGO · MOOD', emoji: '🌿', coStar: 'rahu', setup: 'It’s fine if the desk is messy.', punchline: 'I am literally vibrating with anger right now.', footer: 'Quiet perfectionist', setupSpeaker: 'right', punchSpeaker: 'left', leftMood: 'angry', leftPose: 'crossed', rightMood: 'smug', rightPose: 'shrug' },
+  ],
+  libra: [
+    { tag: 'LIBRA · VENUS', emoji: '⚖️', coStar: 'mars', setup: 'Just pick one pasta already!', punchline: 'Stop yelling! This is a Supreme Court case.', footer: 'Indecision queen/king', setupSpeaker: 'right', punchSpeaker: 'left', leftMood: 'panic', leftPose: 'shrug', rightMood: 'angry', rightPose: 'point' },
+    { tag: 'LIBRA · AIR', emoji: '🕊️', coStar: 'pluto', setup: 'Whose side are you on in this drama?', punchline: 'Telling BOTH sides "omg I totally get you".', footer: 'Diplomacy expert', setupSpeaker: 'right', punchSpeaker: 'left', leftMood: 'sarcastic', leftPose: 'wave', rightMood: 'shocked', rightPose: 'point' },
+    { tag: 'LIBRA · CARDINAL', emoji: '🪞', coStar: 'mercury', setup: 'Why didn’t you reply "no worries"?', punchline: 'Spent 9 minutes debating `!` vs `.`.', footer: 'Harmony math', setupSpeaker: 'right', punchSpeaker: 'left', leftMood: 'sad', leftPose: 'typing', rightMood: 'deadpan', rightPose: 'facepalm' },
+    { tag: 'LIBRA · VIBE', emoji: '🎀', coStar: 'saturn', setup: 'Did you need another notebook?', punchline: 'It matched my desk. Obviously too pretty to use.', footer: 'Venus approved', setupSpeaker: 'right', punchSpeaker: 'left', leftMood: 'love', leftPose: 'armsUp', rightMood: 'sarcastic', rightPose: 'sip' },
+  ],
+  scorpio: [
+    { tag: 'SCORPIO · MARS', emoji: '🦂', coStar: 'mercury', setup: 'Did you believe their tiny excuse?', punchline: 'Smiled politely. Silently opened the vault.', footer: 'Memory: permanent', setupSpeaker: 'right', punchSpeaker: 'left', leftMood: 'plotting', leftPose: 'sip', rightMood: 'shocked', rightPose: 'shrug' },
+    { tag: 'SCORPIO · WATER', emoji: '🕵️', coStar: 'sun', setup: 'You barely speak in group chats.', punchline: 'Collecting receipts for real friends only.', footer: 'Selective trust', setupSpeaker: 'right', punchSpeaker: 'left', leftMood: 'sarcastic', leftPose: 'crossed', rightMood: 'happy', rightPose: 'wave' },
+    { tag: 'SCORPIO · FIXED', emoji: '🌑', coStar: 'moon', setup: 'Are you okay? You look quiet.', punchline: 'I’m fine. Entering my villain rebirth arc.', footer: 'All or nothing', setupSpeaker: 'right', punchSpeaker: 'left', leftMood: 'angry', leftPose: 'chill', rightMood: 'panic', rightPose: 'point' },
+    { tag: 'SCORPIO · MOOD', emoji: '🔮', coStar: 'rahu', setup: 'How did you even figure that out?', punchline: 'Vibes. And noticing one eyebrow twitch.', footer: 'No explanations given', setupSpeaker: 'right', punchSpeaker: 'left', leftMood: 'smug', leftPose: 'point', rightMood: 'shocked', rightPose: 'armsUp' },
+  ],
+  sagittarius: [
+    { tag: 'SAGITTARIUS · JUPITER', emoji: '🏹', coStar: 'saturn', setup: 'Thought you were saving money?', punchline: 'Booking flights to a city I can’t pronounce.', footer: 'Freedom > budget', setupSpeaker: 'right', punchSpeaker: 'left', leftMood: 'happy', leftPose: 'typing', rightMood: 'angry', rightPose: 'facepalm' },
+    { tag: 'SAGITTARIUS · FIRE', emoji: '🎒', coStar: 'moon', setup: 'Be brutally honest with me.', punchline: 'You weren’t ready for this 45-min TED Talk.', footer: 'Zero filter, big heart', setupSpeaker: 'right', punchSpeaker: 'left', leftMood: 'smug', leftPose: 'point', rightMood: 'sad', rightPose: 'shrug' },
+    { tag: 'SAGITTARIUS · MUTABLE', emoji: '🗺️', coStar: 'mercury', setup: 'Quick 10-min coffee?', punchline: '3 hours later: solved the meaning of life.', footer: 'Jupiter expansion', setupSpeaker: 'right', punchSpeaker: 'left', leftMood: 'happy', leftPose: 'sip', rightMood: 'love', rightPose: 'armsUp' },
+    { tag: 'SAGITTARIUS · VIBE', emoji: '😄', coStar: 'mars', setup: 'Everyone’s panicking about deadlines.', punchline: 'Perfect time for one wildly inappropriate joke.', footer: 'Coping via humour', setupSpeaker: 'right', punchSpeaker: 'left', leftMood: 'sarcastic', leftPose: 'wave', rightMood: 'panic', rightPose: 'facepalm' },
+  ],
+  capricorn: [
+    { tag: 'CAPRICORN · SATURN', emoji: '⛰️', coStar: 'jupiter', setup: 'Taking the weekend off?', punchline: 'Sure. Just fixing my 5-year roadmap.', footer: 'CEO of resting later', setupSpeaker: 'right', punchSpeaker: 'left', leftMood: 'deadpan', leftPose: 'typing', rightMood: 'sarcastic', rightPose: 'sip' },
+    { tag: 'CAPRICORN · EARTH', emoji: '📊', coStar: 'uranus', setup: 'Why not just wing it today?', punchline: 'Hilarious. Now let me review Plan B, C & D.', footer: 'Saturn discipline', setupSpeaker: 'right', punchSpeaker: 'left', leftMood: 'sarcastic', leftPose: 'crossed', rightMood: 'happy', rightPose: 'shrug' },
+    { tag: 'CAPRICORN · CARDINAL', emoji: '🧱', coStar: 'venus', setup: 'Say something romantic once!', punchline: '"Text me when you reach home safely."', footer: 'Dry humour, deep loyalty', setupSpeaker: 'right', punchSpeaker: 'left', leftMood: 'cool', leftPose: 'point', rightMood: 'love', rightPose: 'wave' },
+    { tag: 'CAPRICORN · MOOD', emoji: '⏳', coStar: 'mars', setup: 'WHY is nobody panicking?!', punchline: 'I finished yesterday. Sipping chai.', footer: 'Built for the long game', setupSpeaker: 'right', punchSpeaker: 'left', leftMood: 'smug', leftPose: 'sip', rightMood: 'angry', rightPose: 'armsUp' },
+  ],
+  aquarius: [
+    { tag: 'AQUARIUS · SATURN', emoji: '🛸', coStar: 'moon', setup: 'Free to hang out today?', punchline: '*ghosts 3 business days to think about space*', footer: 'Friendly alien energy', setupSpeaker: 'right', punchSpeaker: 'left', leftMood: 'cool', leftPose: 'wave', rightMood: 'sad', rightPose: 'shrug' },
+    { tag: 'AQUARIUS · AIR', emoji: '💡', coStar: 'venus', setup: 'Everyone loves that new trend!', punchline: 'Awesome, instantly lost all interest.', footer: 'Plot twist thinker', setupSpeaker: 'right', punchSpeaker: 'left', leftMood: 'sarcastic', leftPose: 'crossed', rightMood: 'shocked', rightPose: 'point' },
+    { tag: 'AQUARIUS · FIXED', emoji: '📡', coStar: 'mercury', setup: 'Did you read my message?!', punchline: 'Replied passionately… purely in my brain.', footer: 'Wi-Fi heart, airplane mode', setupSpeaker: 'right', punchSpeaker: 'left', leftMood: 'happy', leftPose: 'shrug', rightMood: 'angry', rightPose: 'facepalm' },
+    { tag: 'AQUARIUS · VIBE', emoji: '🌌', coStar: 'jupiter', setup: 'Can I vent emotionally?', punchline: 'Here’s a logical blueprint & zero hugs.', footer: 'Cool exterior, real loyalty', setupSpeaker: 'right', punchSpeaker: 'left', leftMood: 'deadpan', leftPose: 'point', rightMood: 'sad', rightPose: 'chill' },
+  ],
+  pisces: [
+    { tag: 'PISCES · JUPITER', emoji: '🐟', coStar: 'saturn', setup: 'Finish that 10-minute task!', punchline: 'Daydreamed a trilogy with end credits.', footer: 'Imagination: unlimited', setupSpeaker: 'right', punchSpeaker: 'left', leftMood: 'sleepy', leftPose: 'chill', rightMood: 'angry', rightPose: 'shrug' },
+    { tag: 'PISCES · WATER', emoji: '🎧', coStar: 'moon', setup: 'Thought you slept early?', punchline: '2 AM sad songs over an imaginary breakup.', footer: 'Main-character tears', setupSpeaker: 'right', punchSpeaker: 'left', leftMood: 'sad', leftPose: 'sip', rightMood: 'shocked', rightPose: 'facepalm' },
+    { tag: 'PISCES · MUTABLE', emoji: '🎨', coStar: 'mars', setup: 'Why do you look drained?', punchline: 'Absorbed 14 people’s feelings in 0.4s.', footer: 'Empath tax', setupSpeaker: 'right', punchSpeaker: 'left', leftMood: 'tired', leftPose: 'shrug', rightMood: 'happy', rightPose: 'wave' },
+    { tag: 'PISCES · MOOD', emoji: '🌊', coStar: 'mercury', setup: 'Are you even listening?', punchline: 'To you AND three parallel timelines, yes.', footer: 'Intuition online', setupSpeaker: 'right', punchSpeaker: 'left', leftMood: 'happy', leftPose: 'chill', rightMood: 'sarcastic', rightPose: 'point' },
   ],
 };
 
@@ -127,33 +169,102 @@ function deterministicIndex(seed: string, length: number): number {
   return length > 0 ? h % length : 0;
 }
 
+export function getCompatScoreBand(score: number): CompatScoreBand {
+  if (score >= 78) return 'high';
+  if (score >= 60) return 'good';
+  if (score >= 42) return 'mixed';
+  return 'low';
+}
+
+/**
+ * Exactly 1 deterministic Daily Meme per sign per day starring the user's ruling planet
+ * character talking to a co-star planet. Zero API/LLM tokens consumed.
+ */
 export function getOriginalDailyMeme(
   signId: string,
-  dateIso: string,
-  offset = 0
+  dateIso: string
 ): OriginalMemeTemplate {
   const key = signId.trim().toLowerCase();
   const list = SIGN_MEMES[key] ?? SIGN_MEMES.aries;
-  const idx = (deterministicIndex(`${key}:${dateIso}`, list.length) + Math.max(0, offset)) % list.length;
-  const base = list[idx];
+  const idx = deterministicIndex(`${key}:${dateIso}`, list.length);
+  const raw = list[idx];
+  const leftPlanet = raw.leftPlanet ?? signToPlanetCharacter(key);
+  const rawCoStar = raw.coStar ?? CO_STAR_FALLBACK[key] ?? 'moon';
+  // Ensure co-star is a distinct planet character (avoid duplicate twins if needed)
+  const rightPlanet: PlanetCharacterId =
+    rawCoStar === leftPlanet ? 'moon' : rawCoStar;
+
+  const setupSpeaker: 'left' | 'right' = raw.setupSpeaker ?? 'left';
+  const punchSpeaker: 'left' | 'right' =
+    raw.punchSpeaker ?? (setupSpeaker === 'left' ? 'right' : 'left');
+
   return {
     id: `${key}:${dateIso}:${idx}`,
+    tag: raw.tag,
+    emoji: raw.emoji,
+    layout: raw.layout ?? 'dialogue',
+    setup: raw.setup,
+    punchline: raw.punchline,
+    footer: raw.footer,
     palette: PALETTES[idx % PALETTES.length],
-    ...base,
+    leftPlanet,
+    rightPlanet,
+    leftLabel: raw.leftLabel,
+    rightLabel: raw.rightLabel,
+    setupSpeaker,
+    punchSpeaker,
+    leftMood: raw.leftMood,
+    leftPose: raw.leftPose,
+    leftLegs: inferLegPose(raw.leftMood, raw.leftPose),
+    rightMood: raw.rightMood,
+    rightPose: raw.rightPose,
+    rightLegs: inferLegPose(raw.rightMood, raw.rightPose),
   };
 }
 
+/**
+ * Deterministic, score-reactive Compatibility Meme starring BOTH people's ruling planet
+ * characters reacting with real emotions (`angry`, `sad`, `happy`, `sarcastic`, `love`, etc.).
+ * Zero API/LLM tokens consumed — safe even at 100k+ daily users.
+ */
 export function getOriginalCompatMeme(
   category: CompatMemeCategory,
   pairKey: string,
-  offset = 0
+  score = 65,
+  planetA: PlanetCharacterId = 'mars',
+  planetB: PlanetCharacterId = 'venus'
 ): OriginalMemeTemplate {
-  const list = COMPAT_MEMES[category] ?? COMPAT_MEMES.love;
-  const idx = (deterministicIndex(`${category}:${pairKey}`, list.length) + Math.max(0, offset)) % list.length;
-  const base = list[idx];
+  const band = getCompatScoreBand(score);
+  const pool =
+    COMPAT_BAND_MEMES_BANK[category]?.[band] ?? COMPAT_BAND_MEMES_BANK.love[band];
+  const idx = deterministicIndex(`${category}:${band}:${pairKey}`, pool.length);
+  const entry = pool[idx];
+  const paletteMap: Record<CompatScoreBand, OriginalMemeTemplate['palette']> = {
+    high: 'rose',
+    good: 'teal',
+    mixed: 'indigo',
+    low: 'gold',
+  };
+
   return {
-    id: `compat:${category}:${idx}`,
-    palette: PALETTES[(idx + 2) % PALETTES.length],
-    ...base,
+    id: `compat:${category}:${band}:${pairKey}:${idx}`,
+    tag: `${entry.tag} · ${score}%`,
+    emoji: entry.emoji,
+    layout: 'dialogue',
+    setup: entry.setup,
+    punchline: entry.punchline,
+    footer: entry.footer,
+    palette: paletteMap[band],
+    leftPlanet: planetA,
+    rightPlanet: planetB,
+    setupSpeaker: entry.setupSpeaker ?? 'left',
+    punchSpeaker:
+      entry.punchSpeaker ?? ((entry.setupSpeaker ?? 'left') === 'left' ? 'right' : 'left'),
+    leftMood: entry.leftMood,
+    leftPose: entry.leftPose,
+    leftLegs: entry.leftLegs,
+    rightMood: entry.rightMood,
+    rightPose: entry.rightPose,
+    rightLegs: entry.rightLegs,
   };
 }
