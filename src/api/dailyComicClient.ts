@@ -2,7 +2,7 @@ import AsyncStorage from '@react-native-async-storage/async-storage';
 import { fetchWithTimeout } from '../utils/fetchWithTimeout';
 import { OriginalMemeTemplate } from '../utils/originalMemes';
 
-const COMIC_CACHE_PREFIX = 'astrodrop_daily_comic_v1:';
+const COMIC_CACHE_PREFIX = 'astrodrop_daily_comic_v2:';
 const DEVICE_SEED_KEY = 'astrodrop_comic_device_seed_v1';
 
 async function getDeviceSeed(): Promise<string> {
@@ -17,14 +17,6 @@ async function getDeviceSeed(): Promise<string> {
   }
 }
 
-function pickIndex(seed: string, length: number): number {
-  let h = 0;
-  for (let i = 0; i < seed.length; i += 1) {
-    h = (h * 31 + seed.charCodeAt(i)) >>> 0;
-  }
-  return length > 0 ? h % length : 0;
-}
-
 function getDailyComicEndpoint(): string | null {
   const supabaseUrl = process.env.EXPO_PUBLIC_SUPABASE_URL?.trim();
   if (!supabaseUrl) return null;
@@ -32,10 +24,11 @@ function getDailyComicEndpoint(): string | null {
 }
 
 /**
- * Fetches today's 3 shared AI-written AstroDrop comic scripts for this sign
- * (cached per sign+day in Supabase so 12 calls/day serve 100k+ users), then picks
- * a variant based on userId/deviceSeed so different users of the same sign get
- * different fresh comics, moods, hand poses, and leg movements!
+ * Fetches THIS user's unique daily comic from the 365-comic stock stored in Supabase
+ * (`daily_memes` 2027-01-01..2027-12-31). Uses a deterministic per-user offset +
+ * daily +1 step so:
+ * - Different users of the same sign (e.g. 5 Geminis) see different comics the same day.
+ * - A single user cycles through all 365 unique comics with zero repeats for a full year.
  */
 export async function fetchDailyAiComic(params: {
   signId: string;
@@ -43,48 +36,44 @@ export async function fetchDailyAiComic(params: {
   userId?: string | null;
 }): Promise<OriginalMemeTemplate | null> {
   const sign = params.signId.trim().toLowerCase();
-  const seed = params.userId?.trim() || (await getDeviceSeed());
-  const cacheKey = `${COMIC_CACHE_PREFIX}${sign}:${params.dateIso}`;
+  const rawSeed = params.userId?.trim() || (await getDeviceSeed());
+  const seed = rawSeed.replace(/[^a-zA-Z0-9:_-]/g, '').slice(0, 64) || 'guest';
+  const cacheKey = `${COMIC_CACHE_PREFIX}${sign}:${params.dateIso}:${seed.slice(0, 16)}`;
 
-  let pool: OriginalMemeTemplate[] = [];
   try {
     const raw = await AsyncStorage.getItem(cacheKey);
     if (raw) {
       const parsed = JSON.parse(raw) as unknown;
-      if (Array.isArray(parsed) && parsed.length > 0) {
-        pool = parsed as OriginalMemeTemplate[];
+      if (parsed && typeof parsed === 'object' && !Array.isArray(parsed)) {
+        return parsed as OriginalMemeTemplate;
       }
     }
   } catch {
     // Proceed to network fetch
   }
 
-  if (pool.length === 0) {
-    const endpoint = getDailyComicEndpoint();
-    if (!endpoint) return null;
-    try {
-      const headers: Record<string, string> = { Accept: 'application/json' };
-      const anonKey = process.env.EXPO_PUBLIC_SUPABASE_ANON_KEY?.trim();
-      if (anonKey) headers.apikey = anonKey;
+  const endpoint = getDailyComicEndpoint();
+  if (!endpoint) return null;
+  try {
+    const headers: Record<string, string> = { Accept: 'application/json' };
+    const anonKey = process.env.EXPO_PUBLIC_SUPABASE_ANON_KEY?.trim();
+    if (anonKey) headers.apikey = anonKey;
 
-      const res = await fetchWithTimeout(
-        `${endpoint}?sign=${encodeURIComponent(sign)}`,
-        { headers },
-        6500,
-        'Daily comic timed out'
-      );
-      if (!res.ok) return null;
-      const json = (await res.json()) as { comics?: OriginalMemeTemplate[] };
-      if (Array.isArray(json.comics) && json.comics.length > 0) {
-        pool = json.comics;
-        await AsyncStorage.setItem(cacheKey, JSON.stringify(pool)).catch(() => {});
-      }
-    } catch {
-      return null;
+    const query = `sign=${encodeURIComponent(sign)}&seed=${encodeURIComponent(seed)}&date=${encodeURIComponent(params.dateIso)}`;
+    const res = await fetchWithTimeout(
+      `${endpoint}?${query}`,
+      { headers },
+      6500,
+      'Daily comic timed out'
+    );
+    if (!res.ok) return null;
+    const json = (await res.json()) as { comics?: OriginalMemeTemplate[] };
+    const picked = Array.isArray(json.comics) && json.comics.length > 0 ? json.comics[0] : null;
+    if (picked) {
+      await AsyncStorage.setItem(cacheKey, JSON.stringify(picked)).catch(() => {});
     }
+    return picked;
+  } catch {
+    return null;
   }
-
-  if (pool.length === 0) return null;
-  const idx = pickIndex(`${seed}:${sign}:${params.dateIso}`, pool.length);
-  return pool[idx] ?? null;
 }

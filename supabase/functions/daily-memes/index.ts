@@ -287,6 +287,38 @@ async function generateDailyComics(sign: string, dateIso: string): Promise<Comic
   return [];
 }
 
+const STOCK_START_UTC = Date.UTC(2027, 0, 1);
+const STOCK_SIZE = 365;
+const SAFE_SEED_RE = /^[a-zA-Z0-9:_-]{1,64}$/;
+const SAFE_DATE_RE = /^\d{4}-\d{2}-\d{2}$/;
+
+function fnv1aHash(input: string): number {
+  let h = 2166136261;
+  for (let i = 0; i < input.length; i += 1) {
+    h ^= input.charCodeAt(i);
+    h = Math.imul(h, 16777619);
+  }
+  return h >>> 0;
+}
+
+function dayNumberFromIso(dateIso: string): number {
+  const [y, m, d] = dateIso.split("-").map(Number);
+  return Math.floor(Date.UTC(y, m - 1, d) / 86_400_000);
+}
+
+/**
+ * Deterministic per-user non-repeating rotation across the 365-comic 2027 stock.
+ * - Different users of the same sign get different starting offsets (e.g. 5 Geminis -> 5 different comics).
+ * - Each user advances +1 slot per calendar day, visiting all 365 unique comics before repeating.
+ */
+function pickStockDateForUser(sign: string, seed: string, dateIso: string): { slot: number; stockDate: string } {
+  const userOffset = fnv1aHash(`${seed}:${sign}`) % STOCK_SIZE;
+  const dayNum = dayNumberFromIso(dateIso);
+  const slot = (((userOffset + dayNum) % STOCK_SIZE) + STOCK_SIZE) % STOCK_SIZE;
+  const stockDate = new Date(STOCK_START_UTC + slot * 86_400_000).toISOString().slice(0, 10);
+  return { slot, stockDate };
+}
+
 Deno.serve(async (req: Request) => {
   const corsHeaders = corsHeadersFor(req);
   const jsonResponse = (payload: unknown, status = 200, extra: Record<string, string> = {}) =>
@@ -314,12 +346,40 @@ Deno.serve(async (req: Request) => {
   const url = new URL(req.url);
   const rawSign = (url.searchParams.get("sign") ?? "").toLowerCase().trim();
   const sign = ALLOWED_SIGNS.has(rawSign) ? rawSign : "aries";
-  const todayIso = new Date().toISOString().slice(0, 10);
+  const rawDate = (url.searchParams.get("date") ?? "").trim();
+  const requestDate = SAFE_DATE_RE.test(rawDate) ? rawDate : new Date().toISOString().slice(0, 10);
+  const rawSeed = (url.searchParams.get("seed") ?? "").trim();
+  const hasSeed = SAFE_SEED_RE.test(rawSeed);
   const cacheKey = `comic:${sign}`;
   const supabaseUrl = Deno.env.get("SUPABASE_URL")?.trim();
   const serviceKey = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")?.trim();
 
-  // 1. Shared Supabase cache lookup (serves 100k+ users/day from 1 tiny AI call/sign/day!)
+  // 1a. Per-user non-repeating stock lookup (0 LLM tokens — hits the 365-comic 2027 library directly!)
+  if (hasSeed && supabaseUrl && serviceKey) {
+    const { slot, stockDate } = pickStockDateForUser(sign, rawSeed, requestDate);
+    try {
+      const stockRes = await fetch(
+        `${supabaseUrl.replace(/\/$/, "")}/rest/v1/daily_memes?select=memes&meme_date=eq.${stockDate}&subreddit=eq.${encodeURIComponent(cacheKey)}&limit=1`,
+        { headers: getSupabaseServiceHeaders(serviceKey) }
+      );
+      if (stockRes.ok) {
+        const rows = (await stockRes.json()) as Array<{ memes?: ComicItem[] }>;
+        const comics = rows?.[0]?.memes;
+        if (Array.isArray(comics) && comics.length > 0) {
+          return jsonResponse(
+            { cached: true, slot, stockDate, comics },
+            200,
+            { "Cache-Control": "private, max-age=3600" }
+          );
+        }
+      }
+    } catch {
+      // Fall through to today's shared row
+    }
+  }
+
+  // 1b. Shared Supabase cache lookup (backwards-compatible when no seed is provided)
+  const todayIso = new Date().toISOString().slice(0, 10);
   if (supabaseUrl && serviceKey) {
     try {
       const cacheRes = await fetch(

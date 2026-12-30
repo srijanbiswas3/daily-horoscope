@@ -438,12 +438,13 @@ const styles = StyleSheet.create({
     gap: 2,
   },
   balloonsOverlay: {
-    gap: 6,
+    gap: 0,
     paddingHorizontal: 2,
   },
   setupRow: {
     flexDirection: 'row',
     justifyContent: 'flex-start',
+    zIndex: 1,
   },
   setupBubbleBox: {
     maxWidth: '80%',
@@ -451,24 +452,27 @@ const styles = StyleSheet.create({
   punchRow: {
     position: 'relative',
     flexDirection: 'row',
-    marginTop: -1,
+    marginTop: 0,
+    zIndex: 2,
   },
   longTailOverlay: {
     position: 'absolute',
     left: 0,
-    top: 0,
+    top: -6,
     bottom: 0,
     width: '28%',
+    zIndex: 3,
   },
   longTailSpacer: {
     width: '28%',
   },
   punchCol: {
     width: '72%',
-    paddingTop: 5,
+    paddingTop: 11,
   },
   attachedTail: {
-    marginTop: -1,
+    marginTop: -6,
+    zIndex: 3,
   },
   bubble: {
     borderRadius: 14,
