@@ -322,9 +322,11 @@ export default function App() {
   }, [startAppTour]);
 
   const closeOnboardingModal = useCallback(() => {
+    // Only launch the spotlight tour after birth details are actually saved;
+    // skipping onboarding leaves daily meme / birth chart / dosha cards unmounted.
+    pendingTourAfterProfileRef.current = false;
     setShowOnboardingModal(false);
-    flushPendingTour();
-  }, [flushPendingTour]);
+  }, []);
 
   const promptProfileThenTour = useCallback(
     (hasDob: boolean) => {
@@ -754,7 +756,7 @@ export default function App() {
                         onSaveProfile={handleSaveProfile}
                         onAuthChanged={syncSessionAndProfile}
                         onOpenAuthModal={() => setShowAuthModal(true)}
-                        onReplayTutorial={startAppTour}
+                        onReplayTutorial={() => promptProfileThenTour(Boolean(profile?.dob))}
                         pendingReferralCode={pendingReferralCode}
                         onConsumePendingReferral={() => setPendingReferralCode(null)}
                       />

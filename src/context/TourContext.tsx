@@ -90,13 +90,31 @@ export function TourProvider({ children }: { children: React.ReactNode }) {
           }
         }
         if (typeof node.measureInWindow === 'function') {
-          node.measureInWindow((x: number, y: number, width: number, height: number) => {
-            if (width > 4 && height > 4) {
-              resolve({ x, y, width, height });
-            } else {
+          let settled = false;
+          const timer = setTimeout(() => {
+            if (!settled) {
+              settled = true;
               resolve(null);
             }
-          });
+          }, 350);
+          try {
+            node.measureInWindow((x: number, y: number, width: number, height: number) => {
+              if (settled) return;
+              settled = true;
+              clearTimeout(timer);
+              if (width > 4 && height > 4) {
+                resolve({ x, y, width, height });
+              } else {
+                resolve(null);
+              }
+            });
+          } catch {
+            if (!settled) {
+              settled = true;
+              clearTimeout(timer);
+              resolve(null);
+            }
+          }
           return;
         }
         resolve(null);

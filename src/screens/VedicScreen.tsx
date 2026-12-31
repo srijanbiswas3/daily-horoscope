@@ -53,7 +53,30 @@ export function VedicScreen({
   const { system } = useAstrologySystem();
   const { language, t } = useLanguage();
   const [insights, setInsights] = useState<VedicInsights | null>(null);
+  const [previewInsights, setPreviewInsights] = useState<VedicInsights | null>(null);
   const [doshaPeekUnlocked, setDoshaPeekUnlocked] = useState(false);
+
+  // Load a local sample chart preview for guests so they can see what the chart looks like
+  // before entering birth details (zero API/LLM tokens — computed locally).
+  useEffect(() => {
+    if (profile) {
+      setPreviewInsights(null);
+      return;
+    }
+    let active = true;
+    getVedicChartInsights('1998-05-15', '10:30', {
+      includePremiumInsights: false,
+      includeSecondDosha: false,
+      language,
+    })
+      .then((data) => {
+        if (active) setPreviewInsights(data);
+      })
+      .catch(() => {});
+    return () => {
+      active = false;
+    };
+  }, [profile, language]);
 
   useEffect(() => {
     if (isPremium) return;
@@ -154,10 +177,33 @@ export function VedicScreen({
           </Text>
         </View>
 
-        <View style={[styles.guestCard, { backgroundColor: ink.surface, borderColor: ink.border }]}>
-          <Text style={[styles.guestBody, { color: ink.secondary }]}>
-            {t.today.guestBody}
-          </Text>
+        <View
+          style={[
+            styles.lockBanner,
+            {
+              backgroundColor: ink.isLight ? 'rgba(255,253,249,0.96)' : 'rgba(20,23,54,0.96)',
+              borderColor: theme.accentBorder,
+            },
+          ]}
+        >
+          <View style={styles.lockRow}>
+            <View
+              style={[
+                styles.lockIconBadge,
+                { backgroundColor: theme.accentSoft, borderColor: theme.accentBorder },
+              ]}
+            >
+              <Ionicons name="lock-closed" size={16} color={theme.accent} />
+            </View>
+            <View style={styles.lockTextCol}>
+              <Text style={[styles.lockTitle, { color: ink.primary }]}>
+                Sample Birth Chart Preview
+              </Text>
+              <Text style={[styles.lockSub, { color: ink.secondary }]}>
+                Enter your birth details to unlock your real interactive chart, Doshas & Yogas.
+              </Text>
+            </View>
+          </View>
           <Pressable
             accessibilityRole="button"
             accessibilityLabel="Enter birth details for Vedic chart"
@@ -167,6 +213,32 @@ export function VedicScreen({
             <Text style={[styles.retryText, { color: ink.btnInk }]}>{t.chart.guestCta}</Text>
           </Pressable>
         </View>
+
+        {previewInsights ? (
+          <Pressable
+            accessibilityRole="button"
+            accessibilityLabel="Add birth details to unlock your chart"
+            onPress={onRequestPersonalize}
+            style={styles.previewWrap}
+          >
+            <View pointerEvents="none" style={styles.previewDimmed}>
+              <VedicKundliCard
+                insights={previewInsights}
+                isPremium={false}
+                missingPlace={false}
+                doshaPeekUnlocked={false}
+                tokensBalance={0}
+                onPeekDoshaWithTokens={async () => {}}
+                onUnlockPress={onRequestPersonalize}
+              />
+            </View>
+          </Pressable>
+        ) : (
+          <View style={[styles.centerBox, { backgroundColor: ink.surface, borderColor: ink.border }]}>
+            <ConstellationLoader size="large" />
+            <Text style={[styles.loadingText, { color: ink.secondary }]}>{getCosmicLoadingPun(3)}</Text>
+          </View>
+        )}
       </ScrollView>
     );
   }
@@ -251,6 +323,45 @@ const styles = StyleSheet.create({
     fontSize: 14,
     color: COLORS.textSecondary,
     lineHeight: 20,
+  },
+  lockBanner: {
+    borderRadius: 18,
+    borderWidth: 1,
+    padding: 16,
+    gap: 12,
+  },
+  lockRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 12,
+  },
+  lockIconBadge: {
+    width: 36,
+    height: 36,
+    borderRadius: 18,
+    borderWidth: 1,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  lockTextCol: {
+    flex: 1,
+    gap: 2,
+  },
+  lockTitle: {
+    fontFamily: FONTS.bodyBold,
+    fontSize: 14,
+  },
+  lockSub: {
+    fontFamily: FONTS.body,
+    fontSize: 12.5,
+    lineHeight: 17.5,
+  },
+  previewWrap: {
+    borderRadius: 20,
+    overflow: 'hidden',
+  },
+  previewDimmed: {
+    opacity: 0.66,
   },
   guestCard: {
     backgroundColor: COLORS.surface,

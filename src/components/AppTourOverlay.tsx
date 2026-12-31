@@ -166,6 +166,12 @@ export function AppTourOverlay({
       const rawX2 = measured.x + measured.width + PAD;
       const rawY2 = measured.y + measured.height + PAD;
 
+      // Ignore targets completely outside the visible viewport (common on native ScrollView)
+      if (rawY1 >= win.height - 40 || rawY2 <= 40 || rawX1 >= win.width - 20 || rawX2 <= 20) {
+        setSpot(null);
+        return;
+      }
+
       const sx = Math.max(6, rawX1);
       const sy = Math.max(6, rawY1);
       const ex = Math.min(win.width - 6, rawX2);
@@ -222,8 +228,9 @@ export function AppTourOverlay({
 
     let cancelled = false;
     let pollTimer: ReturnType<typeof setTimeout> | null = null;
-    cardFade.setValue(0);
-    cardShift.setValue(10);
+    // Never leave the tooltip hidden at opacity 0 while measuring on Android/iOS!
+    cardFade.setValue(0.35);
+    cardShift.setValue(8);
 
     // Give tab mount + PeacefulTabPane slide (360ms) time to settle, snap-scroll target into view,
     // then confirm two consecutive measurements match within 1.5px so the cutout never locks mid-slide.
@@ -232,22 +239,29 @@ export function AppTourOverlay({
       scrollTargetIntoView(current.id);
     }, 140);
 
+    let revealed = false;
     const revealCard = () => {
+      if (revealed || cancelled) return;
+      revealed = true;
       Animated.parallel([
         Animated.timing(cardFade, {
           toValue: 1,
-          duration: 240,
+          duration: 220,
           easing: Easing.out(Easing.cubic),
           useNativeDriver: true,
         }),
         Animated.timing(cardShift, {
           toValue: 0,
-          duration: 260,
+          duration: 240,
           easing: Easing.out(Easing.cubic),
           useNativeDriver: true,
         }),
       ]).start();
     };
+
+    // Safety guarantee: tooltip ALWAYS becomes fully visible & clickable within 320ms
+    // even if a native measurement callback is slow or skipped.
+    const tFallbackReveal = setTimeout(revealCard, 320);
 
     let prevRect: SpotlightRect | null = null;
     let attempts = 0;
@@ -312,6 +326,7 @@ export function AppTourOverlay({
       cancelled = true;
       clearTimeout(tScroll);
       clearTimeout(tStartMeasure);
+      clearTimeout(tFallbackReveal);
       if (pollTimer) clearTimeout(pollTimer);
       if (rafId !== null) cancelAnimationFrame(rafId);
       dimSub.remove();
@@ -339,15 +354,15 @@ export function AppTourOverlay({
       : Dimensions.get('window');
   const scrimColor = ink.isLight ? 'rgba(15, 12, 34, 0.56)' : 'rgba(4, 3, 14, 0.72)';
 
-  // Smart tooltip card placement: below spotlight if enough space, else above, else centered.
+  // Smart tooltip card placement: always strictly clamped inside the visible viewport.
   const spaceBelow = spot ? win.height - (spot.y + spot.height) : 0;
   const spaceAbove = spot ? spot.y : 0;
   const cardPositionStyle = !spot
-    ? { top: Math.max(96, win.height * 0.32) }
-    : spaceBelow >= 195
-      ? { top: spot.y + spot.height + 14 }
-      : spaceAbove >= 195
-        ? { bottom: win.height - spot.y + 14 }
+    ? { top: Math.max(88, Math.min(win.height - 260, win.height * 0.32)) }
+    : spaceBelow >= 210
+      ? { top: Math.min(win.height - 230, spot.y + spot.height + 14) }
+      : spaceAbove >= 210
+        ? { bottom: Math.min(win.height - 140, win.height - spot.y + 14) }
         : { bottom: 26 };
 
   return (
@@ -435,6 +450,8 @@ export function AppTourOverlay({
             styles.tooltipCard,
             cardPositionStyle,
             {
+              zIndex: 20,
+              elevation: 20,
               backgroundColor: ink.isLight ? '#FFFDF9' : '#141736',
               borderColor: theme.accentBorder,
               opacity: cardFade,

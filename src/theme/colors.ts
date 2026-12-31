@@ -201,12 +201,10 @@ export function getGlassCardStyle(theme: CosmicTheme, isWeb: boolean): Record<st
   }
   return {
     backgroundColor: isLight ? 'rgba(255, 255, 255, 0.38)' : 'rgba(16, 18, 44, 0.42)',
-    borderWidth: 0,
-    shadowColor: isLight ? '#0A3B8C' : '#000000',
-    shadowOpacity: isLight ? 0.14 : 0.32,
-    shadowRadius: 18,
-    shadowOffset: { width: 0, height: 8 },
-    elevation: 4,
+    // Android elevation draws a dark halo through semi-transparent glass fills (looks like a thick border).
+    borderWidth: 1,
+    borderColor: isLight ? 'rgba(255, 255, 255, 0.55)' : 'rgba(255, 255, 255, 0.14)',
+    elevation: 0,
   };
 }
 

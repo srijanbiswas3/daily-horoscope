@@ -133,37 +133,79 @@ export function AskScreen({
       </View>
 
       {!profile || !sign ? (
-        <View style={[styles.guestCard, { backgroundColor: ink.surface, borderColor: ink.border }]}>
-          <View
-            style={[
-              styles.iconCircle,
-              { backgroundColor: theme.accentSoft, borderColor: theme.accentBorder },
-            ]}
-          >
-            <Ionicons name="chatbubbles-outline" size={28} color={theme.accent} />
-          </View>
-          <Text style={[styles.guestTitle, { color: ink.primary }]}>{t.today.guestTitle}</Text>
-          <Text style={[styles.guestBody, { color: ink.secondary }]}>{t.today.guestBody}</Text>
+        <View style={styles.previewWrap}>
+          {/* Real Ask the Stars interaction shown in preview — locked until birth details are added */}
           <Pressable
             accessibilityRole="button"
-            accessibilityLabel={t.today.guestCta}
-            style={[styles.primaryBtn, { backgroundColor: theme.accent }]}
+            accessibilityLabel="Add birth details to unlock Ask the Stars"
             onPress={onRequestPersonalize}
+            style={styles.previewCardTouch}
           >
-            <Text style={[styles.primaryBtnText, { color: ink.btnInk }]}>
-              {t.today.guestCta}
-            </Text>
+            <View pointerEvents="none" style={styles.previewDimmed}>
+              <AskStarsCard
+                name=""
+                dob="1998-05-15"
+                sign={getZodiacSignById('taurus')!}
+                period="daily"
+                liveHoroscopeText=""
+                userId={null}
+                isLoggedIn={false}
+                tokensBalance={tokensBalance}
+                onSpendToken={async () => false}
+                onOpenBuyTokens={onRequestPersonalize}
+                onQuestionAsked={() => {}}
+              />
+            </View>
           </Pressable>
-          {!userId && onRequestAuth ? (
+
+          <View
+            style={[
+              styles.lockBanner,
+              {
+                backgroundColor: ink.isLight ? 'rgba(255,253,249,0.96)' : 'rgba(20,23,54,0.96)',
+                borderColor: theme.accentBorder,
+              },
+            ]}
+          >
+            <View style={styles.lockRow}>
+              <View
+                style={[
+                  styles.lockIconBadge,
+                  { backgroundColor: theme.accentSoft, borderColor: theme.accentBorder },
+                ]}
+              >
+                <Ionicons name="lock-closed" size={16} color={theme.accent} />
+              </View>
+              <View style={styles.lockTextCol}>
+                <Text style={[styles.lockTitle, { color: ink.primary }]}>
+                  Add birth details to ask the stars
+                </Text>
+                <Text style={[styles.lockSub, { color: ink.secondary }]}>
+                  Questions are answered using your real birth chart — enter your DOB to activate.
+                </Text>
+              </View>
+            </View>
             <Pressable
               accessibilityRole="button"
-              accessibilityLabel={t.profile.signIn}
-              style={[styles.secondaryBtn, { backgroundColor: ink.surfaceAlt, borderColor: ink.border }]}
-              onPress={onRequestAuth}
+              accessibilityLabel={t.today.guestCta}
+              style={[styles.primaryBtn, { backgroundColor: theme.accent }]}
+              onPress={onRequestPersonalize}
             >
-              <Text style={[styles.secondaryBtnText, { color: ink.primary }]}>{t.profile.signIn}</Text>
+              <Text style={[styles.primaryBtnText, { color: ink.btnInk }]}>
+                {t.today.guestCta}
+              </Text>
             </Pressable>
-          ) : null}
+            {!userId && onRequestAuth ? (
+              <Pressable
+                accessibilityRole="button"
+                accessibilityLabel={t.profile.signIn}
+                style={[styles.secondaryBtn, { backgroundColor: ink.surfaceAlt, borderColor: ink.border }]}
+                onPress={onRequestAuth}
+              >
+                <Text style={[styles.secondaryBtnText, { color: ink.primary }]}>{t.profile.signIn}</Text>
+              </Pressable>
+            ) : null}
+          </View>
         </View>
       ) : (
         <>
@@ -246,6 +288,48 @@ const styles = StyleSheet.create({
   metaChipText: {
     fontSize: 12,
     fontWeight: '700',
+  },
+  previewWrap: {
+    gap: 12,
+  },
+  previewCardTouch: {
+    borderRadius: 20,
+    overflow: 'hidden',
+  },
+  previewDimmed: {
+    opacity: 0.72,
+  },
+  lockBanner: {
+    borderRadius: 18,
+    borderWidth: 1,
+    padding: 16,
+    gap: 10,
+  },
+  lockRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 12,
+  },
+  lockIconBadge: {
+    width: 36,
+    height: 36,
+    borderRadius: 18,
+    borderWidth: 1,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  lockTextCol: {
+    flex: 1,
+    gap: 2,
+  },
+  lockTitle: {
+    fontFamily: FONTS.bodyBold,
+    fontSize: 14,
+  },
+  lockSub: {
+    fontFamily: FONTS.body,
+    fontSize: 12.5,
+    lineHeight: 17.5,
   },
   guestCard: {
     backgroundColor: COLORS.surface,
