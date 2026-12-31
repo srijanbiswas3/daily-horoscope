@@ -16,6 +16,6 @@
     }
   ],
   "rewrites": [
-    { "source": "/((?!api/|privacy\\.html|delete-account\\.html).*)", "destination": "/index.html" }
+    { "source": "/((?!api/|privacy\\.html|delete-account\\.html|googleeba681bc8d77a469\\.html).*)", "destination": "/index.html" }
   ]
 }
