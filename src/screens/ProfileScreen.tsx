@@ -67,6 +67,10 @@ interface ProfileScreenProps {
   userId?: string | null;
   userEmail?: string | null;
   planTier: PlanTier;
+  premiumDob?: string | null;
+  premiumDobConfirmed?: boolean;
+  onRestorePremiumDob?: () => Promise<void>;
+  onConfirmPremiumDob?: (dobIso: string) => Promise<void>;
   tokensBalance: number;
   onSpendToken?: (
     cost?: number,
@@ -90,6 +94,10 @@ export function ProfileScreen({
   userId,
   userEmail,
   planTier,
+  premiumDob = null,
+  premiumDobConfirmed = false,
+  onRestorePremiumDob,
+  onConfirmPremiumDob,
   tokensBalance,
   onSpendToken,
   onTokensUpdated,
@@ -279,14 +287,18 @@ export function ProfileScreen({
       .catch(() => setFreeDobChangesLeft(FREE_DOB_DAILY_LIMIT));
   }, [userId, planTier, profile?.dob]);
 
-  const dobChangeRequiresTokens = planTier === 'premium' || freeDobChangesLeft <= 0;
+  const dobChangeRequiresTokens =
+    planTier === 'premium' ? false : freeDobChangesLeft <= 0;
 
   const commitProfileSave = async (trimmed: string, isDobChange: boolean) => {
     setSaving(true);
     setStatusMessage(null);
     let chargedTokens = 0;
     try {
-      if (isDobChange) {
+      const isRestoringPremiumDob = Boolean(
+        planTier === 'premium' && premiumDob && dob === premiumDob
+      );
+      if (isDobChange && !isRestoringPremiumDob && planTier !== 'premium') {
         const todayIso = new Date().toISOString().slice(0, 10);
         if (!userId) {
           if (freeDobChangesLeft > 0) {
@@ -571,12 +583,94 @@ export function ProfileScreen({
         </View>
 
         <DobField valueIso={dob} onChangeIso={setDob} />
-        {profile?.dob ? (
+        {planTier === 'premium' && premiumDob && !premiumDobConfirmed && onConfirmPremiumDob && hasValidDob ? (
+          <View
+            style={[
+              styles.plusDobBanner,
+              {
+                backgroundColor: theme.accentSoft,
+                borderColor: theme.accentBorder,
+              },
+            ]}
+          >
+            <View style={styles.plusDobTextRow}>
+              <Ionicons name="shield-checkmark-outline" size={14} color={theme.accent} />
+              <Text style={[styles.plusDobBannerText, { color: ink.primary }]}>
+                Fix any typo first, then permanently lock{' '}
+                <Text style={styles.plusDobDateBold}>{dob}</Text> as your Plus birthdate.
+              </Text>
+            </View>
+            <Pressable
+              accessibilityRole="button"
+              accessibilityLabel={`Lock ${dob} as permanent Plus birthdate`}
+              style={[styles.restorePlusBtn, { backgroundColor: theme.accent }]}
+              onPress={() => {
+                const runLock = () => {
+                  void onConfirmPremiumDob(dob).then(() => {
+                    setStatusMessage(`Plus is now permanently linked to ${dob}.`);
+                  });
+                };
+                if (Platform.OS === 'web') {
+                  runLock();
+                } else {
+                  Alert.alert(
+                    'Lock Plus Birthdate?',
+                    `Plus will stay permanently linked to ${dob}. You can still peek at other dates in Free view anytime.`,
+                    [
+                      { text: 'Cancel', style: 'cancel' },
+                      { text: 'Lock Birthdate', onPress: runLock },
+                    ]
+                  );
+                }
+              }}
+            >
+              <Ionicons name="lock-closed" size={14} color={ink.btnInk} />
+              <Text style={[styles.restorePlusBtnText, { color: ink.btnInk }]}>
+                Lock {dob} as My Plus DOB
+              </Text>
+            </Pressable>
+          </View>
+        ) : planTier === 'premium' && premiumDob && profile?.dob && profile.dob !== premiumDob ? (
+          <View
+            style={[
+              styles.plusDobBanner,
+              {
+                backgroundColor: theme.accentSoft,
+                borderColor: theme.accentBorder,
+              },
+            ]}
+          >
+            <View style={styles.plusDobTextRow}>
+              <Ionicons name="lock-closed-outline" size={14} color={theme.accent} />
+              <Text style={[styles.plusDobBannerText, { color: ink.primary }]}>
+                Showing Free view · Plus is linked to{' '}
+                <Text style={styles.plusDobDateBold}>{premiumDob}</Text>
+              </Text>
+            </View>
+            {onRestorePremiumDob ? (
+              <Pressable
+                accessibilityRole="button"
+                accessibilityLabel={`Switch back to ${premiumDob} to restore Plus`}
+                style={[styles.restorePlusBtn, { backgroundColor: theme.accent }]}
+                onPress={async () => {
+                  await onRestorePremiumDob();
+                  setDob(premiumDob);
+                  setStatusMessage('Restored your Plus birthday!');
+                }}
+              >
+                <Ionicons name="sparkles" size={14} color={ink.btnInk} />
+                <Text style={[styles.restorePlusBtnText, { color: ink.btnInk }]}>
+                  Use {premiumDob} · Restore Plus
+                </Text>
+              </Pressable>
+            ) : null}
+          </View>
+        ) : profile?.dob ? (
           <View style={styles.dobFeeNoteRow}>
             <CosmicTokenIcon size={12} color={theme.accent} />
             <Text style={[styles.dobFeeNoteText, { color: ink.muted }]}>
-              {planTier === 'premium'
-                ? `Name & location free · Birthday changes cost ${DOB_CHANGE_TOKEN_COST} tokens on Plus`
+              {planTier === 'premium' && premiumDob
+                ? `Plus is linked to ${premiumDob} · Changing DOB shows Free view until you switch back`
                 : freeDobChangesLeft > 0
                 ? `${freeDobChangesLeft} of ${FREE_DOB_DAILY_LIMIT} free birthday changes left today (${DOB_CHANGE_TOKEN_COST} tokens after) · Name & location always free`
                 : `Free limit used today · Next birthday change costs ${DOB_CHANGE_TOKEN_COST} Cosmic Tokens`}
@@ -1500,6 +1594,40 @@ function makeStyles(theme: CosmicTheme, ink: ReturnType<typeof getThemeInk>) {
     alignItems: 'center',
     gap: 5,
     marginTop: -6,
+  },
+  plusDobBanner: {
+    borderWidth: 1,
+    borderRadius: 12,
+    padding: 12,
+    gap: 8,
+    marginTop: -4,
+  },
+  plusDobTextRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 6,
+  },
+  plusDobBannerText: {
+    flex: 1,
+    fontFamily: FONTS.body,
+    fontSize: 12.5,
+    lineHeight: 17.5,
+  },
+  plusDobDateBold: {
+    fontFamily: FONTS.bodyBold,
+  },
+  restorePlusBtn: {
+    minHeight: 40,
+    borderRadius: 10,
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: 6,
+    paddingHorizontal: 12,
+  },
+  restorePlusBtnText: {
+    fontFamily: FONTS.bodyBold,
+    fontSize: 13,
   },
   dobFeeNoteText: {
     flex: 1,

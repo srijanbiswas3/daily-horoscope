@@ -33,7 +33,7 @@ import { FONTS } from '../theme/fonts';
 import { useCosmicTheme } from '../theme/ThemeContext';
 import { useAstrologySystem } from '../context/AstrologyContext';
 import { useLanguage } from '../context/LanguageContext';
-import { TourTarget } from '../context/TourContext';
+import { TourTarget, useTour } from '../context/TourContext';
 import { getAstrologyLabels } from '../utils/astrologyI18n';
 import {
   calculateMoonSign,
@@ -90,6 +90,7 @@ export function TodayScreen({
   const ink = getThemeInk(theme);
   const { system, setSystem, toggleSystem } = useAstrologySystem();
   const { language, t } = useLanguage();
+  const { registerScrollView, reportScrollOffset } = useTour();
   const labels = getAstrologyLabels(language);
   const greetingText = (() => {
     const h = new Date().getHours();
@@ -417,6 +418,9 @@ export function TodayScreen({
 
   return (
     <ScrollView
+      ref={(node) => registerScrollView('today', node)}
+      onScroll={(e) => reportScrollOffset('today', e.nativeEvent.contentOffset.y)}
+      scrollEventThrottle={16}
       style={styles.scroll}
       contentContainerStyle={styles.container}
       showsVerticalScrollIndicator={false}

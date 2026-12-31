@@ -55,6 +55,8 @@ export function OnboardingScreen({ initialProfile, onComplete }: OnboardingScree
   );
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [nameError, setNameError] = useState<string | null>(null);
+  const [dobError, setDobError] = useState<string | null>(null);
 
   useEffect(() => {
     setName(initialProfile?.name ?? '');
@@ -79,16 +81,17 @@ export function OnboardingScreen({ initialProfile, onComplete }: OnboardingScree
 
   const handleSubmit = async () => {
     const trimmed = name.trim();
-    if (!trimmed) {
-      setError('Please enter your name to personalize your reading.');
-      return;
-    }
-    if (!hasValidDob) {
-      setError('Please select your date of birth.');
-      return;
-    }
-    if (!isAtLeastAge(dob, 13)) {
-      setError('You must be at least 13 years old to use AstroDrop.');
+    const nextNameErr = !trimmed ? 'Please enter your name.' : null;
+    const nextDobErr = !hasValidDob
+      ? 'Please select your date of birth.'
+      : !isAtLeastAge(dob, 13)
+        ? 'You must be at least 13 years old to use AstroDrop.'
+        : null;
+
+    setNameError(nextNameErr);
+    setDobError(nextDobErr);
+    if (nextNameErr || nextDobErr) {
+      setError(null);
       return;
     }
 
@@ -131,29 +134,38 @@ export function OnboardingScreen({ initialProfile, onComplete }: OnboardingScree
 
         <View style={styles.form}>
           <View style={styles.fieldGroup}>
-            <Text style={[styles.label, { color: ink.secondary }]}>{t.onboarding.nameLabel}</Text>
+            <Text style={[styles.label, { color: nameError ? COLORS.error : ink.secondary }]}>
+              {t.onboarding.nameLabel}
+            </Text>
             <TextInput
-              style={styles.input}
+              style={[styles.input, nameError && styles.inputError]}
               accessibilityLabel="Your Name"
               placeholder={t.profile.namePlaceholder}
               placeholderTextColor={ink.muted}
               value={name}
               onChangeText={(text) => {
                 setName(text);
+                if (nameError) setNameError(null);
                 if (error) setError(null);
               }}
               autoCapitalize="words"
               returnKeyType="done"
             />
+            {nameError ? <Text style={styles.fieldErrorText}>{nameError}</Text> : null}
           </View>
 
-          <DobField
-            valueIso={dob}
-            onChangeIso={(next) => {
-              setDob(next);
-              if (error) setError(null);
-            }}
-          />
+          <View style={styles.fieldGroup}>
+            <DobField
+              valueIso={dob}
+              hasError={Boolean(dobError)}
+              onChangeIso={(next) => {
+                setDob(next);
+                if (dobError) setDobError(null);
+                if (error) setError(null);
+              }}
+            />
+            {dobError ? <Text style={styles.fieldErrorText}>{dobError}</Text> : null}
+          </View>
 
           <BirthTimeField
             value={birthTime}
@@ -285,6 +297,16 @@ function makeStyles(theme: CosmicTheme, ink: ReturnType<typeof getThemeInk>) {
     paddingVertical: 12,
     fontSize: 16,
     color: ink.primary,
+  },
+  inputError: {
+    borderColor: COLORS.error,
+    borderWidth: 1.5,
+    backgroundColor: 'rgba(239, 68, 68, 0.08)',
+  },
+  fieldErrorText: {
+    color: COLORS.error,
+    fontSize: 12,
+    marginTop: 2,
   },
   previewCard: {
     backgroundColor: ink.surface,

@@ -31,7 +31,7 @@ import {
 } from '../services/subscriptionService';
 import { useAstrologySystem } from '../context/AstrologyContext';
 import { useLanguage } from '../context/LanguageContext';
-import { TourTarget } from '../context/TourContext';
+import { TourTarget, useTour } from '../context/TourContext';
 import { COLORS, CosmicTheme, getGlassCardStyle, getThemeInk } from '../theme/colors';
 import { FONTS } from '../theme/fonts';
 import { useCosmicTheme } from '../theme/ThemeContext';
@@ -91,6 +91,7 @@ export function ExploreScreen({
   const styles = useMemo(() => makeStyles(theme, ink), [theme, ink]);
   const { system } = useAstrologySystem();
   const { language, t } = useLanguage();
+  const { registerScrollView, reportScrollOffset } = useTour();
   const labels = getAstrologyLabels(language);
   const [unlockedPairs, setUnlockedPairs] = useState<string[]>([]);
   const [freeCompatDayUsed, setFreeCompatDayUsed] = useState<string | null>(null);
@@ -248,7 +249,12 @@ export function ExploreScreen({
 
   return (
     <View style={styles.container}>
-      <ScrollView contentContainerStyle={styles.scrollContent}>
+      <ScrollView
+        ref={(node) => registerScrollView('explore', node)}
+        onScroll={(e) => reportScrollOffset('explore', e.nativeEvent.contentOffset.y)}
+        scrollEventThrottle={16}
+        contentContainerStyle={styles.scrollContent}
+      >
         <View style={styles.header}>
           <Text style={[styles.title, { color: ink.primary }]}>{t.explore.title}</Text>
           <Text style={[styles.subtitle, { color: ink.secondary }]}>

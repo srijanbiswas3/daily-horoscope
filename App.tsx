@@ -53,6 +53,7 @@ import { ProfileScreen } from './src/screens/ProfileScreen';
 import { TodayScreen } from './src/screens/TodayScreen';
 import { VedicScreen } from './src/screens/VedicScreen';
 import { WelcomeScreen } from './src/screens/WelcomeScreen';
+import AsyncStorage from '@react-native-async-storage/async-storage';
 import { AppErrorBoundary } from './src/components/AppErrorBoundary';
 import {
   identifyAnalyticsUser,
@@ -94,6 +95,8 @@ export default function App() {
   const [userId, setUserId] = useState<string | null>(null);
   const [userEmail, setUserEmail] = useState<string | null>(null);
   const [planTier, setPlanTier] = useState<PlanTier>('free');
+  const [premiumDob, setPremiumDob] = useState<string | null>(null);
+  const [premiumDobConfirmed, setPremiumDobConfirmed] = useState<boolean>(false);
   const [tokensBalance, setTokensBalance] = useState<number>(0);
   const [currentStreak, setCurrentStreak] = useState<number>(0);
   const [showPaywallModal, setShowPaywallModal] = useState(false);
@@ -599,7 +602,78 @@ export default function App() {
     }
   }, [initializing, fontsLoaded, showWelcome, showAuthModal, showOnboardingModal, activeTab]);
 
-  const isPremium = planTier === 'premium';
+  // Bind Plus entitlement to the birthdate with which Plus was active so users can freely
+  // peek at other birthdates in Free view without abuse, then 1-tap restore their Plus DOB.
+  useEffect(() => {
+    if (planTier !== 'premium') {
+      setPremiumDob(null);
+      setPremiumDobConfirmed(false);
+      return;
+    }
+    const key = `astrodrop_premium_dob_v1:${userId || 'guest'}`;
+    const lockKey = `astrodrop_premium_dob_locked_v1:${userId || 'guest'}`;
+    let active = true;
+    Promise.all([AsyncStorage.getItem(key), AsyncStorage.getItem(lockKey)])
+      .then(([stored, locked]) => {
+        if (!active) return;
+        setPremiumDobConfirmed(locked === '1');
+        if (stored && /^\d{4}-\d{2}-\d{2}$/.test(stored)) {
+          setPremiumDob(stored);
+        } else if (profile?.dob && /^\d{4}-\d{2}-\d{2}$/.test(profile.dob)) {
+          setPremiumDob(profile.dob);
+          AsyncStorage.setItem(key, profile.dob).catch(() => {});
+        }
+      })
+      .catch(() => {
+        if (active && profile?.dob) setPremiumDob(profile.dob);
+      });
+    return () => {
+      active = false;
+    };
+  }, [planTier, userId, profile?.dob]);
+
+  const handleConfirmPremiumDob = useCallback(async (newDob: string) => {
+    if (premiumDobConfirmed || !/^\d{4}-\d{2}-\d{2}$/.test(newDob)) return;
+    const key = `astrodrop_premium_dob_v1:${userId || 'guest'}`;
+    const lockKey = `astrodrop_premium_dob_locked_v1:${userId || 'guest'}`;
+    await Promise.all([
+      AsyncStorage.setItem(key, newDob),
+      AsyncStorage.setItem(lockKey, '1'),
+    ]).catch(() => {});
+    setPremiumDob(newDob);
+    setPremiumDobConfirmed(true);
+    if (profile && profile.dob !== newDob) {
+      const saved = await saveUserProfile(profile.name, newDob, {
+        userId,
+        birthTime: profile.birthTime,
+        birthPlace: profile.birthPlace,
+        birthLat: profile.birthLat,
+        birthLng: profile.birthLng,
+        birthTimezone: profile.birthTimezone,
+      });
+      setProfile(saved);
+    }
+  }, [premiumDobConfirmed, profile, userId]);
+
+  const handleRestorePremiumDob = useCallback(async () => {
+    if (!premiumDob || !profile) return;
+    const saved = await saveUserProfile(profile.name, premiumDob, {
+      userId,
+      birthTime: profile.birthTime,
+      birthPlace: profile.birthPlace,
+      birthLat: profile.birthLat,
+      birthLng: profile.birthLng,
+      birthTimezone: profile.birthTimezone,
+    });
+    setProfile(saved);
+  }, [premiumDob, profile, userId]);
+
+  const hasPlusDobMismatch =
+    planTier === 'premium' &&
+    Boolean(premiumDob) &&
+    Boolean(profile?.dob) &&
+    profile!.dob !== premiumDob;
+  const isPremium = planTier === 'premium' && !hasPlusDobMismatch;
 
   return (
     <AppErrorBoundary>
@@ -747,6 +821,10 @@ export default function App() {
                         userId={userId}
                         userEmail={userEmail}
                         planTier={planTier}
+                        premiumDob={planTier === 'premium' ? premiumDob : null}
+                        premiumDobConfirmed={planTier === 'premium' ? premiumDobConfirmed : false}
+                        onRestorePremiumDob={handleRestorePremiumDob}
+                        onConfirmPremiumDob={handleConfirmPremiumDob}
                         tokensBalance={tokensBalance}
                         onSpendToken={handleSpendToken}
                         onTokensUpdated={() => loadTokenBalance(userId).then(setTokensBalance)}
@@ -961,7 +1039,7 @@ function TopChromeBar({
         </View>
       )}
 
-      <TourTarget id="profile_btn" style={{ alignSelf: 'center' }}>
+      <TourTarget id="profile_btn" style={{ alignSelf: 'center', flexShrink: 0 }}>
       <CosmicPressable
         accessibilityRole="button"
         accessibilityLabel={isProfileOpen ? 'Close profile' : 'Open profile and settings'}

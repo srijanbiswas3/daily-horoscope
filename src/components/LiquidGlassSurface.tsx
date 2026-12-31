@@ -86,11 +86,10 @@ export function LiquidGlassSurface({
               backgroundColor: isLight
                 ? 'rgba(255, 255, 255, 0.30)'
                 : 'rgba(16, 18, 44, 0.40)',
-              shadowColor: isLight ? '#0A3B8C' : '#000000',
-              shadowOpacity: isLight ? 0.14 : 0.32,
-              shadowRadius: 18,
-              shadowOffset: { width: 0, height: 8 },
-              elevation: 4,
+              // Avoid Android elevation dark halo through semi-transparent glass fills.
+              borderWidth: 1,
+              borderColor: isLight ? 'rgba(255, 255, 255, 0.55)' : 'rgba(255, 255, 255, 0.14)',
+              elevation: 0,
             },
         style,
       ]}

@@ -13,6 +13,7 @@ interface DobFieldProps {
   label?: string;
   placeholder?: string;
   compact?: boolean;
+  hasError?: boolean;
 }
 
 const MONTHS = [
@@ -38,6 +39,7 @@ export function DobField({
   label: customLabel,
   placeholder: customPlaceholder,
   compact = false,
+  hasError = false,
 }: DobFieldProps) {
   const { theme } = useCosmicTheme();
   const ink = getThemeInk(theme);
@@ -292,15 +294,26 @@ export function DobField({
 
     return (
       <View style={[styles.container, compact && styles.compactWrap]}>
-        {!compact ? <Text style={styles.label}>{label}</Text> : null}
+        {!compact ? (
+          <Text style={[styles.label, hasError && { color: COLORS.error }]}>{label}</Text>
+        ) : null}
         <Pressable
           accessibilityRole="button"
           accessibilityLabel={`${label}: ${hasValue ? formatDisplayDate(pickerDate) : placeholder}`}
           style={({ pressed }) => [
             compact ? styles.compactButton : styles.button,
             {
-              backgroundColor: hasValue ? theme.fieldActiveBg : theme.fieldBg,
-              borderColor: hasValue ? theme.accentBorder : theme.border,
+              backgroundColor: hasError
+                ? 'rgba(239, 68, 68, 0.08)'
+                : hasValue
+                  ? theme.fieldActiveBg
+                  : theme.fieldBg,
+              borderColor: hasError
+                ? COLORS.error
+                : hasValue
+                  ? theme.accentBorder
+                  : theme.border,
+              borderWidth: hasError ? 1.5 : 1,
             },
             pressed && styles.buttonPressed,
           ]}
@@ -385,13 +398,20 @@ export function DobField({
 
   return (
     <View style={[styles.container, compact && styles.compactWrap]}>
-      {!compact ? <Text style={styles.label}>{label}</Text> : null}
+      {!compact ? (
+        <Text style={[styles.label, hasError && { color: COLORS.error }]}>{label}</Text>
+      ) : null}
       <Pressable
         accessibilityRole="button"
         accessibilityLabel={`${label}: ${hasValue ? formatDisplayDate(pickerDate) : placeholder}`}
         style={({ pressed }) => [
           compact ? styles.compactButton : styles.button,
           hasValue && styles.fieldActive,
+          hasError && {
+            borderColor: COLORS.error,
+            borderWidth: 1.5,
+            backgroundColor: 'rgba(239, 68, 68, 0.08)',
+          },
           pressed && styles.buttonPressed,
         ]}
         onPress={() => setShowPicker((prev) => !prev)}

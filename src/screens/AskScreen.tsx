@@ -12,7 +12,7 @@ import { AskStarsCard } from '../components/AskStarsCard';
 import { SignBadge } from '../components/SignBadge';
 import { useAstrologySystem } from '../context/AstrologyContext';
 import { useLanguage } from '../context/LanguageContext';
-import { TourTarget } from '../context/TourContext';
+import { TourTarget, useTour } from '../context/TourContext';
 import { trackEvent } from '../services/analyticsService';
 import {
   incrementAiQuestionCount,
@@ -53,6 +53,7 @@ export function AskScreen({
   const ink = getThemeInk(theme);
   const { system } = useAstrologySystem();
   const { language, t } = useLanguage();
+  const { registerScrollView, reportScrollOffset } = useTour();
   const labels = getAstrologyLabels(language);
 
   const sign = useMemo(() => {
@@ -103,6 +104,9 @@ export function AskScreen({
 
   return (
     <ScrollView
+      ref={(node) => registerScrollView('ask', node)}
+      onScroll={(e) => reportScrollOffset('ask', e.nativeEvent.contentOffset.y)}
+      scrollEventThrottle={16}
       style={styles.scroll}
       contentContainerStyle={styles.container}
       keyboardShouldPersistTaps="handled"
@@ -135,6 +139,7 @@ export function AskScreen({
       {!profile || !sign ? (
         <View style={styles.previewWrap}>
           {/* Real Ask the Stars interaction shown in preview — locked until birth details are added */}
+          <TourTarget id="ask_stars">
           <Pressable
             accessibilityRole="button"
             accessibilityLabel="Add birth details to unlock Ask the Stars"
@@ -157,6 +162,7 @@ export function AskScreen({
               />
             </View>
           </Pressable>
+          </TourTarget>
 
           <View
             style={[

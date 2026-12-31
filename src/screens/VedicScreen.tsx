@@ -19,6 +19,7 @@ import {
 import { UserProfile } from '../storage/profileStorage';
 import { useAstrologySystem } from '../context/AstrologyContext';
 import { useLanguage } from '../context/LanguageContext';
+import { useTour } from '../context/TourContext';
 import { getCosmicLoadingPun } from '../utils/loadingPuns';
 import { COLORS, getThemeInk } from '../theme/colors';
 import { FONTS } from '../theme/fonts';
@@ -52,6 +53,7 @@ export function VedicScreen({
   const ink = getThemeInk(theme);
   const { system } = useAstrologySystem();
   const { language, t } = useLanguage();
+  const { registerScrollView, reportScrollOffset } = useTour();
   const [insights, setInsights] = useState<VedicInsights | null>(null);
   const [previewInsights, setPreviewInsights] = useState<VedicInsights | null>(null);
   const [doshaPeekUnlocked, setDoshaPeekUnlocked] = useState(false);
@@ -169,7 +171,13 @@ export function VedicScreen({
 
   if (!profile) {
     return (
-      <ScrollView style={styles.scroll} contentContainerStyle={styles.container}>
+      <ScrollView
+        ref={(node) => registerScrollView('vedic', node)}
+        onScroll={(e) => reportScrollOffset('vedic', e.nativeEvent.contentOffset.y)}
+        scrollEventThrottle={16}
+        style={styles.scroll}
+        contentContainerStyle={styles.container}
+      >
         <View style={styles.header}>
           <Text style={[styles.title, { color: ink.primary }]}>{t.chart.title}</Text>
           <Text style={[styles.subtitle, { color: ink.secondary }]}>
@@ -245,6 +253,9 @@ export function VedicScreen({
 
   return (
     <ScrollView
+      ref={(node) => registerScrollView('vedic', node)}
+      onScroll={(e) => reportScrollOffset('vedic', e.nativeEvent.contentOffset.y)}
+      scrollEventThrottle={16}
       style={styles.scroll}
       contentContainerStyle={styles.container}
       refreshControl={
