@@ -13,7 +13,7 @@ import {
 } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { getSupabaseClient } from '../lib/supabase';
-import { trackEvent } from '../services/analyticsService';
+import { trackCheckoutClick, trackEvent } from '../services/analyticsService';
 import { startPaymentGatewayCheckout } from '../services/paymentService';
 import { getConfiguredCouponCode, isDevMode, PlanTier } from '../services/subscriptionService';
 import {
@@ -157,6 +157,13 @@ export function PaywallModal({
     setGatewayNotice(null);
     setCouponError(null);
     setAppliedCoupon(null);
+    trackCheckoutClick({
+      productId: activeCombo.id,
+      kind: 'combo',
+      stage: 'selected',
+      currency,
+      amountMinor: activeComboBaseMinor,
+    });
     setCheckout({
       productId: activeCombo.id,
       kind: 'combo',
@@ -173,6 +180,13 @@ export function PaywallModal({
     setGatewayNotice(null);
     setCouponError(null);
     setAppliedCoupon(null);
+    trackCheckoutClick({
+      productId: activePack.id,
+      kind: 'tokens',
+      stage: 'selected',
+      currency,
+      amountMinor: activePackMinor,
+    });
     setCheckout({
       productId: activePack.id,
       kind: 'tokens',
@@ -446,7 +460,17 @@ export function PaywallModal({
                   accessibilityRole="button"
                   accessibilityLabel="Sign in to checkout"
                   style={[styles.primaryBtn, { backgroundColor: theme.accent }]}
-                  onPress={onRequestAuth}
+                  onPress={() => {
+                    trackCheckoutClick({
+                      productId: checkout.productId,
+                      kind: checkout.kind,
+                      stage: 'signin_required',
+                      currency,
+                      amountMinor: checkout.amountCents,
+                      couponCode: appliedCoupon?.code ?? null,
+                    });
+                    onRequestAuth();
+                  }}
                 >
                   <Ionicons name="log-in-outline" size={18} color={ink.btnInk} />
                   <Text style={[styles.primaryBtnText, { color: ink.btnInk }]}>
@@ -460,6 +484,14 @@ export function PaywallModal({
                 accessibilityLabel="Confirm and proceed to payment"
                 style={[styles.primaryBtn, { backgroundColor: theme.accent }]}
                 onPress={async () => {
+                  trackCheckoutClick({
+                    productId: checkout.productId,
+                    kind: checkout.kind,
+                    stage: 'confirm_clicked',
+                    currency,
+                    amountMinor: checkout.amountCents,
+                    couponCode: appliedCoupon?.code ?? null,
+                  });
                   setGatewayNotice('Connecting to payment gateway...');
                   try {
                     const res = await startPaymentGatewayCheckout({

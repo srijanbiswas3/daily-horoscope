@@ -30,6 +30,7 @@ import { useCosmicTheme } from '../theme/ThemeContext';
 import { getAstrologyLabels } from '../utils/astrologyI18n';
 import { getHouseInterpretation } from '../utils/chartHouseMeanings';
 import { VARGA_CHARTS, VargaChartId } from '../utils/divisionalCharts';
+import { trackFeatureClick } from '../services/analyticsService';
 import { animateLayoutTransition } from '../utils/motion';
 import { withInlineEmojis } from '../utils/readingFormat';
 import { getYogaSectionLabels } from '../utils/vedicYogas';
@@ -1021,6 +1022,7 @@ export function VedicKundliCard({
   const openHouseModal = (houseNumber: number) => {
     isClosingRef.current = false;
     setHasTappedHouse(true);
+    trackFeatureClick('chart_house_click', { house: houseNumber, system });
     const origin = getHouseOriginOffset(houseNumber, system);
     setSelectedHouseNumber(houseNumber);
     setRippleHouse({ x: origin.x, y: origin.y, key: Date.now() });

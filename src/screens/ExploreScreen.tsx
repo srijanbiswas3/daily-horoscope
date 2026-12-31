@@ -23,6 +23,7 @@ import {
   ShareCompatibilityModal,
 } from '../components/ShareCompatibilityModal';
 import { SlidingSegmentedToggle } from '../components/SlidingSegmentedToggle';
+import { trackFeatureClick } from '../services/analyticsService';
 import { ZodiacGlyph } from '../components/ZodiacGlyph';
 import {
   loadUnlockedTargets,
@@ -1168,6 +1169,12 @@ export function ExploreScreen({
                 style={[styles.checkMatchBtn, { backgroundColor: theme.accent }]}
                 disabled={checkingMatch}
                 onPress={async () => {
+                  trackFeatureClick('compat_check', {
+                    mode: compatMode,
+                    rel_type: relType,
+                    unlocked: isCurrentPairUnlocked,
+                    free_guest: hasDailyFreeReveal,
+                  });
                   if (isCurrentPairUnlocked) {
                     setRevealedKey(activeSelectionKey);
                     return;

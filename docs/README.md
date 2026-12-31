@@ -6,6 +6,7 @@ All project documentation lives here (`AGENTS.md` stays at the repository root).
 - [SPEC.md](SPEC.md) — Core app specification
 - [TASKS.md](TASKS.md) — Engineering task list
 - [TOKENS_AND_BENEFITS.md](TOKENS_AND_BENEFITS.md) — Cosmic Tokens & Plus plan guide
+- [MONITORING_GUIDE.md](MONITORING_GUIDE.md) — Simple analytics, crash monitoring & Excel/CSV export guide
 - [horoscope-app-product-review-and-roadmap.md](horoscope-app-product-review-and-roadmap.md) — Product review & roadmap
 
 ## Local / Private Docs (`docs/local/`, git-ignored)

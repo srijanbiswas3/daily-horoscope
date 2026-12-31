@@ -23,6 +23,7 @@ import { FeedbackModal } from '../components/FeedbackModal';
 import { InfoTooltipButton } from '../components/InfoTooltipButton';
 import { LegalModal, LegalTab } from '../components/LegalModal';
 import { SlidingSegmentedToggle } from '../components/SlidingSegmentedToggle';
+import { trackFeatureClick } from '../services/analyticsService';
 import { TokenGuideModal } from '../components/TokenGuideModal';
 import { RetentionBar } from '../components/RetentionBar';
 import { SignBadge } from '../components/SignBadge';
@@ -925,6 +926,7 @@ export function ProfileScreen({
                       ]}
                       onPress={() => {
                         if (locked) {
+                          trackFeatureClick('theme_preview', { theme: item.id });
                           setPendingThemeId((prev) => (prev === item.id ? null : item.id));
                           return;
                         }

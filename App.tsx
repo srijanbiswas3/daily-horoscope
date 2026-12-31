@@ -53,7 +53,13 @@ import { ProfileScreen } from './src/screens/ProfileScreen';
 import { TodayScreen } from './src/screens/TodayScreen';
 import { VedicScreen } from './src/screens/VedicScreen';
 import { WelcomeScreen } from './src/screens/WelcomeScreen';
-import { identifyAnalyticsUser, trackEvent } from './src/services/analyticsService';
+import { AppErrorBoundary } from './src/components/AppErrorBoundary';
+import {
+  identifyAnalyticsUser,
+  installGlobalCrashHandlers,
+  trackEvent,
+  trackScreenView,
+} from './src/services/analyticsService';
 import { loadUserStats } from './src/services/retentionService';
 import {
   addCosmicTokens,
@@ -414,6 +420,7 @@ export default function App() {
   }, []);
 
   useEffect(() => {
+    installGlobalCrashHandlers();
     trackEvent('app_open');
     let mounted = true;
     syncSessionAndProfile().finally(() => {
@@ -577,9 +584,23 @@ export default function App() {
     }
   };
 
+  useEffect(() => {
+    if (initializing || !fontsLoaded) return;
+    if (showWelcome) {
+      trackScreenView('welcome');
+    } else if (showAuthModal) {
+      trackScreenView('auth');
+    } else if (showOnboardingModal) {
+      trackScreenView('onboarding');
+    } else {
+      trackScreenView(activeTab);
+    }
+  }, [initializing, fontsLoaded, showWelcome, showAuthModal, showOnboardingModal, activeTab]);
+
   const isPremium = planTier === 'premium';
 
   return (
+    <AppErrorBoundary>
     <LanguageProvider>
     <AstrologyProvider>
     <ThemeProvider isPremium={isPremium}>
@@ -883,6 +904,7 @@ export default function App() {
     </ThemeProvider>
     </AstrologyProvider>
     </LanguageProvider>
+    </AppErrorBoundary>
   );
 }
 

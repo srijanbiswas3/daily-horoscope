@@ -14,10 +14,15 @@ export type AnalyticsEventName =
   | 'paywall_opened'
   | 'coupon_applied'
   | 'token_spent'
-  | 'streak_checkin';
+  | 'streak_checkin'
+  | 'screen_viewed'
+  | 'checkout_clicked'
+  | 'feature_clicked'
+  | 'app_error';
 
 const DISTINCT_ID_KEY = 'astrodrop_distinct_id_v1';
 const APP_VERSION = '1.0.0';
+const MAX_ERRORS_PER_SESSION = 10;
 
 const posthogKey = process.env.EXPO_PUBLIC_POSTHOG_KEY?.trim() ?? '';
 const posthogHost =
@@ -25,6 +30,16 @@ const posthogHost =
 
 let cachedDistinctId: string | null = null;
 let currentUserId: string | null = null;
+let currentScreen = 'unknown';
+let errorsReportedThisSession = 0;
+let lastErrorSignature = '';
+let globalHandlersInstalled = false;
+
+function currentPlatform(): 'android' | 'ios' | 'web' {
+  return Platform.OS === 'android' || Platform.OS === 'ios' || Platform.OS === 'web'
+    ? Platform.OS
+    : 'web';
+}
 
 function generateDistinctId(): string {
   const randomPart = Math.random().toString(36).slice(2, 12);
@@ -50,6 +65,15 @@ async function getOrCreateDistinctId(): Promise<string> {
   }
 }
 
+export function setCurrentScreen(screen: string): void {
+  const clean = screen.trim().slice(0, 64);
+  if (clean) currentScreen = clean;
+}
+
+export function getCurrentScreen(): string {
+  return currentScreen;
+}
+
 export function identifyAnalyticsUser(userId: string | null): void {
   const prev = currentUserId;
   currentUserId = userId;
@@ -65,7 +89,7 @@ export function identifyAnalyticsUser(userId: string | null): void {
         distinct_id: userId,
         properties: {
           $anon_distinct_id: anonId,
-          platform: Platform.OS,
+          platform: currentPlatform(),
           app_version: APP_VERSION,
         },
         timestamp: new Date().toISOString(),
@@ -83,7 +107,7 @@ function sanitizeProperties(properties: Record<string, unknown>): Record<string,
       typeof value === 'boolean' ||
       value === null
     ) {
-      clean[key] = typeof value === 'string' ? value.slice(0, 120) : value;
+      clean[key] = typeof value === 'string' ? value.slice(0, 140) : value;
     }
   }
   return clean;
@@ -93,11 +117,8 @@ export function trackEvent(
   event: AnalyticsEventName,
   properties: Record<string, unknown> = {}
 ): void {
-  const safeProps = sanitizeProperties(properties);
-  const platform =
-    Platform.OS === 'android' || Platform.OS === 'ios' || Platform.OS === 'web'
-      ? Platform.OS
-      : 'web';
+  const safeProps = sanitizeProperties({ screen: currentScreen, ...properties });
+  const platform = currentPlatform();
 
   void getOrCreateDistinctId().then((anonId) => {
     const distinctId = currentUserId ?? anonId;
@@ -107,7 +128,7 @@ export function trackEvent(
       app_version: APP_VERSION,
     };
 
-    // 1. Built-in Supabase retention tracking ($0 commercial, zero extra accounts)
+    // 1. Built-in Supabase tracking ($0 commercial, easy Excel/CSV export)
     const supabase = getSupabaseClient();
     if (supabase) {
       void supabase
@@ -139,4 +160,127 @@ export function trackEvent(
       });
     }
   });
+}
+
+export function trackScreenView(screen: string, properties: Record<string, unknown> = {}): void {
+  const clean = screen.trim().slice(0, 64);
+  if (!clean) return;
+  setCurrentScreen(clean);
+  trackEvent('screen_viewed', { screen: clean, ...properties });
+}
+
+export function trackCheckoutClick(params: {
+  productId: string;
+  kind: 'combo' | 'tokens';
+  stage: 'selected' | 'confirm_clicked' | 'signin_required';
+  currency: string;
+  amountMinor: number;
+  couponCode?: string | null;
+}): void {
+  trackEvent('checkout_clicked', {
+    product: params.productId,
+    kind: params.kind,
+    stage: params.stage,
+    currency: params.currency,
+    amount_minor: params.amountMinor,
+    coupon: params.couponCode || null,
+  });
+}
+
+export function trackFeatureClick(
+  action: string,
+  properties: Record<string, unknown> = {}
+): void {
+  trackEvent('feature_clicked', { action: action.slice(0, 64), ...properties });
+}
+
+/**
+ * Logs JS / UI / unhandled promise crashes to Supabase `public.app_crashes`
+ * (full stack trace) + a lightweight `app_error` row in `public.analytics_events`.
+ * Deduplicated & capped at 10 reports/session so error loops never spam the DB.
+ */
+export function reportAppError(
+  error: unknown,
+  opts: { source?: string; fatal?: boolean; extraStack?: string } = {}
+): void {
+  if (errorsReportedThisSession >= MAX_ERRORS_PER_SESSION) return;
+  const errObj = error instanceof Error ? error : null;
+  const rawMessage = errObj?.message || (typeof error === 'string' ? error : String(error ?? 'Unknown error'));
+  const message = rawMessage.trim().slice(0, 600) || 'Unknown error';
+  const rawStack = [errObj?.stack, opts.extraStack].filter(Boolean).join('\n').trim();
+  const stack = rawStack ? rawStack.slice(0, 4000) : null;
+  const source = (opts.source || 'js').slice(0, 40);
+  const fatal = Boolean(opts.fatal);
+  const sig = `${source}:${currentScreen}:${message.slice(0, 120)}`;
+  if (sig === lastErrorSignature) return;
+  lastErrorSignature = sig;
+  errorsReportedThisSession += 1;
+
+  const platform = currentPlatform();
+  void getOrCreateDistinctId().then((anonId) => {
+    const distinctId = currentUserId ?? anonId;
+    const supabase = getSupabaseClient();
+    if (supabase) {
+      void supabase
+        .from('app_crashes')
+        .insert({
+          user_id: currentUserId,
+          distinct_id: distinctId,
+          platform,
+          app_version: APP_VERSION,
+          screen: currentScreen,
+          source,
+          is_fatal: fatal,
+          message,
+          stack,
+        })
+        .then(() => {}, () => {});
+    }
+
+    trackEvent('app_error', {
+      source,
+      fatal,
+      message: message.slice(0, 140),
+    });
+  });
+}
+
+/**
+ * Installs lightweight global crash & unhandled rejection listeners (Web + Android + iOS).
+ * Safe to call once at app boot.
+ */
+export function installGlobalCrashHandlers(): void {
+  if (globalHandlersInstalled) return;
+  globalHandlersInstalled = true;
+
+  // React Native global JS error handler (Android & iOS)
+  const g = globalThis as {
+    ErrorUtils?: {
+      getGlobalHandler?: () => ((err: unknown, isFatal?: boolean) => void) | undefined;
+      setGlobalHandler?: (fn: (err: unknown, isFatal?: boolean) => void) => void;
+    };
+  };
+  if (g.ErrorUtils?.setGlobalHandler) {
+    const prev = g.ErrorUtils.getGlobalHandler?.();
+    g.ErrorUtils.setGlobalHandler((err: unknown, isFatal?: boolean) => {
+      reportAppError(err, { source: 'rn_global', fatal: Boolean(isFatal) });
+      if (typeof prev === 'function') prev(err, isFatal);
+    });
+  }
+
+  // Web global error + unhandled promise rejection listeners
+  if (Platform.OS === 'web' && typeof window !== 'undefined') {
+    window.addEventListener('error', (event) => {
+      reportAppError(event.error ?? event.message, {
+        source: 'web_error',
+        fatal: false,
+      });
+    });
+    window.addEventListener('unhandledrejection', (event) => {
+      reportAppError(event.reason, {
+        source: 'web_promise',
+        fatal: false,
+      });
+    });
+  }
 }
