@@ -35,7 +35,7 @@ export async function startPaymentGatewayCheckout(params: {
     return {
       gatewayConfigured: false,
       error:
-        'Mobile store builds require native In-App Purchases (Apple StoreKit / Google Play Billing). Use Web checkout or configure RevenueCat IAP keys before store submission.',
+        'In-app purchases aren’t enabled in this build yet. You can keep using all free features and earning daily Cosmic Tokens.',
     };
   }
 
@@ -76,7 +76,7 @@ export async function startPaymentGatewayCheckout(params: {
     return {
       gatewayConfigured: false,
       error:
-        'Payment gateway endpoint is not deployed yet. Push the latest code to GitHub/Vercel and add STRIPE_SECRET_KEY in Vercel Settings.',
+        'Payments are temporarily unavailable right now. Please try again shortly.',
     };
   }
 

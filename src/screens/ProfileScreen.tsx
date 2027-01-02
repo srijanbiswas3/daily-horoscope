@@ -24,6 +24,7 @@ import { InfoTooltipButton } from '../components/InfoTooltipButton';
 import { LegalModal, LegalTab } from '../components/LegalModal';
 import { SlidingSegmentedToggle } from '../components/SlidingSegmentedToggle';
 import { trackFeatureClick } from '../services/analyticsService';
+import { nativeGoogleSignOut } from '../services/nativeGoogleAuth';
 import { TokenGuideModal } from '../components/TokenGuideModal';
 import { RetentionBar } from '../components/RetentionBar';
 import { SignBadge } from '../components/SignBadge';
@@ -413,6 +414,7 @@ export function ProfileScreen({
     const client = getSupabaseClient();
     if (!client) return;
     await client.auth.signOut();
+    await nativeGoogleSignOut();
     setStatusMessage('Signed out.');
     onAuthChanged();
   };
@@ -426,6 +428,7 @@ export function ProfileScreen({
       return;
     }
     await client.auth.signOut();
+    await nativeGoogleSignOut();
     setStatusMessage('Your cloud account has been deleted.');
     onAuthChanged();
   };

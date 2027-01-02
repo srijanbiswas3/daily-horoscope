@@ -503,7 +503,7 @@ export function PaywallModal({
                     if (!res.gatewayConfigured) {
                       setGatewayNotice(
                         res.error ||
-                          `Payment gateway ready for ${checkout.title} (${discountedTotalDisplay}). Add STRIPE_SECRET_KEY in Vercel to enable live card/UPI checkout.`
+                          `In-app checkout for ${checkout.title} (${discountedTotalDisplay}) isn’t active in this build yet. Earn free Cosmic Tokens daily in the meantime.`
                       );
                     } else if (res.error) {
                       setGatewayNotice(res.error);

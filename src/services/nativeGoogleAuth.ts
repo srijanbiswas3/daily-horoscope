@@ -71,3 +71,28 @@ export async function tryNativeGoogleSignIn(
     throw err;
   }
 }
+
+/**
+ * Clears the cached native Google Sign-In session on Android/iOS so returning users
+ * can pick a different Google account after signing out or deleting their account.
+ */
+export async function nativeGoogleSignOut(): Promise<void> {
+  if (Platform.OS === 'web') return;
+  try {
+    const webClientId = process.env.EXPO_PUBLIC_GOOGLE_WEB_CLIENT_ID?.trim();
+    const iosClientId = process.env.EXPO_PUBLIC_GOOGLE_IOS_CLIENT_ID?.trim();
+    if (!webClientId) return;
+    // eslint-disable-next-line @typescript-eslint/no-require-imports
+    const nativeMod = require('@react-native-google-signin/google-signin') as typeof import('@react-native-google-signin/google-signin');
+    if (configuredWebClientId !== webClientId) {
+      nativeMod.GoogleSignin.configure({
+        webClientId,
+        ...(iosClientId ? { iosClientId } : {}),
+      });
+      configuredWebClientId = webClientId;
+    }
+    await nativeMod.GoogleSignin.signOut();
+  } catch {
+    // Ignore if user signed in via email or native module isn't active
+  }
+}

@@ -20,9 +20,13 @@ export type TokenUnlockFeature =
   | 'theme';
 
 export function isDevMode(): boolean {
-  const devFlag =
-    process.env.EXPO_PUBLIC_ENABLE_DEV_TOOLS?.trim().toLowerCase() === 'true';
-  return (typeof __DEV__ !== 'undefined' && __DEV__) || devFlag;
+  // Never allow client-side dev tools or free entitlement grants in production builds.
+  if (typeof __DEV__ === 'undefined' || !__DEV__) {
+    return false;
+  }
+  return (
+    process.env.EXPO_PUBLIC_ENABLE_DEV_TOOLS?.trim().toLowerCase() === 'true'
+  );
 }
 
 export function getConfiguredCouponCode(): string | null {
